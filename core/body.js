@@ -118,7 +118,7 @@ export function buildSkin(d, lod) {
   idx.archF = arch(zF); idx.A = cols.length - 1;
   const doorF = Math.min(zF - Ra - lip - 0.07, zA + 0.1), doorE = zR + Ra + lip + (d.cab ? 0 : 0.06);
   const lastDoor = d.cab ? zC + 0.13 : doorE;
-  const zB = d.doors === 0 ? lerp(doorF, lastDoor, 0.5) : d.cab ? lastDoor + 0.07 : clamp(d.pillarB, lastDoor + 0.25, doorF - 0.5);
+  const zB = d.doors === 0 ? lerp(doorF, lastDoor, 0.5) : d.cab ? lastDoor + 0.07 : clamp(d.pillarB, lastDoor + 0.25, doorF - 0.72);
   const side = (z, top = z) => cols.push({ z, top }) - 1;
   idx.doorF = side(doorF, Math.min(doorF + 0.02, zA - 0.05));
   side(lerp(doorF, zB, 0.5));
@@ -208,7 +208,7 @@ export function buildSkin(d, lod) {
   const zP = lerp(zRF, zRR, d.roofPeak);
   const roofY = (z) => (z > zP ? d.height - d.roofDropF * ((z - zP) / (zRF - zP)) ** 2 : d.height - d.roofDropR * ((z - zP) / (zRR - zP)) ** 2);
   const roofX = (z) => (d.width / 2 - d.tumblehome) * (1 - d.roofTaper * Math.abs((z - lerp(zRF, zRR, 0.4)) / (zRF - zRR)) ** 2);
-  const bT = cols[idx.B].z - d.pillarLean;
+  const bT = clamp(cols[idx.B].z - d.pillarLean, Math.min(zRR + 0.13, lerp(zRR, zRF, 0.4)), Math.max(zRF - 0.14, lerp(zRR, zRF, 0.6))); // the door's top corner stays under the roof
   const roofZ = (c) => { const t = topZ(c), B = topZ(idx.B); return t > B ? lerp(zRF, bT, (zA - t) / (zA - B)) : lerp(bT, zRR, clamp((B - t) / (B - topZ(idx.C)), 0, 1)); };
   const G = 5; // 0 shoulder, 1 bottom of glass, 2 middle, 3 top of glass, 4 roof edge
   const house = [];

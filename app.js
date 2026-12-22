@@ -29,7 +29,7 @@ let queued = false; const draw = () => { if (!queued) { queued = true; requestAn
 function frame() {
   queued = false;
   if (open !== openTo) { const still = matchMedia('(prefers-reduced-motion:reduce)').matches; open = still || Math.abs(openTo - open) < 0.02 ? openTo : open + (openTo - open) * 0.16; pose(); draw(); }
-  const h = car ? car.design.height * 0.45 : 0.6, c = Math.cos(orbit.pitch), k = orbit.dist * Math.max(1, 1.25 / cam.aspect);
+  const h = car ? car.design.height * 0.45 : 0.6, c = Math.cos(orbit.pitch), k = orbit.dist * Math.max(1, 1.25 / cam.aspect) * Math.max(1, car ? car.design.length / 5.3 : 1);
   cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k); cam.position.y = Math.max(0.12, cam.position.y); cam.lookAt(0, h, 0); R.render(S, cam);
 }
 function pose() {
@@ -39,7 +39,7 @@ function pose() {
     if (n.hinge) o.quaternion.setFromAxisAngle(a.set(...n.hinge.axis), n.hinge.max * open);
     o.position.set(n.pivot[0] - pp[0], n.pivot[1] - pp[1], n.pivot[2] - pp[2]);
     if (show.parts && n.parent === 'Body') { // exploded: push each part away from the middle of the car
-      const g = o.userData.mid ??= new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); const s = n.name.startsWith('Kit') ? [0, 0.5, 0] : /Engine|Battery|Hood|Seat|Steering|Windshield|Trunk|RearW/.test(n.name) ? [g.x * 0.3, /Hood|Trunk|Wind|RearW/.test(n.name) ? 0.55 : 0.95, g.z * 0.3] : [Math.sign(g.x) * (Math.abs(g.x) > 0.3 ? 0.55 : 0), 0, /Bumper|light|Grille/.test(n.name) ? Math.sign(g.z) * 0.55 : 0];
+      const g = o.userData.mid ??= new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); const s = n.name.startsWith('Kit') ? [0, 0.5, 0] : /Engine|Battery|Hood|Seat|Steering|Windshield|Trunk|RearW/.test(n.name) ? [g.x * 0.3, /Hood|Trunk|Wind|RearW/.test(n.name) ? 0.55 : 0.95, g.z * 0.3] : [Math.sign(g.x) * (Math.abs(g.x) > 0.3 ? 0.55 : 0), 0, /Bumper|light|Grille|Spare/.test(n.name) ? Math.sign(g.z) * 0.55 : 0];
       o.position.x += s[0]; o.position.y += s[1]; o.position.z += s[2];
     }
   }
@@ -75,9 +75,9 @@ const step = (from, to) => { if (!from.length) return; to.push(copy(recipe)); re
 
 // ---- controls -------------------------------------------------------------------------------------------------
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const chips = [], picker = (title, table, key) => { const box = el('div', { className: 'set' }); for (const [id, v] of Object.entries(table)) { const b = el('button', { textContent: v.label, onclick: () => change((r) => { r[key] = id; if (key !== 'purpose') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, id]); box.append(b); } $('picks').append(el('fieldset', {}, el('legend', { textContent: title }), box)); };
-picker('Body', TYPES, 'type'); picker('Era', ERAS, 'era'); picker('Job', PURPOSES, 'purpose');
-const selects = Object.entries({ lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); $('options').append(el('label', { textContent: name }, s)); return [k, s]; });
+const chips = [], picker = (title, table, key) => { const box = el('div', { className: 'set' }); for (const [id, v] of Object.entries(table)) { const b = el('button', { textContent: v.label, onclick: () => change((r) => { r[key] = id; if (v.home) r.era = v.home; if (key !== 'purpose') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, id]); box.append(b); } $('picks').append(el('fieldset', {}, el('legend', { textContent: title }), box)); };
+for (const g of new Set(Object.values(TYPES).map((t) => t.group))) picker(g, Object.fromEntries(Object.entries(TYPES).filter(([, t]) => t.group === g)), 'type'); picker('Era', ERAS, 'era'); picker('Job', PURPOSES, 'purpose');
+const selects = Object.entries({ lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors', top: 'Roof', duo: 'Second colour', stripes: 'Stripes', scoop: 'Hood scoop', wing: 'Spoiler', spare: 'Spare wheel', topper: 'On the roof' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); $('options').append(el('label', { textContent: name }, s)); return [k, s]; });
 const rows = [], groups = {};
 for (const [g, k, name, lo, hi, st] of CONTROLS) {
   const box = groups[g] ??= $('sliders').appendChild(el('details', { open: g === 'Size' }, el('summary', { textContent: g })));
@@ -94,12 +94,12 @@ function sync(skip) {
   for (const [k, row, range, num] of rows) { row.hidden = !(k in d); row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); }
   for (const [k, s] of selects) s.value = d[k]; $('seed').value = recipe.seed; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   if (skip) return;
-  const box = el('div', { className: 'set' }); for (const c of PAINTS[recipe.era]) { const b = el('button', { className: 'sw', title: c, onclick: () => change((r) => { r.paint = c; }) }); b.style.background = c; b.setAttribute('aria-label', 'Paint ' + c); b.setAttribute('aria-pressed', car?.colors.Paint === c); box.append(b); }
+  const box = el('div', { className: 'set' }); for (const c of new Set(TYPES[recipe.type].paints ?? PAINTS[recipe.era])) { const b = el('button', { className: 'sw', title: c, onclick: () => change((r) => { r.paint = c; }) }); b.style.background = c; b.setAttribute('aria-label', 'Paint ' + c); b.setAttribute('aria-pressed', car?.colors.Paint === c); box.append(b); }
   const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: () => { group = null; sync(); } }); own.setAttribute('aria-label', 'Own colour'); box.append(own);
   $('paint').replaceChildren(el('fieldset', {}, el('legend', { textContent: 'Paint' }), box));
 }
 $('seed').onchange = () => change((r) => { r.seed = Math.max(0, Math.floor(+$('seed').value || 0)); });
-$('dice').onclick = () => change((r) => { const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }; r.type = any(TYPES); r.era = any(ERAS); r.purpose = Math.random() < 0.7 ? 'civilian' : any(PURPOSES); r.seed = 1 + Math.floor(Math.random() * 9999); r.set = {}; delete r.paint; });
+$('dice').onclick = () => change((r) => { const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }; r.type = any(TYPES); r.era = TYPES[r.type].home && Math.random() < 0.6 ? TYPES[r.type].home : any(ERAS); r.purpose = Math.random() < 0.7 ? 'civilian' : any(PURPOSES); r.seed = 1 + Math.floor(Math.random() * 9999); r.set = {}; delete r.paint; });
 $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
 addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); } });
 for (const [name, v] of Object.entries(VIEWS)) $('views').append(el('button', { textContent: name, onclick: () => { [orbit.yaw, orbit.pitch] = v; draw(); } }));

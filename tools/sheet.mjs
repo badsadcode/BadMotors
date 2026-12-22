@@ -1,5 +1,5 @@
-// Contact sheets. node tools/sheet.mjs out.png "view:type:era[:purpose[:seed]] ..." [cols] [w] [h] [wire] [extra recipe json]
-import { createRequire } from 'node:module'; import { serve } from './serve.mjs'; import { mkdirSync } from 'node:fs';
+// Contact sheets. node tools/sheet.mjs out.png "view:type:era[:purpose[:seed]] ..." [cols] [w] [h] [wire] [extra recipe json]   (LABEL=1 writes names on it)
+import { createRequire } from 'node:module'; import { serve } from './serve.mjs'; import { mkdirSync } from 'node:fs'; import { TYPES } from '../core/presets.js';
 const { chromium } = createRequire(import.meta.url)(process.env.PW ?? 'playwright');
 mkdirSync('tools/out', { recursive: true });
 const [out = 'tools/out/sheet.png', list = 'q:sedan:70s', cols = 3, w = 620, h = 380, wire = '', extra = '{}'] = process.argv.slice(2);
@@ -13,5 +13,5 @@ for (const it of items) {
   shots.push(st[1]); console.log(it, JSON.stringify(st[0]));
 }
 await p.setViewportSize({ width: cols * w, height: Math.ceil(items.length / cols) * h });
-await p.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(${cols},${w}px)}img{display:block}</style>` + shots.map((s) => `<img src="${s}">`).join(''));
+await p.setContent(`<style>body{margin:0;display:grid;grid-template-columns:repeat(${cols},${w}px)}img{display:block}div{position:relative}b{position:absolute;left:12px;top:9px;font:600 17px sans-serif;color:#1c1e1d}</style>` + shots.map((s, i) => { const [, t, e, p] = items[i].split(':'); return `<div><img src="${s}">${process.env.LABEL ? `<b>${TYPES[t].label}, ${e}${p ? ', ' + p : ''}</b>` : ''}</div>`; }).join(''));
 await p.screenshot({ path: out }); await b.close(); srv.close();

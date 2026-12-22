@@ -2,14 +2,14 @@
  * Car -> binary glTF 2.0. No dependencies. Metres, +Y up, nose +Z, origin on the ground in the middle.
  * Everything a game needs to drive it sits in node extras (`extras.noor`) and in asset.extras.vehicle.
  */
-import { MATS } from './materials.js';
+import { matOf } from './materials.js';
 const linear = (hex) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return +(c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).toFixed(5); });
 
 export function vehicleData(car) {
-  const d = car.design, volume = d.length * d.width * d.height, mass = Math.round((volume * 108 + 60) * ({ van: 0.82, pickup: 0.95, suv: 1.08, offroader: 1.12 }[d.type] ?? 1) / 10) * 10;
-  const front = /90|2000|modern/.test(d.era) ? !['pickup', 'offroader'].includes(d.type) : ['hatchback', 'city'].includes(d.type);
+  const d = car.design, volume = d.length * d.width * d.height, mass = Math.round((volume * 108 + 60) * ({ van: 0.82, pickup: 0.95, suv: 1.08, offroader: 1.12 }[d.kind] ?? 1) * (d.axles > 1 ? 0.95 : 1) / 10) * 10;
+  const all = ['suv', 'offroader'].includes(d.kind) || d.axles > 1, driven = d.drive ?? (all ? 'all' : (/90|2000|modern/.test(d.era) ? !['pickup', 'offroader'].includes(d.kind) : ['hatchback', 'city'].includes(d.kind)) ? 'front' : 'rear'), front = driven === 'front';
   const zF = d.length / 2 - d.frontOverhang;
-  return { v: 1, class: d.type, era: d.era, purpose: d.purpose, mass, center_of_mass: [0, +(d.clearance + d.height * 0.2).toFixed(3), +(zF - d.wheelbase * (front ? 0.42 : 0.47)).toFixed(3)], drive: ['suv', 'offroader'].includes(d.type) ? 'all' : front ? 'front' : 'rear', wheelbase: +d.wheelbase.toFixed(3), size: [d.width, d.height, d.length].map((x) => +x.toFixed(3)), note: 'mass and centre of mass are estimates from size; tune per game' };
+  return { v: 1, class: d.type, era: d.era, purpose: d.purpose, mass, center_of_mass: [0, +(d.clearance + d.height * 0.2).toFixed(3), +(zF - d.wheelbase * (d.engineAt === 'rear' ? 0.58 : front ? 0.42 : 0.47)).toFixed(3)], drive: driven, wheelbase: +d.wheelbase.toFixed(3), size: [d.width, d.height, d.length].map((x) => +x.toFixed(3)), note: 'mass and centre of mass are estimates from size; tune per game' };
 }
 
 export function toGLB(car, name = `${car.design.type}_${car.design.era}_${car.recipe.seed ?? 0}`) {
@@ -18,7 +18,7 @@ export function toGLB(car, name = `${car.design.type}_${car.design.era}_${car.re
   const acc = (arr, type, target, componentType, bounds) => { const n = { SCALAR: 1, VEC2: 2, VEC3: 3 }[type], a = { bufferView: view(arr, target), componentType, count: arr.length / n, type };
     if (bounds) { a.min = Array(n).fill(Infinity); a.max = Array(n).fill(-Infinity); arr.forEach((x, i) => { a.min[i % n] = Math.min(a.min[i % n], x); a.max[i % n] = Math.max(a.max[i % n], x); }); } return accessors.push(a) - 1; };
   const material = (k) => (matId[k] ??= (() => {
-    const m = MATS[k], c = linear(car.colors[k] ?? m.color), out = { name: k, pbrMetallicRoughness: { baseColorFactor: [...c, m.opacity ?? 1], metallicFactor: m.metalness, roughnessFactor: m.roughness } };
+    const m = matOf(car, k), c = linear(car.colors[k] ?? m.color), out = { name: k, pbrMetallicRoughness: { baseColorFactor: [...c, m.opacity ?? 1], metallicFactor: m.metalness, roughnessFactor: m.roughness } };
     if (m.transparent) out.alphaMode = 'BLEND';
     if (m.emissive) out.extras = { noor: { emissive_on: linear(car.colors[k] ?? m.emissive) } };
     if (m.clearcoat) out.extensions = { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: m.clearcoatRoughness } };

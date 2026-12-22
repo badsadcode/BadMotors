@@ -28,7 +28,7 @@ export function heads(car) {
 }
 
 /** Leaking share of the view (0..1) from `eye`, and where: [{dir, what, d}]. */
-export function look(tris, eye, N = 256) {
+export function look(tris, eye, N = 256, wrong = (t, front) => !t || !front) {
   const leaks = []; let bad = 0;
   for (const [fw, rt, up] of FACES) {
     const z = new Float32Array(N * N).fill(Infinity), id = new Int32Array(N * N).fill(-1), glass = new Float32Array(N * N).fill(Infinity);
@@ -54,7 +54,7 @@ export function look(tris, eye, N = 256) {
     for (let i = 0; i < N * N; i++) {
       if (glass[i] < z[i] + 1e-4) continue;
       const t = tris[id[i]], u = ((i % N) + 0.5) / N * 2 - 1, v = (Math.floor(i / N) + 0.5) / N * 2 - 1, ray = [0, 1, 2].map((k) => fw[k] + rt[k] * u + up[k] * v);
-      if (t && dot(cross(sub(t.p[1], t.p[0]), sub(t.p[2], t.p[0])), ray) < 0) continue;
+      if (!wrong(t, t && dot(cross(sub(t.p[1], t.p[0]), sub(t.p[2], t.p[0])), ray) < 0, ray)) continue;
       const w = 4 / (N * N) / (1 + u * u + v * v) ** 1.5; bad += w;
       leaks.push({ w, dir: norm(ray), d: z[i], what: t ? `${t.part}/${t.mat}` : 'daylight' });
     }
@@ -70,4 +70,13 @@ export function inside(car, p) {
     w += 2 * Math.atan2(dot(a, cross(b, c)), x * y * z + dot(a, b) * z + dot(b, c) * x + dot(c, a) * y);
   }
   return Math.abs(w) > 2 * Math.PI;
+}
+
+/** From outside, with back faces culled as a game does: share of the view that shows the cabin's lining without glass in between. A door gap shows a sliver. */
+export function pokes(car, N = 200) {
+  const T = triangles(car).filter((t) => t.part !== 'Canvas'), d = car.design, out = [], from = (eye) => T.filter((t) => t.mat === 'Glass' || dot(cross(sub(t.p[1], t.p[0]), sub(t.p[2], t.p[0])), sub(t.p[0], eye)) < 0);
+  for (const [x, y, z] of [[1, 0.9, 1], [1, 0.9, -1], [1, 0.5, 0], [0.01, 0.9, 1], [0.01, 0.9, -1], [0.01, 2, 0.1]]) {
+    const eye = [x * d.width * 1.6, y * d.height * 1.5, z * d.length * 0.95]; out.push(...look(from(eye), eye, N, (t) => t && t.mat === 'Interior' && !/^Seat/.test(t.part)).leaks);
+  }
+  return { share: out.reduce((a, l) => a + l.w, 0) / (4 * Math.PI) * 100, leaks: out };
 }

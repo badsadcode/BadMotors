@@ -1,0 +1,230 @@
+/**
+ * Construction that only some cars have: bolt-on wings, an open tub, a chassis with a cargo bed, scoops, louvres, spoilers.
+ * car.js calls these at the right moment; each gets the same toolbox `k`:
+ *   { M mesh, S skin, X column indices, Z key positions, d design, lod, node, claim, pick, wheel }
+ * To add a feature: write a function here, give it an option in presets.js, call it from car.js.
+ */
+import { add, sub, mul, dot, cross, norm, lerp, mix } from './mesh.js';
+
+const flip = (p, m) => [p[0] * m, p[1], p[2]];
+
+/** Round bar through points. `r` is one radius or one per point. */
+export function tube({ M }, pts, r, mat, seg = 6, caps = true) {
+  const rings = []; let side = null;
+  pts.forEach((p, i) => {
+    const t = norm(sub(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]));
+    side = norm(side ? sub(side, mul(t, dot(side, t))) : cross(t, Math.abs(t[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0]));
+    const up = cross(t, side), q = Array.isArray(r) ? r[i] : r;
+    rings.push(Array.from({ length: seg }, (_, k) => { const a = ((k + 0.5) / seg) * Math.PI * 2; return M.loose(add(p, add(mul(side, Math.cos(a) * q), mul(up, Math.sin(a) * q)))); }));
+  });
+  const out = [];
+  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < seg; k++) { const j = (k + 1) % seg; out.push(M.face([rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]], mat, {})); }
+  if (dot(M.areaNormal(out[0]), sub(M.p[out[0].v[0]], pts[0])) < 0) out.forEach((f) => f.v.reverse());
+  if (caps) for (const [ring, dir] of [[rings[0], sub(pts[0], pts[1])], [rings.at(-1), sub(pts.at(-1), pts.at(-2))]]) { const f = M.face([...ring], mat, {}); if (f && dot(M.areaNormal(f), dir) < 0) f.v.reverse(); out.push(f); }
+  const fs = out.filter(Boolean); M.shade(fs, 65); return fs;
+}
+
+/** Trucks: everything behind the cab goes, and the cab gets a back wall. Must run before anything is cut. */
+export function cabOnly({ M, S, X, claim }) {
+  const gone = (f) => (['band', 'under'].includes(f.tag.patch) && f.tag.i >= X.C) || f.tag.patch === 'deck';
+  M.f = M.f.filter((f) => !gone(f)); S.skin = S.skin.filter((f) => !gone(f));
+  // a little behind the cut, so it never lies in one plane with the cabin's own bulkhead
+  const shift = (p) => [p[0], p[1], p[2] - 0.025], edge = S.band[X.C], col = edge.map(shift), wall = (pts) => { const f = M.face(pts.map((p) => M.loose(p)), 'Paint', { chart: 'rear' }); if (f && M.areaNormal(f)[2] > 0) f.v.reverse(); return f; };
+  const fs = []; for (let r = 0; r + 1 < col.length; r++) fs.push(wall([col[r], col[r + 1], flip(col[r + 1], -1), flip(col[r], -1)]));
+  const rim = (a, b, m) => { const f = M.face([a, b, shift(b), shift(a)].map((p) => M.loose(flip(p, m))), 'Paint', { chart: 'rear' }); if (!f) return; const n = M.areaNormal(f); if (n[0] * m + n[1] * (a[0] < 0.9 * edge[2][0] || a[1] > edge[5][1] ? 1 : 0) < 0) f.v.reverse(); fs.push(f); };
+  const foot0 = S.deck.map((q) => q[0]), foot = foot0.map(shift); // the rear screen's foot, centre -> side: slightly crowned
+  fs.push(wall([...foot].reverse().concat(foot.slice(1).map((p) => flip(p, -1)))));
+  for (const m of [1, -1]) { for (let r = 0; r + 1 < edge.length; r++) rim(edge[r], edge[r + 1], m); for (let i = 0; i + 1 < foot0.length; i++) rim(foot0[i], foot0[i + 1], m); }
+  claim(fs.filter(Boolean), 'Body');
+}
+
+/** Chassis, axles, cargo bed and, if wanted, its canvas. */
+export function cargoBed({ M, S, X, Z, d, lod, node, claim }) {
+  const front = Math.min(...S.band[X.C].map((p) => p[2]), S.deck[0][0][2]) - 0.07, back = Z.tail + 0.02, L = front - back, mid = (front + back) / 2;
+  const w = d.loadW ?? d.width, y = d.loadY, h = d.loadH, T = 0.05, fine = lod.detail > 1;
+  const box = (c, s, mat, part = 'Body', o) => claim(M.box(c, s, mat, {}, o), part);
+  const railY = Math.max(d.clearance + 0.12, y - 0.2);
+  for (const m of [1, -1]) box([m * 0.4, railY, (front + 0.5 + back) / 2], [0.09, 0.18, L + 0.5], 'Underbody');
+  for (const z of d.axles > 1 ? [Z.R, middleAxle(d, Z)] : [Z.R]) { box([0, d.wheelRadius, z], [w - 0.6, 0.12, 0.12], 'Underbody'); if (fine) box([0, d.wheelRadius, z], [0.32, 0.3, 0.34], 'Underbody', 'Body', { chamfer: 0.09 }); }
+  if (d.axles > 1 && lod.detail) box([w * 0.33, railY - 0.1, front - 0.45], [0.42, 0.36, 0.7], 'Paint', 'Body', { chamfer: 0.05 }); // fuel tank
+  const bed = node('Bed', 'Body', [0, y, mid], { part: 'bed' }), gate = ['box', 'tank'].includes(d.load) ? null : node('Trunk', 'Body', [0, y, back + T / 2], { hinge: { axis: [1, 0, 0], max: -2.6 }, part: 'trunk' });
+  box([0, y - 0.03, mid], [w, 0.09, L], 'Wood', bed);
+  for (const m of [1, -1]) box([m * (w / 2 - 0.02), y - 0.05, mid], [0.06, 0.13, L + 0.01], 'Trim', bed);
+  if (d.load === 'box') boxBody(box, d, node, { w, y, L, mid, front, back, fine });
+  else if (d.load === 'tank') tank({ M, d, lod, node, claim }, box, { w, y, L, mid, front, back, fine });
+  else sides();
+  // lamps, plate and mud flaps hang under the tail
+  for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
+    const part = node(`Taillight_${s}`, 'Body', [0, 0, 0], { light: 'tail' }), x = m * (w / 2 - 0.24);
+    box([x, y - 0.16, back + 0.03], [0.3, 0.13, 0.05], 'Trim', part); box([x + m * 0.05, y - 0.16, back], [0.15, 0.09, 0.03], 'LightTail', part); box([x - m * 0.08, y - 0.16, back], [0.08, 0.09, 0.03], 'LightIndicator', part);
+    if (lod.detail) box([m * (w / 2 - 0.1 - d.tyreWidth / 2), y - 0.32, Z.R - d.wheelRadius - 0.1], [d.tyreWidth + 0.06, 0.5, 0.015], 'Rubber');
+  }
+  const bump = node('Bumper_Rear', 'Body', [0, 0, 0]); box([0, railY - 0.02, back + 0.02], [w * 0.55, 0.14, 0.07], 'Trim', bump);
+  if (fine) box([0, y - 0.13, back - 0.005], [0.44, 0.11, 0.012], 'Plate');
+
+  function sides() { // plank walls that fold down at the back
+    const boards = fine ? 3 : 1, step = h / boards, gap = fine ? 0.012 : 0;
+    for (let i = 0; i < boards; i++) {
+      const cy = y + 0.015 + step * (i + 0.5), bh = step - gap;
+      for (const m of [1, -1]) box([m * (w / 2 - T / 2), cy, mid], [T, bh, L - 0.02], 'Paint', bed);
+      box([0, cy, front - T / 2], [w - T * 2, bh, T], 'Paint', bed); box([0, cy, back + T / 2], [w - T * 2 - 0.02, bh, T], 'Paint', gate);
+    }
+    if (fine) {
+      const n = Math.max(3, Math.round(L / 0.95));
+      for (const m of [1, -1]) for (let i = 0; i <= n; i++) box([m * (w / 2 + 0.012), y + h / 2 - 0.03, lerp(front - 0.05, back + 0.05, i / n)], [0.035, h + 0.1, 0.06], 'Trim', bed);
+      for (const x of [-0.32, 0.32]) box([x * w, y + h / 2, back - 0.008], [0.05, h + 0.02, 0.025], 'Trim', gate);
+    }
+    if (d.load === 'canvas') { // a tent over hoops, inside and out
+      const top = Math.max(d.height + 0.22, y + h + 1.0), y0 = y + h - 0.1, hw = w / 2 + 0.012, arch = [[hw, y0], [hw, lerp(y0, top, 0.62)], [hw * 0.9, lerp(y0, top, 0.86)], [hw * 0.55, top - 0.03], [0, top]], prof = [...arch, ...arch.slice(0, -1).reverse().map(([x, q]) => [-x, q])];
+      const n = fine ? Math.max(2, Math.round(L / 1.1)) * 2 : 1, tent = node('Canvas', 'Body', [0, y, mid], { part: 'canvas' });
+      const rings = (inset) => Array.from({ length: n + 1 }, (_, i) => { const sag = i % 2 ? 0.022 : 0; return prof.map(([x, q], j) => M.loose([x * (1 - ((j > 0 && j < prof.length - 1 ? sag : 0) + inset) / hw), q - (j > 0 && j < prof.length - 1 ? sag + inset : 0), lerp(front + 0.02, back, i / n)])); });
+      const skin = (A, out) => { const fs = []; for (let i = 0; i < n; i++) for (let j = 0; j + 1 < prof.length; j++) { const q = [A[i][j], A[i + 1][j], A[i + 1][j + 1], A[i][j + 1]], f = M.face(q, 'Canvas', {}); if (!f) continue; const c = q.reduce((s, v) => add(s, M.p[v]), [0, 0, 0]).map((x) => x / 4), away = [c[0], c[1] - lerp(y0, top, 0.4), 0]; if (dot(M.areaNormal(f), away) * out < 0) f.v.reverse(); fs.push(f); } M.shade(fs, 42); claim(fs, tent); };
+      const O = rings(0), I = rings(0.02); skin(O, 1); if (lod.detail) skin(I, -1);
+      const end = (A, i, dir) => { const f = M.face([...A[i]], 'Canvas', {}); if (M.areaNormal(f)[2] * dir < 0) f.v.reverse(); claim([f], tent); };
+      end(O, 0, 1); if (lod.detail) { end(I, 0, -1); const hem = []; for (let j = 0; j + 1 < prof.length; j++) { const f = M.face([O[n][j], O[n][j + 1], I[n][j + 1], I[n][j]], 'Canvas', {}); if (f && M.areaNormal(f)[2] > 0) f.v.reverse(); hem.push(f); } claim(hem, tent); } else end(O, n, -1);
+    }
+  }
+}
+export const middleAxle = (d, Z) => Z.R + d.wheelRadius * 2 + 0.14;
+
+/** A closed box: ambulance, delivery truck. Hollow, with two doors at the back. */
+function boxBody(box, d, node, { w, y, L, mid, front, back, fine }) {
+  const top = d.loadTop, T = 0.045, h = top - y, cy = y + h / 2, part = node('Box', 'Body', [0, y, mid], { part: 'box' }), r = 0.05;
+  for (const m of [1, -1]) box([m * (w / 2 - T / 2), cy, mid], [T, h - r, L], 'Paint', part);
+  box([0, cy, front - T / 2], [w - T * 2, h - r, T], 'Paint', part);
+  box([0, top - 0.03, mid], [w, 0.06, L], 'Paint', part, { chamfer: 0.045 });
+  if (fine) for (const m of [1, -1]) { box([m * (w / 2 + 0.004), y + 0.03, mid], [0.02, 0.1, L], 'Trim', part); for (const z of [front - 0.03, back + 0.03]) box([m * (w / 2), cy, z], [0.022, h - 0.08, 0.05], 'Trim', part); }
+  for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
+    const dw = w / 2 - T - 0.006, door = node(`Door_B${s}`, 'Body', [m * (w / 2 - T), y, back + T / 2], { hinge: { axis: [0, 1, 0], max: -m * 1.9 }, part: 'door' });
+    box([m * (dw / 2 + 0.003), cy - 0.02, back + T / 2], [dw, h - 0.1, T], 'Paint', door);
+    if (fine) { box([m * dw / 2, top - 0.42, back - 0.004], [dw * 0.6, 0.34, 0.012], 'GlassDark', door); box([m * 0.07, cy - 0.1, back - 0.012], [0.03, h * 0.55, 0.025], 'Chrome', door); }
+    if (d.purpose === 'rescue') { box([m * (w / 2 + 0.003), y + h * 0.42, mid], [0.008, 0.16, L - 0.1], 'Paint2', part); box([m * dw / 2, y + h * 0.42, back - 0.002], [dw - 0.02, 0.16, 0.008], 'Paint2', door); }
+  }
+}
+
+/** Oval tank with filler caps and a walkway. */
+function tank(k, box, { w, y, L, mid, front, back, fine }) {
+  const { M, lod, node, claim } = k, part = node('Tank', 'Body', [0, y, mid], { part: 'tank' }), rx = w * 0.47, ry = 0.56, cy = y + ry + 0.06, n = lod.detail ? 16 : 8;
+  const at = (z, s) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), e = (Math.abs(c) ** 2.6 + Math.abs(q) ** 2.6) ** (-1 / 2.6); return M.loose([c * e * rx * s, cy + q * e * ry * s, z]); });
+  const R = [[front - 0.04, 0.5], [front - 0.09, 0.86], [front - 0.17, 1], [back + 0.17, 1], [back + 0.09, 0.86], [back + 0.04, 0.5]].map(([z, s]) => at(z, s)), fs = [];
+  for (let i = 0; i + 1 < R.length; i++) for (let j = 0; j < n; j++) { const q = (j + 1) % n; fs.push(M.face([R[i][j], R[i + 1][j], R[i + 1][q], R[i][q]], 'Paint', {})); }
+  fs.push(M.face([...R[0]], 'Paint', {}), M.face([...R.at(-1)].reverse(), 'Paint', {}));
+  if (M.areaNormal(fs[2 * n + Math.floor(n / 4)])[1] < 0) fs.forEach((f) => f.v.reverse()); // the top of the middle ring faces up
+  M.shade(fs, 40); claim(fs, part);
+  if (!fine) return;
+  for (const t of [0.25, 0.5, 0.75]) claim(tube(k, [[0, cy + ry - 0.02, lerp(front, back, t)], [0, cy + ry + 0.07, lerp(front, back, t)]], 0.17, 'Trim', 10), part);
+  for (const m of [1, -1]) box([m * (w / 2 - 0.1), y + 0.05, mid], [0.24, 0.03, L * 0.96], 'Trim', part);
+  for (const t of [0.12, 0.88]) box([0, y + 0.08, lerp(front, back, t)], [w * 0.7, 0.16, 0.08], 'Trim', part);
+}
+
+/** Bolt-on wings over wheels that stand outside the body. */
+export function wings({ M, S, X, Z, d, lod, node, claim }) {
+  const R = d.wheelRadius, g = d.archGap, T = 0.028, top = R * 2 + g + 0.03;
+  for (const [ax, zc] of d.load ? [['F', Z.F]] : [['F', Z.F], ['R', Z.R]]) for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
+    const arch = ax === 'F' ? X.archF : X.archR, face = S.band[arch + Math.round(lod.arch / 2)][0][0], xo = face - d.wheelInset + 0.02;
+    const run = ax === 'F' ? [[R + g + 0.13, R * 1.25], [R * 0.95, top - 0.04], [R * 0.62, top], [-R * 0.55, top], [-R * 0.95, top - 0.07], [-R - g - 0.11, R * 0.95]] : [[R + g + 0.09, R * 1.0], [R * 0.95, top - 0.07], [R * 0.55, top], [-R * 0.6, top], [-R * 0.98, top - 0.07], [-R - g - 0.06, R * 1.05]];
+    const xi = (z) => { let x = Infinity; for (const c of S.band.slice(X.noseEnd, X.tailEnd + 1)) if (Math.abs(c[2][2] - z) < 0.35) x = Math.min(x, c[2][0]); return Math.min(x, face) - 0.05; };
+    const P = run.map(([z, y]) => [zc + z, y]), part = node(`Fender_${ax}${s}`, 'Body', [0, 0, 0], { part: 'fender' });
+    const nrm = P.map((_, i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l].map((v) => v * (b[0] < a[0] ? -1 : 1)); });
+    const ring = P.map(([z, y], i) => { const [nz, ny] = nrm[i], a = xi(z); return [[a, y, z], [xo - 0.02, y, z], [xo, y - ny * 0.02, z - nz * 0.02], [xo, y - ny * (T + 0.035), z - nz * (T + 0.035)], [xo - 0.02, y - ny * T, z - nz * T], [a, y - ny * T, z - nz * T]].map((p) => M.loose(flip(p, m))); });
+    const up = [], low = [];
+    for (let i = 0; i + 1 < ring.length; i++) for (let k = 0; k < 5; k++) {
+      const f = M.face([ring[i][k], ring[i][k + 1], ring[i + 1][k + 1], ring[i + 1][k]], k < 3 ? 'Paint' : 'Underbody', { side: m }); if (!f) continue;
+      const c = f.v.reduce((q, v) => add(q, mul(M.p[v], 1 / f.v.length)), [0, 0, 0]), hub = [face * m * 0.8, R, zc], out = k === 1 || k === 2 ? [m, 0.3, 0] : sub(c, hub); if (dot(M.areaNormal(f), k < 3 ? out : mul(out, k === 3 ? 1 : -1)) * (k === 3 ? -1 : 1) < 0) f.v.reverse();
+      (k < 3 ? up : low).push(f);
+    }
+    for (const [r, dir] of [[ring[0], ax === 'F' ? 1 : 1], [ring.at(-1), -1]]) { const f = M.face([...r], 'Paint', {}); if (f) { if (M.areaNormal(f)[2] * dir < 0) f.v.reverse(); up.push(f); } }
+    M.shade(up, 38); M.shade(low, 38); claim(up, part); claim(low, part);
+  }
+}
+
+/** Open cars: the house goes except the windscreen, raw edges get a rail, and a hoop stands behind the seats. */
+export function openTop(k, lining) {
+  const { M, S } = k, house = new Set(['roof', 'side', 'rear']), gone = (f) => house.has(f.tag.patch);
+  const inner = new Set(lining.faces.filter(([, from]) => from && gone(from)).map(([f]) => f));
+  M.f = M.f.filter((f) => !gone(f) && !inner.has(f)); S.skin = S.skin.filter((f) => !gone(f)); lining.faces = lining.faces.filter(([f]) => !inner.has(f));
+}
+export function openRails(k, doors, tailPart) {
+  const { S, X, d, lod, claim, node } = k, r = 0.02, seg = lod.detail > 1 ? 6 : 4;
+  const inn = (p) => [Math.max(0, p[0] - 0.011), p[1], p[2]], belt = (a, b, m) => { const q = []; for (let c = a; c <= b; c++) q.push(flip(inn(S.band[c][6]), m)); return q; };
+  for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
+    const spans = [[X.A, X.doorF, 'Body']]; let end = X.doorF;
+    for (const [id, a, b] of doors) { spans.push([a, b, `Door_${id}${s}`]); end = b; }
+    spans.push([end, X.C, 'Body']);
+    if (lod.detail) for (const [a, b, part] of spans) if (b > a) claim(tube(k, belt(a, b, m), r, 'Trim', seg), part);
+  }
+  const foot = S.deck.map((q) => q[0]), across = (P, lift = 0) => [...P].reverse().concat(P.slice(1).map((p) => flip(p, -1))).map((p) => add(p, [0, lift, 0]));
+  claim(tube(k, across(foot), r, 'Trim', seg), tailPart);
+  const frame = S.house[0]; for (const m of [1, -1]) claim(tube(k, frame.map((p) => flip(p, m)), 0.024, 'Paint', seg), 'Body');
+  claim(tube(k, across(S.roof.map((q) => q[0])), 0.024, 'Paint', seg), 'Body');
+  if (!d.rollbar || !lod.detail) return;
+  const seat = Math.min(S.topZ(X.B) - 0.05, S.topZ(X.doorF) - 1.25), w = Math.min(S.wellX, d.width / 2 - 0.16), y0 = S.floorY, y1 = d.height - 0.06, cage = node('Rollbar', 'Body', [0, y0, seat], { part: 'cage' });
+  const hoop = (z) => [[w, y0, z], [w, y1 - 0.16, z], [w - 0.05, y1 - 0.04, z], [w - 0.17, y1, z], [-w + 0.17, y1, z], [-w + 0.05, y1 - 0.04, z], [-w, y1 - 0.16, z], [-w, y0, z]];
+  claim(tube(k, hoop(seat), 0.026, 'Trim', seg), cage);
+  for (const m of [1, -1]) {
+    const hdr = S.roof.at(-1)[0]; claim(tube(k, [[m * (w - 0.12), y1 - 0.01, seat], [m * Math.min(w - 0.1, hdr[0] - 0.06), hdr[1] - 0.03, hdr[2] - 0.02]], 0.022, 'Trim', seg), cage);
+    claim(tube(k, [[m * (w - 0.02), y1 - 0.08, seat], [m * (w - 0.02), S.band[X.C][6][1] - 0.12, Math.max(foot[0][2] + 0.1, seat - 0.95)]], 0.022, 'Trim', seg), cage);
+  }
+}
+
+/** Point on a lid grid (hood, deck) at u across (0 centre, in cells) and v along (0..1), with its slope. */
+const onLid = (P, u, v) => {
+  const n = P[0].length - 1, j = Math.min(n - 1, Math.floor(v * n)), t = v * n - j, i = Math.min(P.length - 2, Math.floor(u)), s = u - i;
+  const at = (q) => mix(P[i][q], P[i + 1][q], s), p = mix(at(j), at(j + 1), t), z = norm(sub(at(j), at(j + 1))); if (z[2] < 0) z.splice(0, 3, ...mul(z, -1));
+  const zz = norm([0, z[1], z[2]]); return { p, frame: { x: [1, 0, 0], y: [0, zz[2], -zz[1]], z: zz } };
+};
+export function scoop({ M, S, d, claim }) {
+  const big = d.scoop === 'big', q = onLid(S.hood, 0, big ? 0.56 : 0.66), w = big ? 0.29 : 0.2, l = big ? 0.34 : 0.2, h = big ? 0.085 : 0.05, F = q.frame, at = (x, y, z) => add(q.p, add(mul(F.x, x), add(mul(F.y, y), mul(F.z, z))));
+  const a = [at(-w, -0.04, l), at(w, -0.04, l), at(w * 0.9, h, l - 0.03), at(-w * 0.9, h, l - 0.03)], b = [at(-w * 0.94, -0.04, -l), at(w * 0.94, -0.04, -l), at(w * 0.86, 0.004, -l), at(-w * 0.86, 0.004, -l)];
+  const m = [at(-w * 0.95, -0.04, 0), at(w * 0.95, -0.04, 0), at(w * 0.87, h * 0.96, 0.05), at(-w * 0.87, h * 0.96, 0.05)], side = (P, Q) => [0, 1, 2, 3].map((i) => [P[i], P[(i + 1) % 4], Q[(i + 1) % 4], Q[i]]);
+  const fs = M.solid([a, b, ...side(a, m), ...side(m, b)], 'Paint', {}, 30); claim(fs, 'Hood');
+  claim(M.box(at(0, h * 0.48, l - 0.012), [w * 1.62, h * 0.62, 0.012], 'Trim', {}), 'Hood');
+}
+/** Slats over an engine in the back. */
+export function louvres({ M, S, d, claim }, part) {
+  const n = 6, a = 0.14, b = 0.74, dl = Math.abs(S.deck[0].at(-1)[2] - S.deck[0][0][2]);
+  const across = [-1.8, -1, 0, 1, 1.8], half = dl * ((b - a) / n) * 0.3;
+  for (let i = 0; i < n; i++) { const v = lerp(a, b, i / (n - 1)), path = across.map((u) => ({ p: flip(onLid(S.deck, Math.abs(u), v).p, Math.sign(u) || 1), n: [0, 0, 1] })); claim(M.sweep(path, [[-half, -0.012], [half, -0.012], [half, 0.012], [-half, 0.012]], 'Trim', {}, 0), part); }
+}
+export function spoiler(k, part) {
+  const { M, S, X, d, claim } = k, row = []; for (let c = S.last; c >= X.tailCorner; c--) row.push(S.band[c][6]);
+  if (d.wing === 'lip') { const pts = [...row].reverse().map((p) => flip(p, -1)).concat(row.slice(1)).map((p) => ({ p: add(p, [0, -0.004, 0.03]), n: [0, 0, -1] })); claim(M.sweep(pts, [[-0.09, 0], [0.012, 0], [0.024, 0.055], [0.008, 0.058]], 'Paint', {}, 25), part); return; }
+  const w = d.width * 0.45, y = S.band[S.last][6][1] + 0.15, z = Z(S) + 0.13;
+  for (const m of [1, -1]) claim(M.box([m * w * 0.72, y - 0.08, z + 0.02], [0.04, 0.2, 0.2], 'Paint', {}), part);
+  claim(M.box([0, y + 0.012, z - 0.01], [w * 2, 0.04, 0.32], 'Paint', {}, { frame: { x: [1, 0, 0], y: norm([0, 1, 0.1]), z: norm([0, -0.1, 1]) } }), part);
+  for (const m of [1, -1]) claim(M.box([m * w, y, z], [0.03, 0.1, 0.33], 'Paint', {}), part);
+}
+const Z = (S) => S.z.tail;
+
+/** Air for an engine behind the seats: the flank between door and rear wheel opens up, with strakes across it. */
+export function intakes({ M, S, X, d, lod, claim, pick }) {
+  for (const m of [1, -1]) {
+    const cells = pick((p, i, j, sd) => p === 'band' && sd === m && i > X.B && i < X.doorE && (j === 2 || j === 3)); if (!cells.length) continue;
+    const ring = M.inset(cells, 0.012, 0.016, 'Trim', 'Trim'); claim(ring, 'Body'); ring.forEach((f) => S.skin.push(f)); for (const f of cells) f.mat = 'Trim';
+    if (lod.detail > 1) for (let i = 0; i < 4; i++) { const r = lerp(2.15, 3.85, i / 3), path = [0.06, 0.5, 0.94].map((t) => { const q = S.bandAt(lerp(X.B + 1, X.doorE, t), r, m); return { p: q.p, n: norm([q.n[0], 0, q.n[2]]) }; }); claim(M.sweep(path, [[-0.012, -0.012], [0.006, -0.005], [0.006, 0.008], [-0.012, 0.012]], 'Paint', {}), 'Body'); }
+  }
+}
+
+/** A loudspeaker you can hear in the next county. */
+export function speaker(k, y, z) {
+  const part = k.node('Kit_Speaker', 'Body', [0, 0, 0], { part: 'kit' }), c = y + 0.33;
+  k.claim(k.M.box([0, y + 0.03, z], [0.5, 0.05, 0.4], 'Trim', {}), part); for (const m of [1, -1]) k.claim(k.M.box([m * 0.17, y + 0.17, z], [0.04, 0.26, 0.05], 'Trim', {}), part);
+  k.claim(tube(k, [[0, c, z - 0.42], [0, c, z - 0.2], [0, c, z + 0.05], [0, c, z + 0.26], [0, c, z + 0.4]], [0.1, 0.1, 0.13, 0.22, 0.36], 'Rim', k.lod.detail > 1 ? 14 : 8, true), part);
+  k.claim(k.M.box([0, c, z + 0.4], [0.4, 0.4, 0.01], 'Trim', {}, { chamfer: 0.12 }), part);
+}
+
+/** Spare wheel on the tail: an ordinary wheel, turned to face backwards. */
+export function spare({ M, S, X, d, wheel, node, claim, lod }, part) {
+  const y = Math.min(d.tailY - 0.05, Math.max(d.wheelRadius + d.clearance, d.tailY - d.wheelRadius * 0.55)), at = [0, y, S.z.tail - d.tyreWidth / 2 - 0.05];
+  node('Spare', part, at, { part: 'spare' }); const n = M.f.length; wheel([0, 0, 0], 1, 'Spare');
+  const turn = ([x, q, z]) => [z, q, -x], seen = new Set();
+  for (const f of M.f.slice(n)) { if (f.n) f.n = f.n.map(turn); for (const v of f.v) if (!seen.has(v)) { seen.add(v); M.p[v] = add(turn(M.p[v]), at); } }
+  if (lod.detail) claim(M.box(add(at, [0, 0, 0.1]), [0.26, 0.2, d.tyreWidth + 0.02], 'Trim', {}), part);
+}
+
+/** Small army habits: a post down the middle of a flat windscreen, a ring on the roof. */
+export function bodyDetails(k) {
+  const { S, d, lod, claim } = k; if (!lod.detail) return;
+  if (d.splitScreen) claim(tube(k, [S.hood[0].at(-1), S.roof[0][0]].map((p, i) => add(p, [0, i ? 0.0 : 0.01, 0.012])), 0.024, d.top === 'canvas' ? 'Trim' : 'Paint', 4), 'Body');
+  if (d.roofRing) { const z = lerp(S.z.RF, S.z.RR, 0.5), n = lod.detail > 1 ? 16 : 8, y = S.roofY(z); claim(tube(k, Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.sin(a) * 0.4, y + 0.012, z + Math.cos(a) * 0.4]; }), 0.022, 'Trim', 4, false), 'Body'); }
+}

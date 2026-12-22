@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 export { THREE };
 
-import { MATS } from './core/materials.js';
+import { MATS, matOf } from './core/materials.js';
 
 export function studio(renderer, night = false) {
   const s = new THREE.Scene(); s.background = new THREE.Color(night ? '#1a1c1e' : '#8f979c');
@@ -16,6 +16,8 @@ export function materials(car, cache = {}) {
   for (const [k, v] of Object.entries(MATS)) {
     cache[k] ??= new THREE.MeshPhysicalMaterial({ ...v, side: THREE.FrontSide });
   }
+  for (const k of ['Paint', 'Paint2']) { const { roughness, metalness, clearcoat } = matOf(car, k); Object.assign(cache[k], { roughness, metalness, clearcoat }); cache[k].needsUpdate = true; }
+  cache.Canvas.color.set(MATS.Canvas.color); // some cars bring their own
   for (const [k, c] of Object.entries(car.colors ?? {})) { cache[k].color.set(c); if (cache[k].emissiveIntensity && k.startsWith('Light')) cache[k].emissive.set(c); }
   return cache;
 }

@@ -2,6 +2,7 @@
  * Types give a car its bones, eras give it its clothes, purposes give it a job.
  * All sizes in metres. Every value here can be overridden by a recipe's `set`, which is what the sliders write.
  */
+import { MODELS } from './models.js';
 const base = {
   // bones
   length: 4.5, width: 1.74, height: 1.41, wheelbase: 2.65, frontOverhang: 0.82, clearance: 0.2,
@@ -23,6 +24,9 @@ const base = {
   // parts
   bumper: 'blade', lamps: 'rect', lampWrap: 0, tails: 'wide', grille: 'bars', grilleBars: 5, rim: 'steel', trim: 'Chrome', pillarW: 0.05,
   mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
+  scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
+  // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
+  wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none',
 };
 
 export const TYPES = {
@@ -38,6 +42,9 @@ export const TYPES = {
   // the big body-on-frame sedan: long flat hood, low cabin set forward, a tail that goes on for ever. Last in the list so older cars keep their paint
   fullsize: { label: 'Full-size', length: 5.28, width: 2.04, height: 1.5, wheelbase: 2.98, frontOverhang: 0.86, clearance: 0.24, wheelRadius: 0.362, tyreWidth: 0.23, pillarB: -0.14, doorLean: 0.14, noseY: 0.92, cowlY: 1.04, beltRearY: 1.06, tailY: 1.0, hoodArc: 0.2, screenBase: 0.92, screenRun: 0.55, rearBase: 0.42, rearRun: 0.72, roofPeak: 0.45, charY: 0.85, charRise: 0, lampBottom: 0.67, lampTop: 0.82, bumperTop: 0.6, tailLampBottom: 0.7, tailLampTop: 0.82, rearBumperTop: 0.62, lampInner: 0.62, tailLampInner: 0.42, noseLean: 0.02, noseBow: 0.07, noseCorner: 0.17, tailCorner: 0.16, frontTaper: 0.05, rearTaper: 0.06, sillTuck: 0.07, tumblehome: 0.25, endLift: 0.09, archGap: 0.03, hoodPeak: 0.012, hoodCrown: 0.022 },
 };
+for (const T of Object.values(TYPES)) T.group = 'Everyday';
+for (const M of Object.values(MODELS)) if (M.like) { const L = MODELS[M.like]; Object.assign(M, { ...L, ...M, own: { ...L.own, ...M.own } }); } // a variation on another character
+for (const [k, { base: b, own, like, ...m }] of Object.entries(MODELS)) TYPES[k] = { ...TYPES[b], kind: b, ...m, own };
 
 /** Era = design language. `k` nudges are added to the type's numbers; `set` replaces them. */
 export const ERAS = {
@@ -56,7 +63,7 @@ export const ERAS = {
 };
 
 export const PURPOSES = {
-  civilian: { label: 'Civilian' }, taxi: { label: 'Taxi' }, police: { label: 'Police' }, rescue: { label: 'Rescue' }, expedition: { label: 'Expedition' }, rally: { label: 'Rally' },
+  civilian: { label: 'Civilian' }, taxi: { label: 'Taxi' }, police: { label: 'Police' }, rescue: { label: 'Rescue' }, expedition: { label: 'Expedition' }, rally: { label: 'Rally' }, military: { label: 'Military' },
 };
 
 export const PAINTS = {
@@ -70,22 +77,24 @@ export const PAINTS = {
 
 /** Ranges for the sliders and for `surprise`. [group, key, label, min, max, step] */
 export const CONTROLS = [
-  ['Size', 'length', 'Length', 2.9, 6, 0.01], ['Size', 'width', 'Width', 1.35, 2.15, 0.01], ['Size', 'height', 'Height', 1.1, 2.6, 0.01], ['Size', 'wheelbase', 'Wheelbase', 1.8, 3.9, 0.01], ['Size', 'frontOverhang', 'Front overhang', 0.55, 1.15, 0.01], ['Size', 'clearance', 'Ground clearance', 0.1, 0.5, 0.005],
-  ['Nose and hood', 'noseY', 'Nose height', 0.55, 1.35, 0.005], ['Nose and hood', 'cowlY', 'Base of screen', 0.75, 1.5, 0.005], ['Nose and hood', 'noseLean', 'Nose lean', -0.1, 0.25, 0.005], ['Nose and hood', 'noseRound', 'Nose rounding', 0, 0.15, 0.005], ['Nose and hood', 'noseBow', 'Nose bow (from above)', 0, 0.25, 0.005], ['Nose and hood', 'noseCorner', 'Nose corner radius', 0.06, 0.4, 0.005], ['Nose and hood', 'hoodArc', 'Hood arc', 0, 0.45, 0.01], ['Nose and hood', 'hoodCrown', 'Hood crown', 0, 0.08, 0.002], ['Nose and hood', 'hoodPeak', 'Fender peaks', 0, 0.04, 0.001], ['Nose and hood', 'hoodDome', 'Power bulge', 0, 0.06, 0.001],
-  ['Cabin', 'screenBase', 'Windscreen position', -0.2, 0.9, 0.01], ['Cabin', 'screenRun', 'Windscreen rake', 0.05, 1.1, 0.01], ['Cabin', 'rearBase', 'Rear pillar position', -0.4, 1.3, 0.01], ['Cabin', 'rearRun', 'Rear screen rake', 0, 1.2, 0.01], ['Cabin', 'pillarB', 'Middle pillar', -0.9, 0.6, 0.01], ['Cabin', 'roofPeak', 'Roof high point', 0.2, 0.8, 0.01], ['Cabin', 'roofDropR', 'Roof fall at rear', 0, 0.25, 0.005], ['Cabin', 'tumblehome', 'Glass lean-in', 0.08, 0.42, 0.005], ['Cabin', 'pillarW', 'Pillar thickness', 0.02, 0.1, 0.002],
-  ['Cabin', 'cab', 'Cab length (pickup)', 1.15, 2.1, 0.01],
-  ['Tail', 'tailY', 'Tail height', 0.7, 1.5, 0.005], ['Tail', 'beltRearY', 'Rear window line', 0.75, 1.5, 0.005], ['Tail', 'tailLean', 'Tail lean', -0.05, 0.25, 0.005], ['Tail', 'tailCorner', 'Tail corner radius', 0.06, 0.4, 0.005],
-  ['Flanks', 'charY', 'Character line height', 0.6, 1.15, 0.005], ['Flanks', 'charRise', 'Character line rise', -0.1, 0.12, 0.005], ['Flanks', 'scallop', 'Flank hollow', 0, 0.05, 0.001], ['Flanks', 'shoulderIn', 'Shoulder width', 0.01, 0.13, 0.002], ['Flanks', 'shoulderH', 'Shoulder softness', 0.02, 0.14, 0.002], ['Flanks', 'frontTaper', 'Front taper', 0, 0.2, 0.005], ['Flanks', 'rearTaper', 'Rear taper', 0, 0.2, 0.005], ['Flanks', 'sillTuck', 'Sill tuck', 0, 0.14, 0.002],
-  ['Wheels', 'wheelRadius', 'Wheel radius', 0.22, 0.5, 0.005], ['Wheels', 'tyreWidth', 'Tyre width', 0.13, 0.36, 0.005], ['Wheels', 'archGap', 'Arch gap', 0.02, 0.16, 0.005], ['Wheels', 'archSquare', 'Arch squareness', 1.9, 4.5, 0.05], ['Wheels', 'flareFront', 'Front flare', 0, 0.09, 0.002], ['Wheels', 'flareRear', 'Rear flare', 0, 0.09, 0.002], ['Wheels', 'wheelInset', 'Wheel inset', -0.03, 0.1, 0.005],
-  ['Face', 'lampBottom', 'Lamp bottom', 0.4, 1.1, 0.005], ['Face', 'lampTop', 'Lamp top', 0.5, 1.25, 0.005], ['Face', 'lampInner', 'Lamp inner edge', 0.3, 0.8, 0.01], ['Face', 'bumperTop', 'Bumper height', 0.36, 0.85, 0.005], ['Face', 'tailLampBottom', 'Tail lamp bottom', 0.45, 1.2, 0.005], ['Face', 'tailLampTop', 'Tail lamp top', 0.6, 1.4, 0.005], ['Face', 'tailLampInner', 'Tail lamp inner edge', 0.3, 0.85, 0.01],
+  ['Size', 'length', 'Length', 2.9, 7.5, 0.01], ['Size', 'width', 'Width', 1.35, 2.5, 0.01], ['Size', 'height', 'Height', 1.1, 3, 0.01], ['Size', 'wheelbase', 'Wheelbase', 1.8, 5.2, 0.01], ['Size', 'frontOverhang', 'Front overhang', 0.55, 1.15, 0.01], ['Size', 'clearance', 'Ground clearance', 0.1, 0.7, 0.005],
+  ['Nose and hood', 'noseY', 'Nose height', 0.55, 1.75, 0.005], ['Nose and hood', 'cowlY', 'Base of screen', 0.75, 1.8, 0.005], ['Nose and hood', 'noseLean', 'Nose lean', -0.1, 0.25, 0.005], ['Nose and hood', 'noseRound', 'Nose rounding', 0, 0.15, 0.005], ['Nose and hood', 'noseBow', 'Nose bow (from above)', 0, 0.25, 0.005], ['Nose and hood', 'noseCorner', 'Nose corner radius', 0.06, 0.4, 0.005], ['Nose and hood', 'hoodArc', 'Hood arc', 0, 0.45, 0.01], ['Nose and hood', 'hoodCrown', 'Hood crown', 0, 0.08, 0.002], ['Nose and hood', 'hoodPeak', 'Fender peaks', 0, 0.04, 0.001], ['Nose and hood', 'hoodDome', 'Power bulge', 0, 0.06, 0.001],
+  ['Cabin', 'screenBase', 'Windscreen position', -0.9, 1, 0.01], ['Cabin', 'screenRun', 'Windscreen rake', 0.05, 1.1, 0.01], ['Cabin', 'rearBase', 'Rear pillar position', -0.4, 1.3, 0.01], ['Cabin', 'rearRun', 'Rear screen rake', 0, 1.35, 0.01], ['Cabin', 'pillarB', 'Middle pillar', -0.9, 0.6, 0.01], ['Cabin', 'roofPeak', 'Roof high point', 0.2, 0.8, 0.01], ['Cabin', 'roofDropR', 'Roof fall at rear', 0, 0.25, 0.005], ['Cabin', 'tumblehome', 'Glass lean-in', 0.08, 0.42, 0.005], ['Cabin', 'pillarW', 'Pillar thickness', 0.02, 0.1, 0.002],
+  ['Cabin', 'cab', 'Cab length (pickup)', 1.15, 2.6, 0.01],
+  ['Tail', 'tailY', 'Tail height', 0.7, 1.75, 0.005], ['Tail', 'beltRearY', 'Rear window line', 0.75, 1.75, 0.005], ['Tail', 'tailLean', 'Tail lean', -0.05, 0.25, 0.005], ['Tail', 'tailCorner', 'Tail corner radius', 0.06, 0.4, 0.005],
+  ['Flanks', 'charY', 'Character line height', 0.6, 1.5, 0.005], ['Flanks', 'charRise', 'Character line rise', -0.1, 0.12, 0.005], ['Flanks', 'scallop', 'Flank hollow', 0, 0.05, 0.001], ['Flanks', 'shoulderIn', 'Shoulder width', 0.01, 0.13, 0.002], ['Flanks', 'shoulderH', 'Shoulder softness', 0.02, 0.14, 0.002], ['Flanks', 'frontTaper', 'Front taper', 0, 0.2, 0.005], ['Flanks', 'rearTaper', 'Rear taper', 0, 0.2, 0.005], ['Flanks', 'sillTuck', 'Sill tuck', 0, 0.14, 0.002],
+  ['Wheels', 'wheelRadius', 'Wheel radius', 0.22, 0.58, 0.005], ['Wheels', 'tyreWidth', 'Tyre width', 0.13, 0.36, 0.005], ['Wheels', 'archGap', 'Arch gap', 0.02, 0.16, 0.005], ['Wheels', 'archSquare', 'Arch squareness', 1.9, 4.5, 0.05], ['Wheels', 'flareFront', 'Front flare', 0, 0.09, 0.002], ['Wheels', 'flareRear', 'Rear flare', 0, 0.09, 0.002], ['Wheels', 'wheelInset', 'Wheel inset', -0.2, 0.1, 0.005],
+  ['Face', 'lampBottom', 'Lamp bottom', 0.4, 1.3, 0.005], ['Face', 'lampTop', 'Lamp top', 0.5, 1.45, 0.005], ['Face', 'lampInner', 'Lamp inner edge', 0.3, 0.8, 0.01], ['Face', 'bumperTop', 'Bumper height', 0.34, 0.95, 0.005], ['Face', 'tailLampBottom', 'Tail lamp bottom', 0.45, 1.2, 0.005], ['Face', 'tailLampTop', 'Tail lamp top', 0.6, 1.4, 0.005], ['Face', 'tailLampInner', 'Tail lamp inner edge', 0.3, 0.85, 0.01],
 ];
 export const OPTIONS = {
-  lamps: { rect: 'Rectangular', round: 'Single round', twin: 'Twin round', swept: 'Projector', slim: 'Slim LED' },
-  grille: { bars: 'Bars', mesh: 'Fine bars', big: 'Large', none: 'None' },
+  lamps: { rect: 'Rectangular', round: 'Single round', twin: 'Twin round', popup: 'Pop-up', swept: 'Projector', slim: 'Slim LED' },
+  grille: { bars: 'Bars', mesh: 'Fine bars', big: 'Large', slots: 'Upright slots', none: 'None' },
   bumper: { blade: 'Chrome blade', plastic: 'Plastic', body: 'Body colour', steel: 'Steel beam' },
   rim: { hubcap: 'Hubcap', steel: 'Steel', cover: 'Plastic cover', five: 'Five spoke', ten: 'Ten spoke', blade: 'Bladed', offroad: 'Off-road' },
   trim: { Chrome: 'Chrome', Trim: 'Black' },
   mirror: { round: 'Round', box: 'Box', pod: 'Pod', none: 'None' },
+  top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
+  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides' }, topper: { none: 'None', speaker: 'Loudspeaker' },
 };
 
 export function rng(seed) { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -94,14 +103,18 @@ export function rng(seed) { let a = (seed * 2654435761) >>> 0; return () => { a 
 export function design(recipe) {
   const { type, era, purpose = 'civilian', seed = 0, set = {} } = recipe;
   const E = ERAS[era], d = { ...base, ...TYPES[type] };
-  const T = TYPES[type], stiff = type === 'offroader' ? 0.3 : type === 'van' || type === 'pickup' ? 0.5 : 1;
-  for (const [k, v] of Object.entries(E.add)) d[k] += v * (/Corner|Bow|Lean|Round|Run|Y$|tumble|shoulder/.test(k) ? stiff : 1);
+  const T = TYPES[type], kind = T.kind ?? type; delete d.own; d.kind = kind;
+  // an era changes a plain type a lot, a character only a little
+  const stiff = (kind === 'offroader' ? 0.3 : kind === 'van' || kind === 'pickup' ? 0.5 : 1) * (T.own ? 0.35 : 1);
+  for (const [k, v] of Object.entries(E.add)) d[k] += v * (/Corner|Bow|Lean|Round|Run|Y$|tumble|shoulder/.test(k) ? stiff : T.own ? 0.5 : 1);
   Object.assign(d, E.set);
   if (T.cladding && !/60|70/.test(era)) d.cladding = true;
-  if ((type === 'offroader' || type === 'pickup') && !/modern|2000|90/.test(era)) d.bumper = type === 'offroader' ? 'steel' : d.bumper;
-  if (type === 'offroader') { d.rim = 'offroad'; d.lamps = /modern|2000/.test(era) ? 'round' : 'round'; d.lampWrap = 0; }
+  if ((kind === 'offroader' || kind === 'pickup') && !/modern|2000|90/.test(era)) d.bumper = kind === 'offroader' ? 'steel' : d.bumper;
+  if (kind === 'offroader') { d.rim = 'offroad'; d.lamps = 'round'; d.lampWrap = 0; }
+  Object.assign(d, T.own); if (T.own && !/slim|swept/.test(d.lamps)) d.lampWrap = 0;
   if (purpose === 'expedition' || purpose === 'rally') { d.clearance += 0.05; d.archGap += 0.015; d.rim = purpose === 'rally' ? 'five' : 'offroad'; for (const k of ['height', 'noseY', 'cowlY', 'beltRearY', 'tailY', 'charY', 'lampTop', 'lampBottom', 'bumperTop', 'tailLampTop', 'tailLampBottom', 'rearBumperTop']) d[k] += 0.04; }
   if (purpose === 'police' || purpose === 'taxi') d.rim = /60|70|80/.test(era) ? 'steel' : d.rim;
+  if (purpose === 'military') { d.matte = true; d.stripes = 'none'; if (d.trim === 'Chrome') d.trim = 'Trim'; if (d.handle === 'chrome') d.handle = 'black'; }
   if (seed) {
     const r = rng(seed);
     for (const [, k, , lo, hi] of CONTROLS) {
@@ -116,18 +129,24 @@ export function design(recipe) {
   const Ra = d.wheelRadius + d.archGap + Math.max(0.015, d.archLip);
   d.archLip = Math.max(0.015, d.archLip); d.noseBow = Math.max(0.01, d.noseBow); d.tailBow = Math.max(0.005, d.tailBow); d.screenBow = Math.max(0.02, d.screenBow);
   d.noseCorner = Math.max(0.06, d.noseCorner); d.tailCorner = Math.max(0.06, d.tailCorner); d.roofCrown = Math.max(0.012, d.roofCrown);
-  if (T.cab) { c('cab', 1.15, 2.1); d.length = Math.max(d.length, 4.1); } else delete d.cab;
+  if (T.cab) { c('cab', 1.15, 2.6); d.length = Math.max(d.length, 4.1); } else delete d.cab;
+  c('clearance', 0.08, Math.min(d.wheelRadius + 0.1, d.height * 0.3)); // people have to fit in what's left
   d.length = Math.max(d.length, Ra * 4 + 1.45);
-  c('frontOverhang', Ra + d.noseBow + 0.14, d.length * 0.35); c('wheelbase', T.cab ? d.screenBase + d.cab + Ra + 0.1 : Ra * 2 + 1.0, d.length - d.frontOverhang - Ra - d.tailBow - 0.13);
+  c('frontOverhang', Ra + d.noseBow + 0.14, d.length * 0.35);
+  c('screenBase', d.cab ? -Math.max(0.2, d.frontOverhang - d.noseBow - d.noseCorner - 0.08) : -0.2, 1); // only a cab-over sits ahead of its wheels
+  if (d.cab) c('cab', Ra + 0.67 - d.screenBase, 3); // doors fit between the wheel and the back wall
+  c('wheelbase', T.cab ? d.screenBase + d.cab + Ra + 0.1 : Ra * 2 + 1.0, d.length - d.frontOverhang - Ra - d.tailBow - 0.13);
   // never lower than a cabin over the wheel arches allows
   d.height = Math.max(d.height, d.wheelRadius * 2 + d.archGap + 0.5);
   c('cowlY', d.wheelRadius * 2 + d.archGap + 0.1, d.height - 0.32); c('beltRearY', d.wheelRadius * 2 + d.archGap + 0.1, d.height - 0.32);
-  c('noseY', d.wheelRadius * 2 + 0.03, d.cowlY + 0.03); c('tailY', d.wheelRadius * 2 + 0.05, d.height - 0.1);
+  c('noseY', d.wheelRadius * 2 + 0.03 - d.wedge, d.cowlY + 0.03); c('tailY', d.wheelRadius * 2 + 0.05, d.height - 0.1);
   c('lampTop', 0.4, d.noseY - 0.045); c('lampBottom', d.clearance + 0.2, d.lampTop - 0.06); c('bumperTop', d.clearance + 0.14, d.lampBottom - 0.025);
   c('tailLampTop', 0.5, d.tailY - 0.05); c('tailLampBottom', d.clearance + 0.2, d.tailLampTop - 0.06); c('rearBumperTop', d.clearance + 0.14, d.tailLampBottom - 0.025);
   c('charY', d.wheelRadius * 2 + d.archGap + 0.03, Math.min(d.cowlY, d.beltRearY) - 0.08);
-  const zR = d.length / 2 - d.frontOverhang - d.wheelbase; c('rearBase', -0.4, d.length / 2 + zR - 0.06);
-  d.paint = recipe.paint ?? PAINTS[era][seed ? Math.floor(rng(seed + 77)() * 6) : Object.keys(TYPES).indexOf(type) % 6];
+  const zR = d.length / 2 - d.frontOverhang - d.wheelbase; c('rearBase', 0.24 - Ra, d.length / 2 + zR - 0.06); // the pillar needs some width of its own
+  d.paint = recipe.paint ?? (purpose === 'military' ? '#4b5036' : (T.paints ?? PAINTS[era])[seed ? Math.floor(rng(seed + 77)() * 6) : T.paints ? 0 : Object.keys(TYPES).indexOf(type) % 6]);
+  if (d.load || d.panelVan) d.top = d.top === 'open' ? 'hard' : d.top; // nothing to take off
+  if (d.top === 'open' && /taxi|police|rescue|expedition|rally/.test(purpose)) d.top = 'canvas'; // the kit needs a roof to stand on
   d.purpose = purpose; d.type = type; d.era = era;
   return d;
 }
