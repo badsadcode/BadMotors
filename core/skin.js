@@ -81,3 +81,9 @@ export function skin(car, scale = 1) {
   });
   return out;
 }
+
+/** The same textures with four bytes per texel, as graphics cards want them. */
+export function coats(car, scale = 1) {
+  const four = (three) => { const px = new Uint8Array((three.length / 3) * 4); for (let i = 0, j = 0; i < px.length; i += 4) { px[i] = three[j++]; px[i + 1] = three[j++]; px[i + 2] = three[j++]; px[i + 3] = 255; } return px; };
+  const paint = skin(car, scale); return paint && Object.fromEntries(Object.entries(paint).map(([k, t]) => [k, { w: t.w, h: t.h, rgb: four(t.rgb), orm: four(t.orm) }]));
+}

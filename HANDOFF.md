@@ -1,6 +1,6 @@
 # Handoff: BadMotors, from the cloud session to a local one
 
-State at 22 December 2026. The code this describes is `a8e76ba` on `main`. Everything worth keeping from the cloud container is in the repository.
+State at 22 December 2026. Newer than `a8e76ba`: the layout, faster building and painting, and pressed hoods (`core/hood.js`). Everything worth keeping from the cloud container is in the repository.
 `README.md` explains how the generator works and what each file does: read it first. This file has only what the README doesn't.
 
 ## Set up on the PC (Windows)
@@ -28,33 +28,26 @@ npm install --no-save playwright@1.63.0
 npx playwright install chromium
 ```
 
-## Do this first: the window on real Windows
+## Checked on real Windows, 22 December 2026
 
-| What | Checked where |
-|---|---|
-| Test suites (geometry, GLB validator, paint, batch, AI server) | Linux: all pass |
-| The page and the offline file, in Chromium | Linux: pass, offline file with the network cut |
-| The desktop window: garage, export to disk, live updates from the AI server | Linux, through `tools/app-ui.mjs`: passes |
-| `BadMotors.exe` as command line and AI server, Polish file names included | Under Wine: works |
-| **`BadMotors.exe` as a window** | **Never seen.** It would not appear under Wine. Cause not found: a trace at the top of `main.cjs` never ran, so it stopped before our code, or Wine did |
-| Building or testing on Windows | Never tried |
-
-So:
-
-1. Run the packed EXE. Check: the window opens, the title-bar buttons sit clear of Export, a vehicle draws, Save and Export write files, "Show in folder" and "Change folder" work, removing from the garage goes to the Recycle Bin.
-2. Set `EXE` to the packed EXE and run `node tools/app-ui.mjs`. In PowerShell:
+Windows 10, RTX 3080, Node 24. The packed EXE opens as a window, draws the first vehicle in about 2 s, turns the vehicle at about 60 fps and keeps its title-bar buttons clear of Export down to the smallest window.
+Saving, exporting, changing the folder and removing to the Recycle Bin work. `tools/app-ui.mjs`, both runs of `tools/ui.mjs` and all tests pass. In PowerShell:
 
 ```powershell
 $env:EXE = "dist\BadMotors-win32-x64\BadMotors.exe"; node tools/app-ui.mjs
 ```
 
-3. If no window appears, run `badmotors.cmd list` in the unpacked folder. If that prints the vehicles, the engine is fine and the trouble is in `app/main.mjs` or the graphics driver; try the EXE with `--disable-gpu`. F12 opens the developer tools.
-4. Connect Claude Code with the line under **Export > Connect an AI**. That exact line has not been run either. If PowerShell trips over the `--`, use Command Prompt or the JSON next to it.
+Two Windows faults were found and fixed: Git's CRLF line endings broke `tools/standalone.mjs` (`.gitattributes` now keeps LF), and `python3` is only a Store placeholder there.
 
-Likely Windows snags, none of them confirmed:
-- `tools/app.mjs` zips with `tar -a`. Windows' own `tar` can write ZIP, Git Bash's can't, so run it from PowerShell or Command Prompt.
-- `tools/ui.mjs` calls `python3` once, to look inside a ZIP. On Windows it may be called `python`.
+Still open:
+- The line under **Export > Connect an AI** has never been run. If PowerShell trips over the `--`, use Command Prompt or the JSON next to it.
+- `tools/app.mjs` zips with `tar -a`: run it from PowerShell or Command Prompt, because Git Bash's `tar` can't write ZIP.
 - The EXE isn't signed, so SmartScreen warns on the first run.
+
+## The layout
+
+The car gets the width, vehicles sit on a shelf below it, and the settings show one part of the car at a time: click the part, or pick it from the list. `zones.js` says what belongs where.
+Export opens its settings; Ctrl+E exports right away. The search box above the settings looks through all parts at once.
 
 ## Tests
 
@@ -72,7 +65,9 @@ npm run sheet -- tools/out/x.png "q:crawler:60s r:maluchx:70s s:fuelrig:70s" 3
 
 ## Easy to break
 
-- **Old recipes must keep building the same car.** New sliders go at the **end** of `CONTROLS` in `core/presets.js`; if a seed shouldn't vary them, add them to `RIG` next to it. Last checked: 160 recipes identical to `172ec19`.
+- **Cars must look good, not match older ones exactly** (Tom, 22 December 2026: there is no standard yet). New sliders still go at the **end** of `CONTROLS` in `core/presets.js`, so seeds don't shuffle for no reason; if a seed shouldn't vary them, add them to `RIG` next to it.
+- **Hood pressings are sheets laid over `S.hood`,** not part of the skin. Eras choose a default, characters override it in `models.js`. With twin stripes a wide section ends just outside them, or their edge turns ragged. Vans and cab-overs have no `hood` at all.
+- **Nothing slow on the page's own thread.** `painter.js`, a worker, makes the textures; while a slider moves the page only rebuilds the shape. `tools/standalone.mjs` packs the worker into the page. Shadows are redrawn only when `pose()` or `setting()` says so.
 - **Normals are shaded before anything is cut.** Cutting first brings back the broken highlights across door gaps.
 - **Lift is applied last,** in `core/pack.js`. Everything is modelled unlifted, with the ground at `-lift`.
 - **`core/` never touches three.js or the page.** The command line, the AI server and `core/shot.js` depend on that.
@@ -91,6 +86,6 @@ Interiors coloured by era, a train builder, buses, semi-trailers, excavators and
 
 ## Elsewhere
 
-- The web version is a private artifact, "BadMotors car builder": https://claude.ai/artifact/X8NsrQ6svPoug22V8tJo7T. It matches `a8e76ba` (version `1797973178-553f`) and doesn't follow the repository by itself.
+- The web version is a private artifact, "BadMotors car builder": https://claude.ai/artifact/X8NsrQ6svPoug22V8tJo7T. It matches `a8e76ba` (version `1797973178-553f`), so it still has the old layout, and doesn't follow the repository by itself.
 - The garage in the web version lives in the browser and doesn't move to the app. Save those vehicles as GLB, or copy their recipes, and open them in the app.
 - Not in the repository: `dist/` and `tools/out/`. Both can be made again.

@@ -2,7 +2,7 @@
  * Turns the body skin into a car: cuts out glass, lamps, grille, bumpers, doors and lids, then adds the bolt-ons.
  * Every face gets a `part` (the node it ends up in). Part names follow Baltic Drive's docs/VEHICLE_ASSETS.md.
  */
-import { add, sub, mul, dot, cross, norm, lerp, mix, clamp, len } from './mesh.js';
+import { hood } from './hood.js'; import { add, sub, mul, dot, cross, norm, lerp, mix, clamp, len } from './mesh.js';
 import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
 import * as more from './extras.js'; import * as waste from './wasteland.js'; import { finish } from './pack.js';
@@ -328,6 +328,7 @@ export function buildCar(recipe) {
   if (d.top === 'open') more.openRails(k, doorSpans, 'Trunk');
   if (d.spare === 'tail' && lod.detail && !loaded && !isVan) more.spare(k, 'Trunk');
   if (d.splitScreen || d.roofRing) more.bodyDetails(k);
+  if (d.hood && lod.detail && nodes.has('Hood')) hood(k);
   if (d.scoop !== 'none' && lod.detail && !isVan) more.scoop(k);
   if (d.louvres && lod.detail > 1 && !hatch && !isPickup) more.louvres(k, 'Trunk');
   if (d.wing !== 'none' && lod.detail && !isVan && !isPickup && !hatch) more.spoiler(k, 'Trunk');

@@ -24,7 +24,7 @@ const base = {
   // parts
   bumper: 'blade', lamps: 'rect', lampWrap: 0, tails: 'wide', grille: 'bars', grilleBars: 5, rim: 'steel', trim: 'Chrome', pillarW: 0.05,
   mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
-  scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
+  hood: 'none', cowl: 'none', scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
   // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
   wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none',
   // wasteland.js
@@ -55,17 +55,17 @@ Object.assign(TYPES, FLEET); // rail vehicles and carts: `build` says who makes 
 /** Era = design language. `k` nudges are added to the type's numbers; `set` replaces them. */
 export const ERAS = {
   '60s': { label: '1960s', add: { rearRun: -0.08, roofDropF: -0.012, roofDropR: -0.02, noseY: 0.02, tailY: -0.03, lampTop: 0.03, lampBottom: -0.01, width: -0.06, cowlY: -0.01, height: 0.0, tumblehome: 0.02, screenRun: -0.08, shoulderIn: 0.03, shoulderH: 0.03, noseLean: -0.02, wheelRadius: 0.005, tyreWidth: -0.03, noseRound: 0.03, hoodDome: 0.015, archLip: -0.01, charY: 0.02, charRise: -0.05 },
-    set: { bumper: 'blade', lamps: 'round', lampInner: 0.62, grille: 'mesh', grilleBars: 7, rim: 'hubcap', trim: 'Chrome', mirror: 'round', handle: 'chrome', crease: 40, flareFront: 0, flareRear: 0, pillarW: 0.035, archSquare: 2.0, cladding: false } },
+    set: { bumper: 'blade', lamps: 'round', lampInner: 0.62, grille: 'mesh', grilleBars: 7, rim: 'hubcap', trim: 'Chrome', mirror: 'round', handle: 'chrome', crease: 40, flareFront: 0, flareRear: 0, pillarW: 0.035, archSquare: 2.0, cladding: false, hood: 'spine', cowl: 'slots' } },
   '70s': { label: '1970s', add: { noseLean: -0.045, noseY: 0.01, width: -0.04, screenRun: -0.05, roofDropR: -0.025, roofDropF: -0.02, rearRun: -0.12, scallop: 0.004, noseBow: -0.035, tailBow: -0.02, noseCorner: -0.07, tailCorner: -0.06, noseRound: -0.015, shoulderIn: -0.012, tyreWidth: -0.02, tumblehome: 0.02, hoodPeak: 0.004 },
-    set: { bumper: 'blade', lamps: 'twin', lampInner: 0.5, grille: 'bars', grilleBars: 6, rim: 'steel', trim: 'Chrome', mirror: 'box', handle: 'chrome', crease: 28, pillarW: 0.04, archSquare: 2.4, rubStrip: true, cladding: false } },
+    set: { bumper: 'blade', lamps: 'twin', lampInner: 0.5, grille: 'bars', grilleBars: 6, rim: 'steel', trim: 'Chrome', mirror: 'box', handle: 'chrome', crease: 28, pillarW: 0.04, archSquare: 2.4, rubStrip: true, cladding: false, hood: 'raised', cowl: 'slots' } },
   '80s': { label: '1980s', add: { noseLean: 0.03, noseBow: -0.04, tailBow: -0.03, noseCorner: -0.08, tailCorner: -0.07, noseRound: -0.015, shoulderIn: -0.015, shoulderH: -0.01, scallop: 0.004, roofCrown: -0.012, hoodCrown: -0.01, noseY: -0.02, tailY: 0.02, rearRun: -0.1, roofDropF: -0.02, roofDropR: -0.025, screenBow: -0.04 },
-    set: { bumper: 'plastic', lamps: 'rect', lampInner: 0.55, grille: 'bars', grilleBars: 4, rim: 'cover', trim: 'Trim', mirror: 'box', handle: 'black', crease: 24, archSquare: 2.8, rubStrip: true, flareFront: 0.016, flareRear: 0.016 } },
+    set: { bumper: 'plastic', lamps: 'rect', lampInner: 0.55, grille: 'bars', grilleBars: 4, rim: 'cover', trim: 'Trim', mirror: 'box', handle: 'black', crease: 24, archSquare: 2.8, rubStrip: true, flareFront: 0.016, flareRear: 0.016, hood: 'ribs', cowl: 'black' } },
   '90s': { label: '1990s', add: { noseLean: 0.05, noseRound: 0.03, noseCorner: 0.05, tailCorner: 0.05, screenRun: 0.1, rearRun: -0.04, tailRound: 0.02, shoulderIn: 0.02, shoulderH: 0.02, roofDropF: 0.015, roofDropR: 0.01, noseY: -0.03, lampTop: -0.03, lampBottom: -0.01, roofCrown: 0.005 },
-    set: { bumper: 'body', lamps: 'rect', lampWrap: 1, lampInner: 0.56, grille: 'bars', grilleBars: 2, rim: 'five', trim: 'Trim', mirror: 'pod', handle: 'black', crease: 44, charSharp: false, archSquare: 2.0 } },
+    set: { bumper: 'body', lamps: 'rect', lampWrap: 1, lampInner: 0.56, grille: 'bars', grilleBars: 2, rim: 'five', trim: 'Trim', mirror: 'pod', handle: 'black', crease: 44, charSharp: false, archSquare: 2.0, hood: 'dome', cowl: 'black' } },
   '2000s': { label: '2000s', add: { width: 0.05, height: 0.03, wheelRadius: 0.015, tyreWidth: 0.015, noseLean: 0.06, noseRound: 0.04, noseCorner: 0.08, tailCorner: 0.06, screenRun: 0.16, screenBase: -0.06, cowlY: 0.02, beltRearY: 0.04, tailY: 0.05, noseY: -0.01, roofDropF: 0.02, tailRound: 0.02, shoulderIn: 0.02, lampBottom: -0.01, flareFront: 0.012, flareRear: 0.014 },
-    set: { bumper: 'body', lamps: 'swept', lampWrap: 1, lampInner: 0.6, grille: 'mesh', grilleBars: 3, rim: 'ten', trim: 'Trim', mirror: 'pod', handle: 'body', crease: 40, archSquare: 2.0 } },
+    set: { bumper: 'body', lamps: 'swept', lampWrap: 1, lampInner: 0.6, grille: 'mesh', grilleBars: 3, rim: 'ten', trim: 'Trim', mirror: 'pod', handle: 'body', crease: 40, archSquare: 2.0, hood: 'creases', cowl: 'black' } },
   modern: { label: 'Modern', add: { width: 0.09, height: 0.03, wheelRadius: 0.035, tyreWidth: 0.03, noseLean: 0.03, noseRound: 0.04, noseCorner: 0.09, tailCorner: 0.08, screenRun: 0.18, screenBase: -0.04, cowlY: 0.05, beltRearY: 0.09, tailY: 0.1, noseY: 0.03, charY: 0.04, charRise: 0.03, scallop: 0.012, shoulderIn: 0.03, roofDropR: 0.03, roofDropF: 0.02, flareFront: 0.022, flareRear: 0.028, tailLampBottom: 0.07, tailLampTop: 0.07, lampTop: 0.0, lampBottom: 0.03, frontOverhang: 0.03, tumblehome: 0.03, hoodPeak: 0.008 },
-    set: { bumper: 'body', lamps: 'slim', lampWrap: 1, lampInner: 0.6, grille: 'big', grilleBars: 5, rim: 'blade', trim: 'Trim', mirror: 'pod', handle: 'flush', crease: 34, archSquare: 2.0 } },
+    set: { bumper: 'body', lamps: 'slim', lampWrap: 1, lampInner: 0.6, grille: 'big', grilleBars: 5, rim: 'blade', trim: 'Trim', mirror: 'pod', handle: 'flush', crease: 34, archSquare: 2.0, hood: 'creases', cowl: 'black' } },
 };
 
 export const PURPOSES = {
@@ -105,7 +105,7 @@ export const OPTIONS = {
   rim: { hubcap: 'Hubcap', steel: 'Steel', cover: 'Plastic cover', five: 'Five spoke', ten: 'Ten spoke', blade: 'Bladed', offroad: 'Off-road' },
   trim: { Chrome: 'Chrome', Trim: 'Black' },
   mirror: { round: 'Round', box: 'Box', pod: 'Pod', none: 'None' },
-  top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
+  top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open' }, hood: { none: 'Smooth', spine: 'Centre spine', raised: 'Raised centre', ribs: 'Twin ribs', pressed: 'Pressed panels', dome: 'Power dome', creases: 'Sharp creases', vents: 'Heat vents' }, cowl: { none: 'None', slots: 'Slots', black: 'Black strip' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
   wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons', deflector: 'Wind deflector', harpoon: 'Harpoon gun', loot: 'Everything we own' },
   front: { none: 'Plain', ribs: 'Pressed ribs', panel: 'Black panel', tall: 'Tall grille', guard: 'Bar guard' }, visor: { none: 'None', visor: 'Sun visor' },
   tyres: { road: 'Road', tractor: 'Tractor bars' }, shell: { complete: 'Complete', stripped: 'Stripped out' }, armour: { none: 'None', plates: 'Welded plates', cage: 'Outer cage', full: 'Plates and cage' }, ram: { none: 'None', plain: 'Plough', spiked: 'Spiked plough' },
@@ -151,7 +151,7 @@ export function design(recipe) {
   Object.assign(d, E.set);
   if (T.cladding && !/60|70/.test(era)) d.cladding = true;
   if ((kind === 'offroader' || kind === 'pickup') && !/modern|2000|90/.test(era)) d.bumper = kind === 'offroader' ? 'steel' : d.bumper;
-  if (kind === 'offroader') { d.rim = 'offroad'; d.lamps = 'round'; d.lampWrap = 0; }
+  if (kind === 'offroader') { d.rim = 'offroad'; d.lamps = 'round'; d.lampWrap = 0; d.hood = 'pressed'; }
   Object.assign(d, T.own); if (T.own && !/slim|swept/.test(d.lamps)) d.lampWrap = 0;
   if (purpose === 'expedition' || purpose === 'rally') { d.clearance += 0.05; d.archGap += 0.015; d.rim = purpose === 'rally' ? 'five' : 'offroad'; for (const k of ['height', 'noseY', 'cowlY', 'beltRearY', 'tailY', 'charY', 'lampTop', 'lampBottom', 'bumperTop', 'tailLampTop', 'tailLampBottom', 'rearBumperTop']) d[k] += 0.04; }
   if (purpose === 'police' || purpose === 'taxi') d.rim = /60|70|80/.test(era) ? 'steel' : d.rim;
@@ -165,7 +165,8 @@ export function design(recipe) {
       d[k] = Math.min(Math.max(hi, d[k]), Math.max(Math.min(lo, d[k]), d[k] + (r() + r() - 1) * (hi - lo) * amount));
     }
   }
-  Object.assign(d, set); if (!T.own?.load) for (const k of ['load', ...Object.keys(truck)]) delete d[k]; else for (const k of ['lift', 'oversize', 'pipes']) delete d[k]; // a truck stands on its own frame
+  Object.assign(d, set); if (kind === 'van' || (d.cab && d.screenBase < 0)) { delete d.hood; delete d.cowl; } // too short a nose for any of it
+  if (!T.own?.load) for (const k of ['load', ...Object.keys(truck)]) delete d[k]; else for (const k of ['lift', 'oversize', 'pipes']) delete d[k]; // a truck stands on its own frame
   if (!T.own?.load) { d.lift = Math.min(0.9, Math.max(0, d.lift)); d.oversize = Math.min(2, Math.max(1, d.oversize)); d.lift = Math.max(d.lift, (d.oversize - 1) * d.wheelRadius * 0.9); } // the axles have to stay under the floor
   // keep it physically possible, whatever the sliders say
   const c = (k, lo, hi) => { d[k] = Math.min(Math.max(d[k], lo), Math.max(lo, hi)); };

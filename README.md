@@ -46,6 +46,7 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 |---|---|
 | `core/presets.js` | Types (bones), eras (clothes), slider ranges, and the limits that keep a car possible. **Tune looks here** |
 | `core/models.js` | Characters: cars with a face of their own, built on a plain type's bones. **Add a new car here**: usually one entry, no code |
+| `core/hood.js` | What is pressed into a hood: spine, raised centre, ribs, dome, creases, vents, and the grille below the screen |
 | `core/extras.js` | Construction only some cars have: bolt-on wings, open tub and roll bar, chassis with a cargo bed, box or tank, scoops, louvres, spoilers |
 | `core/loads.js`, `core/parts.js` | Truck gear (tipping body, drum, crane, fuel tanks, stacks, lockers) and what anything can carry (gravel, sand, coal, logs, crates, barrels, hay, containers) |
 | `core/fleet.js` | Rail vehicles and carts as data. **Add one here**, with a drawing in the next two files |
@@ -63,6 +64,8 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/batch.js`, `app/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
 | `tools/standalone.mjs` | Packs page, three.js and fonts into the offline file. `FILE=dist/BadMotors.html node tools/ui.mjs` checks it with the network cut |
 | `app.js`, `view.js`, `thumbs.js` | The builder page (three.js). `core/` never touches either |
+| `painter.js` | A worker that makes the paint textures, so the window doesn't freeze meanwhile |
+| `zones.js` | The settings, sorted by part of the car, and which part a click on the car means. **A new slider or option needs a home here**; `test/zones.test.mjs` fails without one |
 
 ## The GLB
 

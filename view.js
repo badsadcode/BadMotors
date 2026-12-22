@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 export { THREE };
 
-import { MATS, worn } from './core/materials.js'; import { skin } from './core/skin.js';
+import { MATS, worn } from './core/materials.js'; import { coats } from './core/skin.js';
 
 export function studio(renderer, night = false) {
   const s = new THREE.Scene(); s.background = new THREE.Color(night ? '#1a1c1e' : '#8f979c');
@@ -12,17 +12,16 @@ export function studio(renderer, night = false) {
   const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, 0.01).texture; pm.dispose(); return t;
 }
 
-/** `scale` < 1: a rough texture while a slider moves. */
-export function materials(car, cache = {}, scale = 1) {
-  const paint = skin(car, scale) ?? {};
-  for (const [k, v] of Object.entries(MATS)) {
-    cache[k] ??= new THREE.MeshPhysicalMaterial({ ...v, side: THREE.FrontSide });
-  }
+/** Dresses the materials for a car. `paint` is what `coats` made of it, or 'keep' for the textures already there: good enough while a shape changes. */
+export function materials(car, cache = {}, scale = 1, paint = coats(car, scale)) {
+  const keep = paint === 'keep', tex = (t, data, space) => { const q = new THREE.DataTexture(data, t.w, t.h); q.colorSpace = space; q.magFilter = THREE.LinearFilter; q.minFilter = THREE.LinearMipmapLinearFilter; q.generateMipmaps = true; q.anisotropy = 8; q.needsUpdate = true; return q; };
   for (const k in MATS) {
-    const m = worn(car, k), c = cache[k], t = paint[k], had = !!c.map; Object.assign(c, { roughness: t ? 1 : m.roughness, metalness: t ? 1 : m.metalness, clearcoat: m.clearcoat ?? 0 }); c.color.set(t ? '#ffffff' : m.color); if (m.transparent) c.opacity = m.opacity; if (m.emissive) c.emissive.set(m.emissive);
+    const c = (cache[k] ??= new THREE.MeshPhysicalMaterial({ ...MATS[k], side: THREE.FrontSide })), m = worn(car, k), t = keep ? null : paint?.[k], had = [!!c.map, !!c.clearcoatMap].join(), on = keep ? !!c.map : !!t;
+    Object.assign(c, { roughness: on ? 1 : m.roughness, metalness: on ? 1 : m.metalness, clearcoat: m.clearcoat ?? 0 }); c.color.set(on ? '#ffffff' : m.color); if (m.transparent) c.opacity = m.opacity; if (m.emissive) c.emissive.set(m.emissive);
+    if (keep) continue;
     c.map?.dispose(); c.roughnessMap?.dispose(); c.map = c.roughnessMap = c.metalnessMap = c.clearcoatMap = null;
-    if (t) { const tex = (rgb, space) => { const px = new Uint8Array(t.w * t.h * 4).fill(255); for (let i = 0, j = 0; i < px.length; i += 4) { px[i] = rgb[j++]; px[i + 1] = rgb[j++]; px[i + 2] = rgb[j++]; } const q = new THREE.DataTexture(px, t.w, t.h); q.colorSpace = space; q.magFilter = THREE.LinearFilter; q.minFilter = THREE.LinearMipmapLinearFilter; q.generateMipmaps = true; q.anisotropy = 8; q.needsUpdate = true; return q; }; c.map = tex(t.rgb, THREE.SRGBColorSpace); c.roughnessMap = c.metalnessMap = tex(t.orm, THREE.NoColorSpace); if (m.clearcoat) c.clearcoatMap = c.roughnessMap; }
-    if (had !== !!t || k.startsWith('Paint')) c.needsUpdate = true;
+    if (t) { c.map = tex(t, t.rgb, THREE.SRGBColorSpace); c.roughnessMap = c.metalnessMap = tex(t, t.orm, THREE.NoColorSpace); if (m.clearcoat) c.clearcoatMap = c.roughnessMap; }
+    if (had !== [!!c.map, !!c.clearcoatMap].join()) c.needsUpdate = true; // another shader, not just other numbers
   }
   return cache;
 }

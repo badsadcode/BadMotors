@@ -1,17 +1,18 @@
 /** The workshop: a recipe goes in, a car comes out. All state is the recipe; everything on screen is derived from it. */
 import { THREE, studio, materials, toScene, track } from './view.js'; import { thumb } from './thumbs.js';
-import { buildCar } from './core/car.js'; import { toGLB } from './core/glb.js'; // the desktop app adds window.badmotors (app/preload.cjs): a real garage folder, a real export folder
-import { clean, plan, make, partsList, squeeze, zip } from './core/batch.js'; import { legible } from './core/lettering.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js';
+import { buildCar } from './core/car.js'; import { coats, painted } from './core/skin.js'; import { toGLB } from './core/glb.js'; // the desktop app adds window.badmotors (app/preload.cjs): a real garage folder, a real export folder
+import { clean, plan, make, partsList, squeeze, zip } from './core/batch.js'; import { legible } from './core/lettering.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js'; import { ZONES, keysOf, offers, zoneOf } from './zones.js';
 const $ = (id) => document.getElementById(id), copy = (x) => JSON.parse(JSON.stringify(x));
 const KEY = 'badmotors.recipe'; const START = { type: 'sedan', era: '70s', purpose: 'civilian', seed: 0, set: {} };
 
 let recipe = START; try { recipe = clean(JSON.parse(localStorage.getItem(KEY))); } catch { /* first visit */ }
 const host = window.badmotors ?? null;
-let past = [], future = [], car, scene3, rails, open = 0, openTo = 0, show = { open: false, wire: false, parts: false, lights: false, turn: false };
+const recall = (k) => { try { return localStorage.getItem(`${KEY}.${k}`); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(`${KEY}.${k}`, v); } catch { /* private window */ } };
+let zone = 'whole', past = [], future = [], car, scene3, rails, open = 0, openTo = 0, show = { open: false, wire: false, parts: false, lights: false, turn: false };
 
 // ---- stage ----------------------------------------------------------------------------------------------------
 const canvas = $('view'), fingers = new Map(), R = new THREE.WebGLRenderer({ canvas, antialias: true });
-R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.95; R.setPixelRatio(Math.min(devicePixelRatio, 2));
+R.shadowMap.enabled = true; R.shadowMap.autoUpdate = false; /* only when something moved: see pose() and setting() */ R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.95; R.setPixelRatio(Math.min(devicePixelRatio, 2));
 const S = new THREE.Scene(); S.background = new THREE.Color('#aeb2b0'); S.fog = new THREE.Fog('#aeb2b0', 14, 34); S.environment = studio(R);
 const sun = new THREE.DirectionalLight('#fff6e8', 2); sun.position.set(4, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.015; S.add(sun);
 const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: '#868b88', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
@@ -19,15 +20,18 @@ const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 80), orbit = { yaw: 0.7, pit
 const VIEWS = { Front: [0.7, 0.24], Side: [Math.PI / 2, 0.06], Rear: [2.45, 0.28], 'Head on': [0, 0.08], Tail: [Math.PI, 0.08], Top: [Math.PI / 2, 1.5] };
 const tall = (c) => c.design.height + (c.lift ?? 0);
 const size = (c, { design: d, vehicle } = c) => { const s = Math.max(d.length, tall(c) * 1.7, d.width * 1.4) / 5.3; return vehicle ? s * 1.05 : Math.max(1, s); }; // how much bigger than a car, for camera, sun and fog
+const still = matchMedia('(prefers-reduced-motion:reduce)'); let goal = null; /** Where the camera is heading, the short way round. */
+const flyTo = (yaw, pitch, dist = orbit.dist) => { const turn = Math.PI * 2; goal = { yaw: yaw + Math.round((orbit.yaw - yaw) / turn) * turn, pitch, dist }; if (still.matches) { Object.assign(orbit, goal); goal = null; } draw(); };
 let queued = false; const draw = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
 function frame() {
   queued = false; if (show.turn && !fingers.size) { orbit.yaw += 0.006; draw(); }
-  if (open !== openTo) { const still = matchMedia('(prefers-reduced-motion:reduce)').matches; open = still || Math.abs(openTo - open) < 0.02 ? openTo : open + (openTo - open) * 0.16; pose(); draw(); }
-  const h = car ? tall(car) * 0.45 : 0.6, c = Math.cos(orbit.pitch), k = orbit.dist * Math.max(1.06, 1.6 / cam.aspect) * (car ? size(car) : 1);
+  if (goal) { let left = 0; for (const k in goal) { const d = goal[k] - orbit[k]; orbit[k] += d * 0.16; left += Math.abs(d); } if (left < 0.01) goal = null; draw(); }
+  if (open !== openTo) { open = still.matches || Math.abs(openTo - open) < 0.02 ? openTo : open + (openTo - open) * 0.16; pose(); draw(); }
+  const h = car ? tall(car) * 0.45 : 0.6, c = Math.cos(orbit.pitch), k = orbit.dist * Math.max(1.1, 1.7 / cam.aspect) * (car ? size(car) : 1);
   cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k); cam.position.y = Math.max(0.12 + ground.position.y, cam.position.y); cam.lookAt(0, h, 0); R.render(S, cam);
 }
 function pose() {
-  if (!scene3) return; const a = new THREE.Vector3();
+  if (!scene3) return; R.shadowMap.needsUpdate = true; const a = new THREE.Vector3();
   for (const n of car.nodes) {
     const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
     if (n.hinge) o.quaternion.setFromAxisAngle(a.set(...n.hinge.axis), n.hinge.max * open);
@@ -39,122 +43,173 @@ function pose() {
   }
 }
 new ResizeObserver(() => { const b = $('stage').getBoundingClientRect(); R.setSize(b.width, b.height, false); cam.aspect = b.width / b.height; cam.updateProjectionMatrix(); draw(); }).observe($('stage'));
-let pinch = 0;
-canvas.onpointerdown = (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
-canvas.onpointerup = canvas.onpointercancel = (e) => { fingers.delete(e.pointerId); pinch = 0; };
+let pinch = 0, tap = null, looking = null;
+/** What lies under the pointer, as a zone of the settings. */
+const ray = new THREE.Raycaster(), under = ({ clientX, clientY }) => {
+  if (!scene3) return null; const b = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2), cam);
+  const hit = ray.intersectObject(scene3.root, true).find((h) => h.object.isMesh), { min, max } = car.bounds; return hit ? zoneOf(hit.object.parent.name, { along: (hit.point.z - min[2]) / (max[2] - min[2]), y: hit.point.y - (car.lift ?? 0) }, car.design) : null;
+};
+/** The name of a part beside the mouse, looked up once per frame at most. */
+const label = (e) => { if (!looking) requestAnimationFrame(() => { const at = looking; looking = null; if (!at || fingers.size) return; const z = under(at), b = canvas.getBoundingClientRect(); $('tag').hidden = !z; canvas.classList.toggle('over', !!z); if (z) { $('tag').textContent = ZONES[z].label; $('tag').style.translate = `${Math.min(at.clientX - b.left + 14, b.width - 90)}px ${at.clientY - b.top + 14}px`; } }); looking = e; };
+canvas.onpointerdown = (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; goal = null; $('tag').hidden = true; tap = fingers.size === 1 && e.button === 0 ? [e.clientX, e.clientY] : null; };
+canvas.onpointerup = (e) => { fingers.delete(e.pointerId); pinch = 0; const z = tap && under(e); tap = null; if (z) { enter(z); $('hint').hidden = true; keep('clicked', 1); } };
+canvas.onpointercancel = (e) => { fingers.delete(e.pointerId); pinch = 0; tap = null; }; canvas.onpointerleave = () => { looking = null; $('tag').hidden = true; };
 canvas.onpointermove = (e) => {
-  const p = fingers.get(e.pointerId); if (!p) return;
+  const p = fingers.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') label(e); return; }
+  if (tap) { if (Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 5) return; tap = null; } // a click may tremble a little
   if (fingers.size === 1) { orbit.yaw -= (e.clientX - p[0]) * 0.007; orbit.pitch = Math.max(-0.1, Math.min(1.5, orbit.pitch + (e.clientY - p[1]) * 0.006)); }
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
   if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; } draw();
 };
-const zoom = (f) => { orbit.dist = Math.max(2.5, Math.min(18, orbit.dist * f)); draw(); };
+const zoom = (f) => { goal = null; orbit.dist = Math.max(2.5, Math.min(18, orbit.dist * f)); draw(); };
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
 
 // ---- build ----------------------------------------------------------------------------------------------------
-function build(quick = false) {
+/**
+ * Textures come from painter.js, a worker, and the vehicle wears its old ones until they arrive. Only the latest wish counts.
+ * Without a worker (some places forbid them) the page paints by itself, as slowly as that goes.
+ */
+let painter = null, dressed = null, wish = null, painting = false, order = 0, valid = 0; // orders before `valid` were for another vehicle
+try {
+  const inline = $('painter')?.textContent; painter = inline ? new Worker(URL.createObjectURL(new Blob([inline], { type: 'text/javascript' }))) : new Worker(new URL('./painter.js', import.meta.url), { type: 'module' });
+  painter.onmessage = ({ data: { id, paint } }) => { painting = false; $('stage').dataset.painter = 'worker'; if (id >= valid) dress(paint); if (wish) send(); };
+  painter.onerror = (e) => { e.preventDefault(); painter = null; painting = false; wish = null; if (car) dress(coats(car)); };
+} catch { painter = null; }
+const dress = (paint) => { materials(car, mats, 1, paint); dressed = recipe.type; draw(); }, send = () => { painting = true; painter.postMessage(wish); wish = null; };
+/** `scale` 0 leaves the paint alone for now. */
+function repaint(scale) {
+  if (!painted(car)) { valid = order + 1; wish = null; dress(null); return; }
+  if (dressed !== recipe.type) { valid = order + 1; dress(coats(car, 0.25)); } else materials(car, mats, 1, 'keep'); // never another vehicle's markings
+  if (!scale) return; if (!painter) { dress(coats(car, scale)); return; }
+  wish = { id: ++order, recipe: { ...recipe, lod: +$('lod').value }, scale }; if (!painting) send();
+}
+function build(paint = 1) {
   try { car = buildCar({ ...recipe, lod: +$('lod').value }); } catch (e) { console.error(e); say('This combination could not be built: ' + e.message); return; }
   if (scene3) { S.remove(scene3.root); scene3.root.traverse((o) => { o.geometry?.dispose(); if (o.isLineSegments) o.material.dispose(); }); }
-  materials(car, mats, quick === true ? 0.375 : 1); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose(); setting();
+  repaint(paint); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose(); setting();
   const d = car.design; $('name').textContent = `${TYPES[recipe.type].label}${TYPES[recipe.type].build ? '' : ', ' + ERAS[recipe.era].label}`; $('stats').textContent = `${car.stats.tris.toLocaleString('en')} triangles, ${car.stats.nodes} parts, ${d.length.toFixed(2)} × ${d.width.toFixed(2)} × ${tall(car).toFixed(2)} m`; draw();
 }
 function setting() { // light, fog and ground follow the size; rail vehicles get a bit of track
+  R.shadowMap.needsUpdate = true;
   if (rails) { S.remove(rails); rails.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); rails = null; } const s = Math.max(0.35, size(car)), e = 4 * s, far = Math.max(1, s), rail = car.vehicle?.on === 'rail';
   if (rail) S.add(rails = track(car)); backdrop(); ground.position.y = rail ? -0.3 : 0; ground.scale.setScalar(far); S.fog.near = 14 * far; S.fog.far = 34 * far; cam.near = Math.min(0.1, 0.08 * s); cam.far = 80 * far; cam.updateProjectionMatrix();
   sun.position.set(4, 7, 3).multiplyScalar(far); Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, far: 30 * far }); sun.shadow.camera.updateProjectionMatrix();
 }
 const BACK = { workshop: ['#aeb2b0', '#868b88', '#fff6e8', 2, 1], desert: ['#d9b98c', '#b98a58', '#ffe2b0', 2.6, 0.85], night: ['#1b2229', '#2b3238', '#a9c0e6', 1.5, 0.6] };
-function backdrop() { const pick = $('backdrop').value, id = pick !== 'auto' ? pick : TYPES[recipe.type].group === 'Wasteland' || recipe.purpose === 'wasteland' ? 'desert' : 'workshop', [sky, floor, light, power, env] = BACK[id]; S.background.set(sky); S.fog.color.set(sky); ground.material.color.set(floor); sun.color.set(light); sun.intensity = power; S.environmentIntensity = env; $('stage').dataset.tone = id; }
+let scenery = recall('backdrop'); if (!Object.hasOwn(BACK, scenery ?? '')) scenery = 'auto';
+function backdrop() { const id = scenery !== 'auto' ? scenery : TYPES[recipe.type].group === 'Wasteland' || (recipe.purpose === 'wasteland' && !TYPES[recipe.type].build) ? 'desert' : 'workshop', [sky, floor, light, power, env] = BACK[id]; S.background.set(sky); S.fog.color.set(sky); ground.material.color.set(floor); sun.color.set(light); sun.intensity = power; S.environmentIntensity = env; $('stage').dataset.tone = id; }
 const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; };
 const wires = () => scene3.root.traverse((o) => { if (o.isMesh && !o.userData.w) { o.userData.w = 1; o.add(new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry), new THREE.LineBasicMaterial({ color: '#000', transparent: true, opacity: 0.4 }))); } });
-let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => { build(true); timer = setTimeout(build, 260); }, 12); }; // rough paint while dragging, the full thing when the hand rests
+let timer, next = 0; const SURFACE = new Set(['condition', 'dirt', 'paint', 'ink', 'text', 'number']);
+/** While a hand is on a slider: one build per frame at most. Paint is only redone, roughly, when paint is what changes; the full thing follows when the hand rests. */
+const later = (tag) => { next ||= requestAnimationFrame(() => { next = 0; build(SURFACE.has(tag) ? 0.375 : 0); }); clearTimeout(timer); timer = setTimeout(build, 260); }, calm = () => { cancelAnimationFrame(next); next = 0; clearTimeout(timer); };
 let hush; /** A line at the bottom, with one thing to do about it if there is one. */
 const say = (t, label, act) => { $('msg').textContent = t; $('act').hidden = !label; $('act').textContent = label ?? ''; $('act').onclick = () => { $('toast').classList.remove('on'); act?.(); }; $('toast').classList.toggle('on', !!t); clearTimeout(hush); hush = setTimeout(() => $('toast').classList.remove('on'), label ? 9000 : 5000); };
-const store = () => { try { localStorage.setItem(KEY, JSON.stringify(recipe)); } catch { /* private window */ } host?.current(recipe); };
+let noted; const note = () => { clearTimeout(noted); try { localStorage.setItem(KEY, JSON.stringify(recipe)); } catch { /* private window */ } host?.current(recipe); }, store = (soon) => { if (!soon) note(); else { clearTimeout(noted); noted = setTimeout(note, 250); } }; // not on every step of a slider: the app writes a file
 /** Every change goes through here. While a slider is dragged, only its first step lands in the undo list. */
-const settle = () => { group = null; clearTimeout(timer); build(); sync(); }; // the hand is off the slider
-let group = null; function change(fn, tag = null) { if (!tag || tag !== group) { past.push(copy(recipe)); if (past.length > 200) past.shift(); future = []; } group = tag; recipe = copy(recipe); fn(recipe); store(); if (tag) { later(); sync(tag); } else { clearTimeout(timer); build(); sync(); } }
+const settle = () => { group = null; calm(); note(); build(); sync(); }; // the hand is off the slider
+let group = null; function change(fn, tag = null) { if (!tag || tag !== group) { past.push(copy(recipe)); if (past.length > 200) past.shift(); future = []; } group = tag; recipe = copy(recipe); fn(recipe); store(tag); if (tag) { later(tag); sync(tag); } else { calm(); build(); sync(); } }
 const step = (from, to) => { if (!from.length) return; to.push(copy(recipe)); recipe = from.pop(); group = null; store(); build(); sync(); };
 
 // ---- controls -------------------------------------------------------------------------------------------------
-const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-/** Tabs: click, or arrow keys while one has the focus. */
-function tabs(ids) { const pairs = ids.map((id) => [$(id), $($(id).getAttribute('aria-controls'))]), go = (b, focus) => { for (const [t, p] of pairs) { t.setAttribute('aria-selected', t === b); t.tabIndex = t === b ? 0 : -1; p.hidden = t !== b; } if (focus) b.focus(); }; pairs.forEach(([t], i) => { t.onclick = () => go(t); t.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { e.preventDefault(); go(pairs[(i + d + pairs.length) % pairs.length][0], true); } }; }); go(pairs[0][0]); return (id) => go($(id)); }
-const left = tabs(['t-types', 't-garage']), right = tabs(['t-style', 't-shape', 't-paint', 't-waste', 't-out']);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }, press = (b, on) => { b.setAttribute('aria-pressed', !!on); return b; };
+/** Arrow keys move along a row or column of tabs, past the hidden ones. */
+const arrows = (tabs) => tabs.forEach((t) => { t.onkeydown = (e) => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], on = tabs.filter((x) => !x.hidden); if (d) { e.preventDefault(); const n = on[(on.indexOf(t) + d + on.length) % on.length]; n.click(); n.focus(); } }; });
+const SHELVES = ['t-types', 't-garage'].map(($id) => $($id)), left = (id) => { for (const t of SHELVES) { const on = t.id === id; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; $(t.getAttribute('aria-controls')).hidden = !on; } $('groups').hidden = $('find').hidden = id !== 't-types'; if ($('browse').classList.contains('folded')) fold(false); };
+function fold(on) { $('browse').classList.toggle('folded', on); $('fold').textContent = on ? 'Show' : 'Hide'; $('fold').setAttribute('aria-label', on ? 'Show the shelf' : 'Hide the shelf'); $('fold').setAttribute('aria-expanded', !on); keep('folded', on ? 1 : 0); }
+arrows(SHELVES); for (const t of SHELVES) t.onclick = () => left(t.id); $('fold').onclick = () => fold(!$('browse').classList.contains('folded')); { const was = recall('folded') === '1'; left('t-types'); fold(was); }
+for (const id of ['picks', 'parked', 'groups']) $(id).addEventListener('wheel', (e) => { const x = $(id).scrollLeft; if (!e.deltaX) $(id).scrollLeft += e.deltaY; if ($(id).scrollLeft !== x) e.preventDefault(); }, { passive: false });
 
 // Pictures on the cards are drawn when they come into view, one at a time, and only when nothing else is going on.
 const queue = [], idle = window.requestIdleCallback ?? ((f) => setTimeout(f, 60)); let drawing = false;
-const pump = () => { const [img, r] = queue.shift() ?? []; if (!img) { drawing = false; return; } if (img.isConnected) try { img.src = thumb(r); } catch (e) { console.warn(e); } idle(pump, { timeout: 1500 }); };
+const pump = () => { if (fingers.size || group) { setTimeout(pump, 300); return; } const [img, r] = queue.shift() ?? []; if (!img) { drawing = false; return; } if (img.isConnected) try { img.src = thumb(r); } catch (e) { console.warn(e); } idle(pump, { timeout: 1500 }); }; // not while a hand is on something
 const seen = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) { seen.unobserve(e.target); queue.push([e.target, e.target.recipe]); } if (queue.length && !drawing) { drawing = true; idle(pump, { timeout: 1500 }); } }, { rootMargin: '120px' });
 const card = (name, r, onclick) => { const img = el('img', { alt: '', recipe: r }), b = el('button', { className: 'card', onclick }, img, el('span', { textContent: name })); seen.observe(img); return b; };
 
-const cards = [], chips = [], sections = [];
+const cards = [], chips = []; let shelf = null, stocked = null;
 const put = (o, r) => { for (const k in o) delete o[k]; Object.assign(o, copy(r)); }, homely = (k) => ({ type: k, era: TYPES[k].home ?? '80s', purpose: 'civilian', seed: 0, set: {} });
-for (const g of ['Wasteland', ...new Set(Object.values(TYPES).map((t) => t.group).filter((x) => x !== 'Wasteland'))]) {
-  const box = el('div', { className: 'cards' }); for (const [id, t] of Object.entries(TYPES)) if (t.group === g) { const b = card(t.label, homely(id), () => change((r) => { r.type = id; if (t.home) r.era = t.home; r.set = {}; delete r.paint; })); cards.push([b, id, (t.label + ' ' + g + ' ' + id).toLowerCase()]); box.append(b); }
-  const s = el('details', { open: true }, el('summary', { textContent: g }), box); sections.push([s, box]); $('picks').append(s);
-}
-$('find').oninput = () => { const q = $('find').value.trim().toLowerCase().split(/\s+/); let n = 0; for (const [b, , words] of cards) { b.hidden = !q.every((w) => words.includes(w)); n += !b.hidden; } for (const [s, box] of sections) { s.hidden = [...box.children].every((b) => b.hidden); if (q[0]) s.open = true; } $('nothing').hidden = n > 0; };
+for (const [id, t] of Object.entries(TYPES)) { const b = card(t.label, homely(id), () => change((r) => { r.type = id; if (t.home) r.era = t.home; r.set = {}; delete r.paint; })); cards.push([b, id, `${t.label} ${t.group} ${id}`.toLowerCase()]); $('picks').append(b); }
+const groupChips = ['All', ...new Set(['Wasteland', ...Object.values(TYPES).map((t) => t.group)])].map((g) => { const b = el('button', { textContent: g, onclick: () => { shelf = g; $('find').value = ''; stock(); $('picks').scrollLeft = 0; } }); $('groups').append(b); return [b, g]; });
+/** One group on the shelf, or whatever the search finds in all of them. */
+function stock() { const q = $('find').value.trim().toLowerCase(), words = q.split(/\s+/); let n = 0; for (const [b, id, about] of cards) { b.hidden = q ? !words.every((w) => about.includes(w)) : shelf !== 'All' && TYPES[id].group !== shelf; n += !b.hidden; } for (const [b, g] of groupChips) press(b, !q && g === shelf); $('nothing').hidden = n > 0; }
+/** The shelf follows the vehicle, however it got on screen. */
+function follow() { if (stocked === recipe.type) return; stocked = recipe.type; if (shelf !== 'All') shelf = TYPES[recipe.type].group; stock(); const b = cards.find((c) => c[1] === recipe.type)[0], s = $('picks'); if (b.offsetLeft < s.scrollLeft || b.offsetLeft + b.offsetWidth > s.scrollLeft + s.clientWidth) s.scrollLeft = b.offsetLeft - 14; const g = groupChips.find((c) => c[1] === shelf)[0]; $('groups').scrollLeft = g.offsetLeft - 60; }
+$('find').oninput = stock;
 $('find').onkeydown = (e) => { if (e.key === 'Enter') cards.find(([b]) => !b.hidden)?.[0].click(); if (e.key === 'Escape') { $('find').value = ''; $('find').oninput(); $('find').blur(); } };
 const picker = (title, table, key, into, id) => { const box = el('div', { className: 'set' }); for (const [v, t] of Object.entries(table)) { const b = el('button', { textContent: t.label, onclick: () => change((r) => { r[key] = v; if (key === 'era') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, v]); box.append(b); } $(into).append(el('fieldset', { id }, el('legend', { textContent: title }), box)); };
 picker('Era', ERAS, 'era', 'eras', 'p-Era'); picker('Job', PURPOSES, 'purpose', 'jobs', 'p-Job');
-
-const selects = [], choose = (into, title, names) => { const box = el('div', { className: 'two' }), f = el('fieldset', {}, el('legend', { textContent: title }), box); for (const [k, name] of Object.entries(names)) { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))), l = el('label', { textContent: name }, s); box.append(l); selects.push([k, s, l, f]); } $(into).append(f); };
-choose('options', 'Face', { lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', trim: 'Trim' });
-choose('options', 'Body', { rim: 'Wheels', mirror: 'Mirrors', top: 'Roof', topper: 'On the roof', scoop: 'Hood scoop', wing: 'Spoiler', spare: 'Spare wheel' });
-choose('options', 'Truck', { load: 'Truck body', cargo: 'Cargo', front: 'Cab front', visor: 'Sun visor', stack: 'Exhaust', fuel: 'Fuel tanks', locker: 'Lockers', gear: 'Behind the cab' });
-choose('options', 'Equipment', { current: 'Current from', under: 'Under the floor' });
-choose('colours', 'Colour scheme', { livery: 'Markings', duo: 'Second colour', stripes: 'Stripes' });
-const flags = []; for (const [k, name] of Object.entries({ tyres: 'Tyres', shell: 'Shell', armour: 'Armour', ram: 'Ram', spikes: 'Spikes', blower: 'Blower', pipes: 'Exhaust', aerials: 'Aerials' })) { // few choices each, so all of them in sight
-  const box = el('div', { className: 'set' }); for (const [v, t] of Object.entries(OPTIONS[k])) { const b = el('button', { textContent: t, onclick: () => change((r) => { r.set[k] = v; }) }); flags.push([b, k, v]); box.append(b); } $('w-options').append(el('fieldset', { id: 'w-' + k }, el('legend', { textContent: name }), box)); }
 const BARE = { tyres: 'road', shell: 'complete', armour: 'none', ram: 'none', spikes: 'none', blower: 'none', pipes: 'none', aerials: 'none', lift: 0, oversize: 1 };
 $('weld').onclick = () => change((r) => { r.purpose = 'wasteland'; for (const k in BARE) delete r.set[k]; if (!r.set.topper || r.set.topper === 'none') delete r.set.topper; });
 $('unweld').onclick = () => change((r) => { if (r.purpose === 'wasteland') r.purpose = 'civilian'; Object.assign(r.set, BARE); const d = TYPES[r.type]; if (d.aged) Object.assign(r.set, { condition: 100, dirt: 0 }); if (/harpoon|loot/.test(d.own?.topper ?? '') || /harpoon|loot/.test(r.set.topper ?? '')) r.set.topper = 'none'; });
 
-const rows = [], groups = {}, PLACE = { Condition: 'age', lift: 'w-sliders', oversize: 'w-sliders' };
-for (const [g, k, name, lo, hi, st] of CONTROLS) {
-  const spot = PLACE[k] ?? PLACE[g], box = spot ? $(spot) : (groups[g] ??= $('sliders').appendChild(el('details', { open: g === 'Size' }, el('summary', { textContent: g }))));
+/** A slider with its number. The `.on` class marks what was changed by hand. */
+const rows = [], selects = [], UNIT = { condition: ' (%)', dirt: ' (%)', windows: '', oversize: '', archSquare: '' };
+function slider(k) {
+  const [group, , name, lo, hi, st] = CONTROLS.find((c) => c[1] === k), unit = UNIT[k] ?? ' (m)';
   const set = (v) => { if (Number.isFinite(v)) change((r) => { r.set[k] = v; }, k); }, back = () => k in recipe.set && change((r) => { delete r.set[k]; });
-  const range = el('input', { type: 'range', min: lo, max: hi, step: st, id: 's-' + k, oninput: () => set(+range.value), onchange: settle }), num = el('input', { type: 'number', step: st, min: lo, max: hi, id: 'n-' + k, onchange: () => { set(Math.min(+range.max, Math.max(+range.min, parseFloat(num.value)))); settle(); } });
-  num.setAttribute('aria-label', name + (g === 'Condition' ? ' in percent' : k === 'windows' || k === 'oversize' ? '' : ' in metres'));
-  const undo = el('button', { className: 'back', textContent: '↺', title: 'Reset', onclick: back }); undo.setAttribute('aria-label', 'Reset ' + name);
-  const row = el('div', { className: 's' }, el('label', { htmlFor: 's-' + k, textContent: name, title: 'Double-click to reset', ondblclick: back }), undo, num, range); box.append(row); rows.push([k, row, range, num, (name + ' ' + g).toLowerCase(), !spot]);
+  const range = el('input', { type: 'range', min: lo, max: hi, step: st, id: 's-' + k, oninput: () => set(+range.value), onchange: settle }), num = el('input', { type: 'number', step: st, min: lo, max: hi, id: 'n-' + k, onchange: () => { set(Math.min(+range.max, Math.max(+range.min, parseFloat(num.value)))); settle(); } }); num.setAttribute('aria-label', name + unit);
+  const undo = el('button', { className: 'back', textContent: 'Reset', onclick: back }); undo.setAttribute('aria-label', 'Reset ' + name);
+  const row = el('div', { className: 's' }, el('label', { htmlFor: 's-' + k, textContent: name + unit, title: 'Double-click to reset', ondblclick: back }), undo, num, range); rows.push([k, row, range, num, `${name} ${group}`.toLowerCase()]); return row;
 }
-$('reset').onclick = () => change((r) => { r.set = {}; });
-function sift() { const q = $('seek').value.trim().toLowerCase(), only = $('only').checked, d = car?.design ?? {}; let n = 0; for (const [k, row, , , words, mine] of rows) { row.hidden = !(k in d) || (mine && ((q && !words.includes(q)) || (only && !(k in recipe.set)))); n += mine && !row.hidden; } for (const g of Object.values(groups)) { g.hidden = [...g.querySelectorAll('.s')].every((x) => x.hidden); if (q || only) g.open = true; } $('noslider').hidden = n > 0; }
-$('seek').oninput = $('only').onchange = sift;
+function option(k, name) { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([value, textContent]) => el('option', { value, textContent }))), row = el('label', { className: 'o' }, name, s); selects.push([k, row, s, `${name} ${Object.values(OPTIONS[k]).join(' ')}`.toLowerCase()]); return row; }
+
+// One panel per zone, made once; what is on show follows the vehicle and the search.
+const panels = {};
+for (const [id, z] of Object.entries(ZONES)) {
+  const count = el('b'), tab = el('button', { id: 't-' + id, onclick: () => enter(id, true) }, z.label, count), reset = el('button', { onclick: () => change((r) => { for (const k of keysOf(id)) delete r.set[k]; }) });
+  const picks = el('div', { className: 'part' }, ...(id === 'paint' ? [el('h3', { textContent: 'Scheme' })] : []), ...Object.entries(z.options).map(([k, name]) => option(k, name))), shape = el('div', { className: 'part' }, el('h3', { textContent: z.title ?? '' }), ...z.main.map(slider)), more = el('details', { className: 'part' }, el('summary', { textContent: 'Fine tuning' }), ...z.more.map(slider));
+  const extra = $('x-' + id), box = el('div', { id: 'zone-' + id, className: 'zone' }, el('h2', {}, z.label, reset), ...(extra ? [extra] : []), ...(id === 'paint' ? [shape, picks] : [picks, shape]), more); extra?.classList.add('extra');
+  for (const [a, v] of Object.entries({ role: 'tab', 'aria-controls': box.id })) tab.setAttribute(a, v); box.setAttribute('role', 'tabpanel'); box.setAttribute('aria-labelledby', tab.id);
+  $('zones').append(tab); $('sheet').insertBefore(box, $('noslider')); panels[id] = { tab, count, reset, box, more, parts: [picks, shape, more] };
+}
+arrows(Object.values(panels).map((p) => p.tab)); $('zone-whole').append(el('button', { id: 'reset', textContent: 'Reset all sliders and parts', onclick: () => change((r) => { r.set = {}; }) }));
+/** Opens one zone, or 'out' for the export settings. `fly` turns the camera that way too. */
+function enter(id, fly = false) { if (id !== 'out') zone = id; $('out').hidden = id !== 'out'; $('seek').value = ''; $('only').checked = false; sift(); $('sheet').scrollTop = 0; if (fly) flyTo(...ZONES[id].view); }
+let asked = false; /** Shows the open zone, or everything that matches the search box. */
+function sift() {
+  const q = $('seek').value.trim().toLowerCase(), only = $('only').checked, asking = !!q || only, d = car?.design ?? {}, exporting = !$('out').hidden && !asking; let n = 0;
+  for (const [k, row, , , words] of [...rows, ...selects.map(([k, row, s, words]) => [k, row, s, s, words])]) { row.hidden = !(k in d) || (asking && ((q && !words.includes(q)) || (only && !(k in recipe.set)))); n += !row.hidden; }
+  if (!offers(zone, d)) zone = 'whole'; $('out').hidden = !exporting; $('glb').setAttribute('aria-expanded', exporting); $('sheet').classList.toggle('asking', asking);
+  for (const [id, p] of Object.entries(panels)) {
+    if (asking !== asked) { if (asking) { p.was = p.more.open; p.more.open = true; } else p.more.open = !!p.was; }
+    for (const part of p.parts) part.hidden = [...part.children].every((x) => x.hidden || /^(H3|SUMMARY)$/.test(x.tagName));
+    p.tab.hidden = !offers(id, d); const on = !asking && !exporting && id === zone; p.tab.setAttribute('aria-selected', on); p.tab.tabIndex = id === zone ? 0 : -1; p.box.hidden = asking ? p.parts.every((x) => x.hidden) : !on;
+  }
+  asked = asking; $('noslider').hidden = !asking || n > 0;
+}
+$('seek').oninput = $('only').onchange = sift; $('out-back').onclick = () => enter(zone); $('glb').onclick = () => enter($('out').hidden ? 'out' : zone);
 const field = (id, name, max, hint) => { const i = el('input', { id, maxLength: max, placeholder: hint, autocomplete: 'off', oninput: () => change((r) => { const v = legible(i.value, max); if (v) r[id] = v; else delete r[id]; }, id), onchange: settle }); return [i, el('label', { textContent: name }, i)]; };
 const [text, textRow] = field('text', 'Lettering', 18, 'your company'), [number, numberRow] = field('number', 'Number', 6, 'from the seed'), ink = el('input', { type: 'color', id: 'ink', oninput: () => change((r) => { r.ink = ink.value; }, 'ink'), onchange: settle }), noInk = el('button', { id: 'noink', textContent: 'Automatic', onclick: () => change((r) => { delete r.ink; }) });
 $('lettering').append(textRow, numberRow, el('label', { textContent: 'Lettering colour' }, ink), noInk);
-const seed = el('input', { id: 'seed', type: 'number', min: 0, step: 1, onchange: () => change((r) => { r.seed = Math.max(0, Math.floor(+seed.value || 0)); }) }); $('jobs').append(el('label', { className: 'line', id: 'seedrow' }, 'Variation (0 is the pure design)', seed));
+const seed = el('input', { id: 'seed', type: 'number', min: 0, step: 1, onchange: () => change((r) => { r.seed = Math.max(0, Math.floor(+seed.value || 0)); }) }); $('jobs').after(el('div', { id: 'seedrow' }, el('label', { htmlFor: 'seed', textContent: 'Variation (0 is the pure design)' }), seed, el('button', { id: 'next', textContent: 'Next', title: 'The next small variation of this one (V)', onclick: () => change((r) => { r.seed += 1; }) })));
 
 function sync(skip) {
-  for (const [b, id] of cards) b.setAttribute('aria-pressed', recipe.type === id);
-  for (const [b, k, id] of chips) b.setAttribute('aria-pressed', recipe[k] === id);
+  for (const [b, id] of cards) press(b, recipe.type === id);
+  for (const [b, k, id] of chips) press(b, recipe[k] === id);
   const d = car?.design ?? {}, rail = !!TYPES[recipe.type].build; for (const id of ['p-Era', 'p-Job']) $(id).hidden = rail; // a wagon has neither
-  $('w-none').hidden = !rail; $('w-all').hidden = rail; for (const [b, k, v] of flags) { b.setAttribute('aria-pressed', d[k] === v); b.closest('fieldset').hidden = !(k in d); }
   for (const [k, row, range, num] of rows) { if (k in d && k !== skip) { const [lo, hi] = limits(recipe.type, k); range.min = num.min = lo; range.max = num.max = hi; } row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); range.style.setProperty('--at', `${(100 * (range.value - range.min)) / (range.max - range.min)}%`); }
-  for (const [k, s, l] of selects) { l.hidden = !(k in d); if (k in d) s.value = d[k]; } for (const f of new Set(selects.map((x) => x[3]))) f.hidden = [...f.querySelectorAll('label')].every((x) => x.hidden);
-  if (!skip) sift(); seed.value = recipe.seed; if (!running) batchSync(); if (skip !== 'text') text.value = recipe.text ?? ''; if (skip !== 'number') number.value = recipe.number ?? ''; ink.value = recipe.ink ?? '#eae7dc'; noInk.setAttribute('aria-pressed', !recipe.ink); $('lettering').hidden = d.livery === 'plain'; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
+  for (const [k, , s] of selects) if (k in d) s.value = d[k];
+  for (const [id, p] of Object.entries(panels)) { const n = keysOf(id).filter((k) => k in recipe.set && k in d).length; p.count.textContent = n || ''; p.count.title = `${n} changed`; p.reset.hidden = !n; p.reset.textContent = `Reset ${n} ${n === 1 ? 'change' : 'changes'}`; }
+  if (!skip) { follow(); sift(); } $('compare').hidden = !Object.keys(recipe.set).length && !mine; seed.value = recipe.seed; if (!running) batchSync(); if (skip !== 'text') text.value = recipe.text ?? ''; if (skip !== 'number') number.value = recipe.number ?? ''; ink.value = recipe.ink ?? '#eae7dc'; noInk.setAttribute('aria-pressed', !recipe.ink); $('lettering').hidden = d.livery === 'plain'; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   if (skip) return; backdrop();
   const box = el('div', { className: 'set' }); for (const c of new Set(TYPES[recipe.type].paints ?? PAINTS[recipe.era])) { const b = el('button', { className: 'sw', title: c, onclick: () => change((r) => { r.paint = c; }) }); b.style.background = c; b.setAttribute('aria-label', 'Paint ' + c); b.setAttribute('aria-pressed', car?.colors.Paint === c); box.append(b); }
-  const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: settle }); own.setAttribute('aria-label', 'Own colour'); box.append(own);
-  $('paint').replaceChildren(el('fieldset', {}, el('legend', { textContent: 'Paint' }), box));
+  const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: settle });
+  $('paint').replaceChildren(el('fieldset', {}, el('legend', { textContent: 'Paint' }), box, el('label', { className: 'o' }, 'Your own colour', own)));
 }
 $('dice').onclick = () => change((r) => { const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }; r.type = any(TYPES); r.era = TYPES[r.type].home && Math.random() < 0.6 ? TYPES[r.type].home : any(ERAS); r.purpose = Math.random() < 0.7 ? 'civilian' : any(PURPOSES); r.seed = 1 + Math.floor(Math.random() * 9999); r.set = {}; delete r.paint; });
-$('next').onclick = () => change((r) => { r.seed += 1; }); $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
-let mine = null; const peek = (on) => { if (on && !mine) { mine = recipe; const { type, era, purpose, seed: n } = recipe; recipe = { type, era, purpose, seed: n, set: {} }; clearTimeout(timer); build(); $('compare').setAttribute('aria-pressed', true); } else if (!on && mine) { recipe = mine; mine = null; build(); $('compare').setAttribute('aria-pressed', false); } };
+$('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
+let mine = null; const peek = (on) => { if (on && !mine) { mine = recipe; const { type, era, purpose, seed: n } = recipe; recipe = { type, era, purpose, seed: n, set: {} }; calm(); build(); $('compare').setAttribute('aria-pressed', true); } else if (!on && mine) { recipe = mine; mine = null; build(); $('compare').setAttribute('aria-pressed', false); } };
 $('compare').onpointerdown = () => peek(true); $('compare').onpointerup = $('compare').onpointerleave = $('compare').onpointercancel = $('compare').onblur = () => peek(false); $('compare').onkeydown = (e) => { if (/^( |Enter)$/.test(e.key)) { e.preventDefault(); peek(true); } }; $('compare').onkeyup = () => peek(false);
-for (const [name, v] of Object.entries(VIEWS)) $('views').append(el('button', { textContent: name, onclick: () => { [orbit.yaw, orbit.pitch] = v; draw(); } }));
-const toggles = {}; for (const [k, name] of Object.entries({ open: 'Open doors', parts: 'Pull apart', wire: 'Wireframe', lights: 'Lights on', turn: 'Turntable' })) { const b = toggles[k] = el('button', { textContent: name, onclick: () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); if (k === 'open') openTo = show.open ? 1 : 0; else if (k === 'lights') lights(); else if (k !== 'turn') build(); draw(); } }); b.setAttribute('aria-pressed', false); $('show').append(b); }
-try { $('backdrop').value = localStorage.getItem(KEY + '.backdrop') || 'auto'; } catch { /* private window */ } $('backdrop').onchange = () => { try { localStorage.setItem(KEY + '.backdrop', $('backdrop').value); } catch { /* private window */ } backdrop(); draw(); };
+for (const [name, v] of Object.entries(VIEWS)) $('views').append(el('button', { textContent: name, onclick: () => flyTo(...v) })), $('camera').append(el('option', { textContent: name })); $('camera').onchange = () => flyTo(...VIEWS[$('camera').value]);
+const toggles = {}; for (const [k, name] of Object.entries({ open: 'Doors', parts: 'Pull apart', wire: 'Wireframe', lights: 'Lights', turn: 'Turntable' })) { const b = toggles[k] = el('button', { textContent: name, onclick: () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); if (k === 'open') openTo = show.open ? 1 : 0; else if (k === 'lights') lights(); else if (k !== 'turn') build(); draw(); } }); b.setAttribute('aria-pressed', false); $('show').append(b); }
+const drops = Object.entries({ auto: 'Automatic', workshop: 'Workshop', desert: 'Desert', night: 'Night' }).map(([k, name]) => { const b = press(el('button', { title: name + ' backdrop', onclick: () => { scenery = k; keep('backdrop', k); drops.forEach((x) => press(x, x === b)); backdrop(); draw(); } }), k === scenery); b.setAttribute('aria-label', name + ' backdrop'); b.style.background = BACK[k]?.[0] ?? `linear-gradient(90deg, ${BACK.workshop[0]} 50%, ${BACK.desert[0]} 50%)`; return b; }); $('backdrops').append(...drops); $('hint').hidden = !!recall('clicked');
 
 // ---- keyboard -------------------------------------------------------------------------------------------------
 const KEYS = { r: ['R', 'Surprise me', () => $('dice').click()], v: ['V', 'Next variation', () => $('next').click()], d: ['D', 'Open doors', () => toggles.open.click()], x: ['X', 'Pull apart', () => toggles.parts.click()], w: ['W', 'Wireframe', () => toggles.wire.click()], l: ['L', 'Lights', () => toggles.lights.click()], t: ['T', 'Turntable', () => toggles.turn.click()], p: ['P', 'Save a picture', () => $('shoot').click()], '/': ['/', 'Search vehicles', () => { left('t-types'); $('find').select(); }], '?': ['?', 'This list', () => $('d-help').showModal()] };
 $('keys').append(...[['Ctrl+Z / Ctrl+Y', 'Undo, redo'], ['Ctrl+S', 'Save to the garage'], ['Ctrl+E', 'Export'], ['C', 'Hold to compare'], ['1 to 6', 'Camera'], ...Object.values(KEYS)].flatMap(([k, t]) => [el('dt', { textContent: k }), el('dd', { textContent: t })]));
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; const key = e.key.toLowerCase(), typing = /TEXTAREA|SELECT/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && !/range|checkbox|color/.test(e.target.type));
-  if (e.ctrlKey || e.metaKey) { const f = { z: () => (e.shiftKey ? step(future, past) : step(past, future)), y: () => step(future, past), s: () => $('park').click(), e: () => $('glb').click() }[key]; if (f && !(typing && /[zy]/.test(key) && e.target.type !== 'number')) { e.preventDefault(); f(); } return; }
+  if (e.ctrlKey || e.metaKey) { const f = { z: () => (e.shiftKey ? step(future, past) : step(past, future)), y: () => step(future, past), s: () => $('park').click(), e: () => { enter('out'); if (!running) $('b-go').click(); } }[key]; if (f && !(typing && /[zy]/.test(key) && e.target.type !== 'number')) { e.preventDefault(); f(); } return; }
   if (typing || e.altKey) return; if (key === 'c') { if (!e.repeat) peek(true); return; } if (/^[1-6]$/.test(key)) { $('views').children[+key - 1]?.click(); return; } if (KEYS[key] && !e.repeat) { e.preventDefault(); KEYS[key][2](); }
 });
 addEventListener('keyup', (e) => { if (e.key.toLowerCase() === 'c') peek(false); }); addEventListener('blur', () => peek(false)); $('help-go').onclick = () => $('d-help').showModal();
@@ -197,10 +252,10 @@ function batchJobs() {
   if (w === 'this' || w === 'garage') return plan((w === 'this' ? [recipe] : saved.map((g) => clean(g.recipe))).flatMap((r) => Array.from({ length: n }, (_, i) => ({ ...r, seed: r.seed + i }))), { lods });
   return plan(Object.keys(TYPES).filter((k) => w === 'all' || TYPES[k].group === T.group).map((type) => ({ ...homely(type), set: age })), { seeds: Array.from({ length: n }, (_, i) => i), lods });
 }
-function batchSync() { const jobs = batchJobs(), files = jobs.length * (jobs[0]?.lods.length ?? 0), no = !LODBOX.some((b) => b.checked) ? 'Pick at least one detail level.' : 'The garage is empty.'; $('b-group').textContent = `All of “${TYPES[recipe.type].group}”`; $('b-sum').textContent = files ? `${jobs.length} vehicle${jobs.length > 1 ? 's' : ''}, ${files} GLB file${files > 1 ? 's' : ''}${files > 1 ? ' and a parts list' : ''}` : no; $('b-go').disabled = $('glb').disabled = !files && !running; $('b-go').textContent = files > 1 && !host ? 'Export as ZIP' : 'Export'; }
+function batchSync() { const jobs = batchJobs(), files = jobs.length * (jobs[0]?.lods.length ?? 0), no = !LODBOX.some((b) => b.checked) ? 'Pick at least one detail level.' : 'The garage is empty.'; $('b-group').textContent = `All of “${TYPES[recipe.type].group}”`; $('b-sum').textContent = files ? `${jobs.length} vehicle${jobs.length > 1 ? 's' : ''}, ${files} GLB file${files > 1 ? 's' : ''}${files > 1 ? ' and a parts list' : ''}` : no; $('b-go').disabled = !files && !running; $('b-go').textContent = files > 1 && !host ? 'Export as ZIP' : 'Export'; }
 for (const e of [what, count, ...LODBOX]) e.oninput = batchSync;
-$('glb').onclick = $('b-go').onclick = async () => {
-  if (running) { running.stop = true; return; } const me = running = { stop: false }, jobs = batchJobs(), out = [], entries = [], one = jobs.length === 1 && jobs[0].lods.length === 1; for (const b of ['b-go', 'glb']) $(b).textContent = 'Stop'; $('b-bar').hidden = false; $('b-bar').max = jobs.length; let done = '', act;
+$('b-go').onclick = async () => {
+  if (running) { running.stop = true; return; } const me = running = { stop: false }, jobs = batchJobs(), out = [], entries = [], one = jobs.length === 1 && jobs[0].lods.length === 1; $('b-go').textContent = 'Stop'; $('glb').textContent = 'Exporting…'; $('b-bar').hidden = false; $('b-bar').max = jobs.length; let done = '', act;
   try {
     for (const [i, job] of jobs.entries()) {
       $('b-sum').textContent = `Building ${i + 1} of ${jobs.length}: ${job.name}`; $('b-bar').value = i; await new Promise((r) => setTimeout(r)); if (me.stop) throw new Error('stopped');

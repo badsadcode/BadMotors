@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>BadMotors car builder</title>
-<meta name="claude:search" content="A 3D car builder for game developers. Pick a body type, era and purpose, shape the car with sliders, turn it into a wasteland machine, open its doors, check triangle counts and export a game-ready GLB with separate parts. Studio-grey workshop look with a large live 3D view. Also known as a procedural vehicle generator or low-poly car configurator.">
+<meta name="claude:search" content="A 3D car builder for game developers. Pick a vehicle from the shelf, an era and a purpose, click a part of the car to shape it with sliders, turn it into a wasteland machine, open its doors, check triangle counts and export a game-ready GLB with separate parts. Studio-grey workshop look with a large live 3D view. Also known as a procedural vehicle generator or low-poly car configurator.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
@@ -8,45 +8,55 @@
 <body>
 <header id="bar">
   <h1>BadMotors</h1>
-  <div class="grp"><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button></div>
-  <div class="grp"><button id="dice" title="A random vehicle (R)">Surprise me</button><button id="next" title="The next small variation of this one (V)">Next variation</button><button id="compare" title="Hold to see it without your changes (C)">Hold to compare</button></div>
-  <div class="grp end"><button id="help-go" title="Shortcuts (?)">Shortcuts</button><button id="park" title="Save to the garage (Ctrl+S)">Save</button><button id="glb" class="go" title="Export with the settings on the Export tab (Ctrl+E)">Export</button></div>
+  <button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Y)">Redo</button><button id="dice" title="A random vehicle (R)">Surprise me</button>
+  <span class="gap"></span>
+  <button id="help-go" title="Shortcuts (?)">Shortcuts</button><button id="park" title="Save to the garage (Ctrl+S)">Save</button><button id="glb" class="go" aria-controls="out" title="Open the export settings (Ctrl+E exports right away)">Export</button>
 </header>
 <main>
-  <aside id="browse" aria-label="Vehicles">
-    <div class="tabs" role="tablist" aria-label="Vehicles or garage"><button role="tab" id="t-types" aria-controls="types">Vehicles</button><button role="tab" id="t-garage" aria-controls="garage">Garage</button></div>
-    <div id="types" role="tabpanel" aria-labelledby="t-types"><input id="find" type="search" placeholder="Search vehicles  /" aria-label="Search vehicles" autocomplete="off"><div id="picks"></div><p id="nothing" hidden>No vehicle by that name.</p></div>
-    <div id="garage" role="tabpanel" aria-labelledby="t-garage" hidden><div id="parked" class="cards"></div><p id="empty">Nothing saved yet. Save keeps the vehicle on screen here.</p></div>
-  </aside>
   <section id="stage" aria-label="3D view">
     <canvas id="view"></canvas>
-    <div id="plate"><h2 id="name"></h2><p id="stats" role="status">Loading the workshop…</p></div>
-    <div id="tools"><div id="show" role="group" aria-label="Show"></div><div id="views" role="group" aria-label="Camera"></div><label id="bd">Backdrop<select id="backdrop"><option value="auto">Automatic</option><option value="workshop">Workshop</option><option value="desert">Desert</option><option value="night">Night</option></select></label></div>
+    <div id="plate"><h2 id="name"></h2><p id="stats" role="status">Loading the workshop…</p><p id="hint">Click a part of the vehicle to change it</p></div>
+    <button id="compare" title="Hold to see it without your changes (C)" hidden>Hold to compare</button>
+    <span id="tag" hidden></span>
+    <div id="tools"><div id="views" class="seg" role="group" aria-label="Camera"></div><select id="camera" aria-label="Camera"></select><div id="show" class="seg" role="group" aria-label="Show"></div><div id="backdrops" role="group" aria-label="Backdrop"></div></div>
     <div id="drop" hidden>Drop a recipe or a GLB made here</div>
+    <div id="toast" role="status"><span id="msg"></span><button id="act" hidden></button></div>
   </section>
   <aside id="panel" aria-label="Settings">
-    <div class="tabs" role="tablist" aria-label="Settings"><button role="tab" id="t-style" aria-controls="style">Style</button><button role="tab" id="t-shape" aria-controls="shape">Shape</button><button role="tab" id="t-paint" aria-controls="paintwork">Paint</button><button role="tab" id="t-waste" aria-controls="waste">Wasteland</button><button role="tab" id="t-out" aria-controls="out">Export</button></div>
-    <div id="style" role="tabpanel" aria-labelledby="t-style"><div id="eras"></div><div id="jobs"></div><div id="options"></div></div>
-    <div id="shape" role="tabpanel" aria-labelledby="t-shape" hidden><div class="line"><input id="seek" type="search" placeholder="Find a slider" aria-label="Find a slider" autocomplete="off"><label class="tick"><input type="checkbox" id="only"> Changed</label></div><div id="sliders"></div><p id="noslider" hidden>No slider matches.</p><button id="reset">Reset all sliders and parts</button></div>
-    <div id="paintwork" role="tabpanel" aria-labelledby="t-paint" hidden><div id="paint"></div><div id="age"></div><div id="lettering"></div><div id="colours"></div></div>
-    <div id="waste" role="tabpanel" aria-labelledby="t-waste" hidden><p id="w-none" hidden>Rail vehicles and carts have survived the end of the world as they are.</p><div id="w-all"><div class="line"><button id="weld" class="go">Weld everything on</button><button id="unweld">Take it all off</button></div><div id="w-sliders"></div><div id="w-options"></div></div></div>
-    <div id="out" role="tabpanel" aria-labelledby="t-out" hidden>
-      <label for="b-what">Export</label><select id="b-what"><option value="this">This vehicle</option><option value="group" id="b-group">Its whole group</option><option value="garage">Everything in the garage</option><option value="all">Every type</option></select>
-      <label for="b-count">Variations of each</label><input id="b-count" type="number" min="1" max="50" step="1" value="1">
-      <fieldset><legend>Detail levels</legend><label class="tick"><input type="checkbox" id="b-lod0" checked> LOD0, everything opens</label><label class="tick"><input type="checkbox" id="b-lod1"> LOD1, closed</label><label class="tick"><input type="checkbox" id="b-lod2"> LOD2, far away</label></fieldset>
-      <label for="lod">Preview detail</label><select id="lod"><option value="0">LOD0</option><option value="1">LOD1</option><option value="2">LOD2</option></select>
-      <p id="b-sum"></p><progress id="b-bar" hidden aria-label="Export progress"></progress>
-      <button id="b-go" class="go wide">Export</button>
-      <div id="where" class="wide" hidden><p>Files go to <span id="folder"></span></p><div class="line"><button id="pick">Change folder</button><button id="open-folder">Open folder</button></div></div>
-      <div class="line wide"><button id="shoot" title="Picture (P)">Save a picture</button><button id="ai">Connect an AI</button></div>
-      <div class="line wide"><button id="recipe">Copy recipe</button><button id="load">Load recipe</button></div>
-      <div id="paste" class="wide" hidden><label for="json">Paste a recipe</label><textarea id="json" rows="4" spellcheck="false"></textarea><button id="apply">Build it</button></div>
+    <div id="zones" role="tablist" aria-label="Part of the vehicle"></div>
+    <div id="sheet">
+      <div id="sift"><input id="seek" type="search" placeholder="Find a setting" aria-label="Find a setting" autocomplete="off"><label class="tick"><input type="checkbox" id="only"> Changed</label></div>
+      <div id="x-whole"><div id="eras"></div><div id="jobs"></div></div>
+      <div id="x-paint"><div id="paint"></div><div id="lettering"></div></div>
+      <div id="x-waste"><button id="weld" class="go">Weld everything on</button><button id="unweld">Take it all off</button></div>
+      <p id="noslider" hidden>No setting matches.</p>
+      <div id="out" role="region" aria-label="Export" hidden>
+        <h2>Export <button id="out-back">Back to settings</button></h2>
+        <label class="o">Vehicles<select id="b-what"><option value="this">This vehicle</option><option value="group" id="b-group">Its whole group</option><option value="garage">Everything in the garage</option><option value="all">Every type</option></select></label>
+        <label class="o">Variations of each<input id="b-count" type="number" min="1" max="50" step="1" value="1"></label>
+        <fieldset><legend>Detail levels</legend><label class="tick"><input type="checkbox" id="b-lod0" checked> Full detail (LOD0), everything opens</label><label class="tick"><input type="checkbox" id="b-lod1"> Medium (LOD1), closed</label><label class="tick"><input type="checkbox" id="b-lod2"> Far away (LOD2)</label></fieldset>
+        <label class="o">Show on screen<select id="lod"><option value="0">Full detail</option><option value="1">Medium</option><option value="2">Far away</option></select></label>
+        <p id="b-sum"></p><progress id="b-bar" hidden aria-label="Export progress"></progress>
+        <button id="b-go" class="go">Export</button>
+        <div id="where" hidden><h3>Folder</h3><p id="folder"></p><div class="pair"><button id="pick">Change folder</button><button id="open-folder">Open folder</button></div></div>
+        <h3>Share</h3><div class="pair"><button id="shoot" title="Picture (P)">Save a picture</button><button id="ai">Connect an AI</button><button id="recipe">Copy recipe</button><button id="load">Load recipe</button></div>
+        <div id="paste" hidden><label for="json">Paste a recipe</label><textarea id="json" rows="4" spellcheck="false"></textarea><button id="apply">Build it</button></div>
+      </div>
     </div>
   </aside>
+  <section id="browse" aria-label="Vehicles">
+    <div id="shelf-bar">
+      <div class="seg" role="tablist" aria-label="Vehicles or garage"><button role="tab" id="t-types" aria-controls="types">Vehicles</button><button role="tab" id="t-garage" aria-controls="garage">Garage</button></div>
+      <div id="groups" role="group" aria-label="Group"></div>
+      <input id="find" type="search" placeholder="Search vehicles  /" aria-label="Search vehicles" autocomplete="off">
+      <button id="fold" aria-expanded="true" title="Hide or show the shelf">Hide</button>
+    </div>
+    <div id="types" role="tabpanel" aria-labelledby="t-types"><div id="picks" class="strip"></div><p id="nothing" hidden>No vehicle by that name.</p></div>
+    <div id="garage" role="tabpanel" aria-labelledby="t-garage" hidden><div id="parked" class="strip"></div><p id="empty">Nothing saved yet. Save keeps the vehicle on screen here.</p></div>
+  </section>
 </main>
-<div id="toast" role="status"><span id="msg"></span><button id="act" hidden></button></div>
 <dialog id="d-name"><form method="dialog"><h2>Save to the garage</h2><label for="n-name">Name</label><input id="n-name" maxlength="60" autocomplete="off"><p id="n-note"></p><div class="line"><button value="cancel" type="button" id="n-no">Cancel</button><button id="n-ok" class="go" value="ok">Save</button></div></form></dialog>
-<dialog id="d-help"><h2>Shortcuts</h2><dl id="keys"></dl><p>Drag to turn, scroll to zoom. Double-click a slider's name to reset it. Drop a recipe or a GLB made here on the picture to open it again.</p><form method="dialog"><button class="go">Close</button></form></dialog>
+<dialog id="d-help"><h2>Shortcuts</h2><dl id="keys"></dl><p>Click a part of the vehicle to open its settings. Drag to turn, scroll to zoom. Double-click a slider's name to reset it. Drop a recipe or a GLB made here on the picture to open it again.</p><form method="dialog"><button class="go">Close</button></form></dialog>
 <dialog id="d-ai"><h2>Connect an AI</h2><div id="ai-text"></div><form method="dialog"><button class="go">Close</button></form></dialog>
 <script type="module" src="app.js"></script>
 </body></html>
