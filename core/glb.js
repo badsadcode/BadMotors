@@ -6,6 +6,7 @@ import { matOf } from './materials.js';
 const linear = (hex) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return +(c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).toFixed(5); });
 
 export function vehicleData(car) {
+  if (car.vehicle) return { v: 1, class: car.design.type, ...car.vehicle, size: [car.design.width, car.design.height, car.design.length].map((x) => +x.toFixed(3)), note: 'mass is an estimate from size; tune per game' };
   const d = car.design, volume = d.length * d.width * d.height, mass = Math.round((volume * 108 + 60) * ({ van: 0.82, pickup: 0.95, suv: 1.08, offroader: 1.12 }[d.kind] ?? 1) * (d.axles > 1 ? 0.95 : 1) / 10) * 10;
   const all = ['suv', 'offroader'].includes(d.kind) || d.axles > 1, driven = d.drive ?? (all ? 'all' : (/90|2000|modern/.test(d.era) ? !['pickup', 'offroader'].includes(d.kind) : ['hatchback', 'city'].includes(d.kind)) ? 'front' : 'rear'), front = driven === 'front';
   const zF = d.length / 2 - d.frontOverhang;
@@ -30,7 +31,7 @@ export function toGLB(car, name = `${car.design.type}_${car.design.era}_${car.re
     if (t.some((x) => Math.abs(x) > 1e-9)) o.translation = t;
     const prims = Object.entries(n.prims).map(([k, q]) => ({ attributes: { POSITION: acc(q.pos, 'VEC3', 34962, 5126, true), NORMAL: acc(q.nrm, 'VEC3', 34962, 5126), TEXCOORD_0: acc(q.uv, 'VEC2', 34962, 5126) }, indices: acc(q.idx, 'SCALAR', 34963, 5123), material: material(k) }));
     if (prims.length) o.mesh = meshes.push({ name: n.name, primitives: prims }) - 1;
-    const x = { ...(n.part && { part: n.part }), ...(n.hinge && { marker: 'door', opens: 'hinge', axis: n.hinge.axis, max: n.hinge.max }), ...(n.wheel && { marker: 'vehicle.wheel', id: n.name.toLowerCase().replace('wheel', 'w'), ...n.wheel }), ...(n.light && { part: 'light', role: n.light }) };
+    const x = { ...(n.part && { part: n.part }), ...(n.hinge && { marker: 'door', opens: 'hinge', axis: n.hinge.axis, max: n.hinge.max }), ...(n.slide && { marker: 'door', opens: 'slide', axis: n.slide.axis, max: n.slide.max }), ...(n.spin && { marker: 'spin', axis: n.spin.axis }), ...(n.wheel && { marker: 'vehicle.wheel', id: n.name.toLowerCase().replace('wheel', 'w'), ...n.wheel }), ...(n.light && { part: 'light', role: n.light }) };
     if (Object.keys(x).length) o.extras = { noor: x };
     index[n.name] = nodes.push(o) - 1;
     if (n.parent) (nodes[index[n.parent]].children ??= []).push(index[n.name]);

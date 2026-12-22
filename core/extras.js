@@ -5,24 +5,11 @@
  * To add a feature: write a function here, give it an option in presets.js, call it from car.js.
  */
 import { add, sub, mul, dot, cross, norm, lerp, mix } from './mesh.js';
+import { tube, cargo } from './parts.js';
+import { dumpBody, mixerDrum, crane, behindCab, underBed } from './loads.js';
 
+export { tube };
 const flip = (p, m) => [p[0] * m, p[1], p[2]];
-
-/** Round bar through points. `r` is one radius or one per point. */
-export function tube({ M }, pts, r, mat, seg = 6, caps = true) {
-  const rings = []; let side = null;
-  pts.forEach((p, i) => {
-    const t = norm(sub(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]));
-    side = norm(side ? sub(side, mul(t, dot(side, t))) : cross(t, Math.abs(t[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0]));
-    const up = cross(t, side), q = Array.isArray(r) ? r[i] : r;
-    rings.push(Array.from({ length: seg }, (_, k) => { const a = ((k + 0.5) / seg) * Math.PI * 2; return M.loose(add(p, add(mul(side, Math.cos(a) * q), mul(up, Math.sin(a) * q)))); }));
-  });
-  const out = [];
-  for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < seg; k++) { const j = (k + 1) % seg; out.push(M.face([rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]], mat, {})); }
-  if (dot(M.areaNormal(out[0]), sub(M.p[out[0].v[0]], pts[0])) < 0) out.forEach((f) => f.v.reverse());
-  if (caps) for (const [ring, dir] of [[rings[0], sub(pts[0], pts[1])], [rings.at(-1), sub(pts.at(-1), pts.at(-2))]]) { const f = M.face([...ring], mat, {}); if (f && dot(M.areaNormal(f), dir) < 0) f.v.reverse(); out.push(f); }
-  const fs = out.filter(Boolean); M.shade(fs, 65); return fs;
-}
 
 /** Trucks: everything behind the cab goes, and the cab gets a back wall. Must run before anything is cut. */
 export function cabOnly({ M, S, X, claim }) {
@@ -39,20 +26,24 @@ export function cabOnly({ M, S, X, claim }) {
 }
 
 /** Chassis, axles, cargo bed and, if wanted, its canvas. */
-export function cargoBed({ M, S, X, Z, d, lod, node, claim }) {
-  const front = Math.min(...S.band[X.C].map((p) => p[2]), S.deck[0][0][2]) - 0.07, back = Z.tail + 0.02, L = front - back, mid = (front + back) / 2;
+export function cargoBed(k) {
+  const { M, S, X, Z, d, lod, node, claim } = k;
+  const front = Math.min(...S.band[X.C].map((p) => p[2]), S.deck[0][0][2]) - 0.07 - (d.stack !== 'none' || d.gear !== 'none' ? 0.34 : 0), back = Z.tail + 0.02, L = front - back, mid = (front + back) / 2;
   const w = d.loadW ?? d.width, y = d.loadY, h = d.loadH, T = 0.05, fine = lod.detail > 1;
   const box = (c, s, mat, part = 'Body', o) => claim(M.box(c, s, mat, {}, o), part);
   const railY = Math.max(d.clearance + 0.12, y - 0.2);
   for (const m of [1, -1]) box([m * 0.4, railY, (front + 0.5 + back) / 2], [0.09, 0.18, L + 0.5], 'Underbody');
   for (const z of d.axles > 1 ? [Z.R, middleAxle(d, Z)] : [Z.R]) { box([0, d.wheelRadius, z], [w - 0.6, 0.12, 0.12], 'Underbody'); if (fine) box([0, d.wheelRadius, z], [0.32, 0.3, 0.34], 'Underbody', 'Body', { chamfer: 0.09 }); }
-  if (d.axles > 1 && lod.detail) box([w * 0.33, railY - 0.1, front - 0.45], [0.42, 0.36, 0.7], 'Paint', 'Body', { chamfer: 0.05 }); // fuel tank
-  const bed = node('Bed', 'Body', [0, y, mid], { part: 'bed' }), gate = ['box', 'tank'].includes(d.load) ? null : node('Trunk', 'Body', [0, y, back + T / 2], { hinge: { axis: [1, 0, 0], max: -2.6 }, part: 'trunk' });
-  box([0, y - 0.03, mid], [w, 0.09, L], 'Wood', bed);
-  for (const m of [1, -1]) box([m * (w / 2 - 0.02), y - 0.05, mid], [0.06, 0.13, L + 0.01], 'Trim', bed);
-  if (d.load === 'box') boxBody(box, d, node, { w, y, L, mid, front, back, fine });
+  const at = { w, y, h, L, mid, front, back, fine, railY }; if (lod.detail) { underBed(k, at); behindCab(k, at); }
+  const own = { dump: dumpBody, mixer: mixerDrum, crane }[d.load], sided = d.load === 'planks' || d.load === 'canvas';
+  if (own) own(k, box, at);
+  const bed = own ? null : node('Bed', 'Body', [0, y, mid], { part: 'bed' }), gate = !sided ? null : node('Trunk', 'Body', [0, y, back + T / 2], { hinge: { axis: [1, 0, 0], max: -2.6 }, part: 'trunk' });
+  if (bed) { box([0, y - 0.03, mid], [w, 0.09, L], 'Wood', bed); for (const m of [1, -1]) box([m * (w / 2 - 0.02), y - 0.05, mid], [0.06, 0.13, L + 0.01], 'Trim', bed); }
+  if (own) { /* built above */ } else if (d.load === 'box') boxBody(box, d, node, { w, y, L, mid, front, back, fine });
   else if (d.load === 'tank') tank({ M, d, lod, node, claim }, box, { w, y, L, mid, front, back, fine });
-  else sides();
+  else if (sided) sides();
+  else { box([0, y + 0.45, front - 0.03], [w - 0.1, 0.9, 0.05], 'Paint', bed); if (fine) for (const m of [1, -1]) for (let i = 1; i < 5; i++) box([m * (w / 2 + 0.012), y - 0.04, lerp(front, back, i / 5)], [0.03, 0.1, 0.1], 'Mechanical', bed); } // a flat deck with a headboard
+  if (sided || d.load === 'flat') cargo(k, d.cargo, { w: w - (sided ? T * 2 + 0.02 : 0.02), L: L - (sided ? T * 2 + 0.02 : 0.14), y: y + 0.016, mid: mid - (sided ? 0 : 0.05), h: sided ? h : 0 }, 'Body');
   // lamps, plate and mud flaps hang under the tail
   for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
     const part = node(`Taillight_${s}`, 'Body', [0, 0, 0], { light: 'tail' }), x = m * (w / 2 - 0.24);
@@ -79,9 +70,9 @@ export function cargoBed({ M, S, X, Z, d, lod, node, claim }) {
       const n = fine ? Math.max(2, Math.round(L / 1.1)) * 2 : 1, tent = node('Canvas', 'Body', [0, y, mid], { part: 'canvas' });
       const rings = (inset) => Array.from({ length: n + 1 }, (_, i) => { const sag = i % 2 ? 0.022 : 0; return prof.map(([x, q], j) => M.loose([x * (1 - ((j > 0 && j < prof.length - 1 ? sag : 0) + inset) / hw), q - (j > 0 && j < prof.length - 1 ? sag + inset : 0), lerp(front + 0.02, back, i / n)])); });
       const skin = (A, out) => { const fs = []; for (let i = 0; i < n; i++) for (let j = 0; j + 1 < prof.length; j++) { const q = [A[i][j], A[i + 1][j], A[i + 1][j + 1], A[i][j + 1]], f = M.face(q, 'Canvas', {}); if (!f) continue; const c = q.reduce((s, v) => add(s, M.p[v]), [0, 0, 0]).map((x) => x / 4), away = [c[0], c[1] - lerp(y0, top, 0.4), 0]; if (dot(M.areaNormal(f), away) * out < 0) f.v.reverse(); fs.push(f); } M.shade(fs, 42); claim(fs, tent); };
-      const O = rings(0), I = rings(0.02); skin(O, 1); if (lod.detail) skin(I, -1);
+      const O = rings(0), I = rings(0.02); for (const v of I[0]) M.p[v][2] -= 0.02; skin(O, 1); if (lod.detail) skin(I, -1);
       const end = (A, i, dir) => { const f = M.face([...A[i]], 'Canvas', {}); if (M.areaNormal(f)[2] * dir < 0) f.v.reverse(); claim([f], tent); };
-      end(O, 0, 1); if (lod.detail) { end(I, 0, -1); const hem = []; for (let j = 0; j + 1 < prof.length; j++) { const f = M.face([O[n][j], O[n][j + 1], I[n][j + 1], I[n][j]], 'Canvas', {}); if (f && M.areaNormal(f)[2] > 0) f.v.reverse(); hem.push(f); } claim(hem, tent); } else end(O, n, -1);
+      end(O, 0, 1); if (lod.detail) { end(I, 0, -1); const hem = []; for (let j = 0; j + 1 < prof.length; j++) { const f = M.face([O[n][j], O[n][j + 1], I[n][j + 1], I[n][j]], 'Canvas', {}); if (f && M.areaNormal(f)[2] > 0) f.v.reverse(); hem.push(f); } for (let i = 0; i < n; i++) for (const j of [0, prof.length - 1]) { const f = M.face([O[i][j], O[i + 1][j], I[i + 1][j], I[i][j]], 'Canvas', {}); if (f && M.areaNormal(f)[1] > 0) f.v.reverse(); hem.push(f); } claim(hem, tent); } else end(O, n, -1);
     }
   }
 }
@@ -89,7 +80,7 @@ export const middleAxle = (d, Z) => Z.R + d.wheelRadius * 2 + 0.14;
 
 /** A closed box: ambulance, delivery truck. Hollow, with two doors at the back. */
 function boxBody(box, d, node, { w, y, L, mid, front, back, fine }) {
-  const top = d.loadTop, T = 0.045, h = top - y, cy = y + h / 2, part = node('Box', 'Body', [0, y, mid], { part: 'box' }), r = 0.05;
+  const top = d.loadTop ?? Math.max(d.height + 0.35, y + 1.7), T = 0.045, h = top - y, cy = y + h / 2, part = node('Box', 'Body', [0, y, mid], { part: 'box' }), r = 0.05;
   for (const m of [1, -1]) box([m * (w / 2 - T / 2), cy, mid], [T, h - r, L], 'Paint', part);
   box([0, cy, front - T / 2], [w - T * 2, h - r, T], 'Paint', part);
   box([0, top - 0.03, mid], [w, 0.06, L], 'Paint', part, { chamfer: 0.045 });
@@ -203,6 +194,12 @@ export function intakes({ M, S, X, d, lod, claim, pick }) {
     const ring = M.inset(cells, 0.012, 0.016, 'Trim', 'Trim'); claim(ring, 'Body'); ring.forEach((f) => S.skin.push(f)); for (const f of cells) f.mat = 'Trim';
     if (lod.detail > 1) for (let i = 0; i < 4; i++) { const r = lerp(2.15, 3.85, i / 3), path = [0.06, 0.5, 0.94].map((t) => { const q = S.bandAt(lerp(X.B + 1, X.doorE, t), r, m); return { p: q.p, n: norm([q.n[0], 0, q.n[2]]) }; }); claim(M.sweep(path, [[-0.012, -0.012], [0.006, -0.005], [0.006, 0.008], [-0.012, 0.012]], 'Paint', {}), 'Body'); }
   }
+}
+
+/** Two amber lamps for anything slow, wide or digging. */
+export function beacons(k, y, z, rw) {
+  const part = k.node('Kit_Beacons', 'Body', [0, 0, 0], { part: 'kit' });
+  for (const m of [1, -1]) { k.claim(tube(k, [[m * rw * 0.68, y - 0.03, z], [m * rw * 0.68, y + 0.05, z]], 0.075, 'Trim', 8), part); k.claim(tube(k, [[m * rw * 0.68, y + 0.05, z], [m * rw * 0.68, y + 0.16, z], [m * rw * 0.68, y + 0.185, z]], [0.06, 0.058, 0.03], 'LightIndicator', 8), part); }
 }
 
 /** A loudspeaker you can hear in the next county. */

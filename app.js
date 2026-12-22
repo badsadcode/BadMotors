@@ -1,7 +1,7 @@
 /** The workshop: a recipe goes in, a car comes out. All state is the recipe; everything on screen is derived from it. */
-import { THREE, studio, materials, toScene } from './view.js';
+import { THREE, studio, materials, toScene, track } from './view.js';
 import { buildCar } from './core/car.js'; import { toGLB } from './core/glb.js';
-import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS } from './core/presets.js';
+import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js';
 const $ = (id) => document.getElementById(id), copy = (x) => JSON.parse(JSON.stringify(x));
 const KEY = 'badmotors.recipe'; const START = { type: 'sedan', era: '70s', purpose: 'civilian', seed: 0, set: {} };
 
@@ -15,7 +15,7 @@ function clean(r) {
   return o;
 }
 let recipe = START; try { recipe = clean(JSON.parse(localStorage.getItem(KEY))); } catch { /* first visit */ }
-let past = [], future = [], car, scene3, open = 0, openTo = 0, show = { open: false, wire: false, parts: false, lights: false };
+let past = [], future = [], car, scene3, rails, open = 0, openTo = 0, show = { open: false, wire: false, parts: false, lights: false };
 
 // ---- stage ----------------------------------------------------------------------------------------------------
 const canvas = $('view'), R = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -25,19 +25,20 @@ const sun = new THREE.DirectionalLight('#fff6e8', 2); sun.position.set(4, 7, 3);
 const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: '#868b88', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
 const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 80), orbit = { yaw: 0.7, pitch: 0.24, dist: 8.2 }, mats = {};
 const VIEWS = { Front: [0.7, 0.24], Side: [Math.PI / 2, 0.06], Rear: [2.45, 0.28], 'Head on': [0, 0.08], Tail: [Math.PI, 0.08], Top: [Math.PI / 2, 1.5] };
+const size = ({ design: d, vehicle }) => { const s = Math.max(d.length, d.height * 1.7, d.width * 1.4) / 5.3; return vehicle ? s * 1.05 : Math.max(1, s); }; // how much bigger than a car, for camera, sun and fog
 let queued = false; const draw = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
 function frame() {
   queued = false;
   if (open !== openTo) { const still = matchMedia('(prefers-reduced-motion:reduce)').matches; open = still || Math.abs(openTo - open) < 0.02 ? openTo : open + (openTo - open) * 0.16; pose(); draw(); }
-  const h = car ? car.design.height * 0.45 : 0.6, c = Math.cos(orbit.pitch), k = orbit.dist * Math.max(1, 1.25 / cam.aspect) * Math.max(1, car ? car.design.length / 5.3 : 1);
-  cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k); cam.position.y = Math.max(0.12, cam.position.y); cam.lookAt(0, h, 0); R.render(S, cam);
+  const h = car ? car.design.height * 0.45 : 0.6, c = Math.cos(orbit.pitch), k = orbit.dist * Math.max(1, 1.25 / cam.aspect) * (car ? size(car) : 1);
+  cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k); cam.position.y = Math.max(0.12 + ground.position.y, cam.position.y); cam.lookAt(0, h, 0); R.render(S, cam);
 }
 function pose() {
   if (!scene3) return; const a = new THREE.Vector3();
   for (const n of car.nodes) {
     const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
     if (n.hinge) o.quaternion.setFromAxisAngle(a.set(...n.hinge.axis), n.hinge.max * open);
-    o.position.set(n.pivot[0] - pp[0], n.pivot[1] - pp[1], n.pivot[2] - pp[2]);
+    o.position.set(n.pivot[0] - pp[0], n.pivot[1] - pp[1], n.pivot[2] - pp[2]); if (n.slide) o.position.addScaledVector(a.set(...n.slide.axis), n.slide.max * open);
     if (show.parts && n.parent === 'Body') { // exploded: push each part away from the middle of the car
       const g = o.userData.mid ??= new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); const s = n.name.startsWith('Kit') ? [0, 0.5, 0] : /Engine|Battery|Hood|Seat|Steering|Windshield|Trunk|RearW/.test(n.name) ? [g.x * 0.3, /Hood|Trunk|Wind|RearW/.test(n.name) ? 0.55 : 0.95, g.z * 0.3] : [Math.sign(g.x) * (Math.abs(g.x) > 0.3 ? 0.55 : 0), 0, /Bumper|light|Grille|Spare/.test(n.name) ? Math.sign(g.z) * 0.55 : 0];
       o.position.x += s[0]; o.position.y += s[1]; o.position.z += s[2];
@@ -61,8 +62,13 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.de
 function build() {
   try { car = buildCar({ ...recipe, lod: +$('lod').value }); } catch (e) { console.error(e); say('This combination could not be built: ' + e.message); return; }
   if (scene3) { S.remove(scene3.root); scene3.root.traverse((o) => { o.geometry?.dispose(); if (o.isLineSegments) o.material.dispose(); }); }
-  materials(car, mats); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose();
+  materials(car, mats); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose(); setting();
   const d = car.design; $('stats').textContent = `${car.stats.tris.toLocaleString('en')} triangles, ${car.stats.nodes} parts, ${d.length.toFixed(2)} × ${d.width.toFixed(2)} × ${d.height.toFixed(2)} m`; draw();
+}
+function setting() { // light, fog and ground follow the size; rail vehicles get a bit of track
+  if (rails) { S.remove(rails); rails.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); rails = null; } const s = Math.max(0.35, size(car)), e = 4 * s, far = Math.max(1, s), rail = car.vehicle?.on === 'rail';
+  if (rail) S.add(rails = track(car)); ground.position.y = rail ? -0.3 : 0; ground.scale.setScalar(far); S.fog.near = 14 * far; S.fog.far = 34 * far; cam.near = Math.min(0.1, 0.08 * s); cam.far = 80 * far; cam.updateProjectionMatrix();
+  sun.position.set(4, 7, 3).multiplyScalar(far); Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, far: 30 * far }); sun.shadow.camera.updateProjectionMatrix();
 }
 const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; };
 const wires = () => scene3.root.traverse((o) => { if (o.isMesh && !o.userData.w) { o.userData.w = 1; o.add(new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry), new THREE.LineBasicMaterial({ color: '#000', transparent: true, opacity: 0.4 }))); } });
@@ -75,15 +81,15 @@ const step = (from, to) => { if (!from.length) return; to.push(copy(recipe)); re
 
 // ---- controls -------------------------------------------------------------------------------------------------
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const chips = [], picker = (title, table, key) => { const box = el('div', { className: 'set' }); for (const [id, v] of Object.entries(table)) { const b = el('button', { textContent: v.label, onclick: () => change((r) => { r[key] = id; if (v.home) r.era = v.home; if (key !== 'purpose') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, id]); box.append(b); } $('picks').append(el('fieldset', {}, el('legend', { textContent: title }), box)); };
+const chips = [], picker = (title, table, key) => { const box = el('div', { className: 'set' }); for (const [id, v] of Object.entries(table)) { const b = el('button', { textContent: v.label, onclick: () => change((r) => { r[key] = id; if (v.home) r.era = v.home; if (key !== 'purpose') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, id]); box.append(b); } $('picks').append(el('fieldset', { id: 'p-' + title.replace(/\W/g, '') }, el('legend', { textContent: title }), box)); };
 for (const g of new Set(Object.values(TYPES).map((t) => t.group))) picker(g, Object.fromEntries(Object.entries(TYPES).filter(([, t]) => t.group === g)), 'type'); picker('Era', ERAS, 'era'); picker('Job', PURPOSES, 'purpose');
-const selects = Object.entries({ lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors', top: 'Roof', duo: 'Second colour', stripes: 'Stripes', scoop: 'Hood scoop', wing: 'Spoiler', spare: 'Spare wheel', topper: 'On the roof' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); $('options').append(el('label', { textContent: name }, s)); return [k, s]; });
+const selects = Object.entries({ lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors', top: 'Roof', duo: 'Second colour', stripes: 'Stripes', scoop: 'Hood scoop', wing: 'Spoiler', spare: 'Spare wheel', topper: 'On the roof', load: 'Truck body', cargo: 'Cargo', fuel: 'Fuel tanks', locker: 'Lockers', stack: 'Exhaust', gear: 'Behind the cab', current: 'Current from', under: 'Under the floor' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); const l = el('label', { textContent: name }, s); $('options').append(l); return [k, s, l]; });
 const rows = [], groups = {};
 for (const [g, k, name, lo, hi, st] of CONTROLS) {
   const box = groups[g] ??= $('sliders').appendChild(el('details', { open: g === 'Size' }, el('summary', { textContent: g })));
   const put = (v) => { if (Number.isFinite(v)) change((r) => { r.set[k] = v; }, k); };
-  const range = el('input', { type: 'range', min: lo, max: hi, step: st, id: 's-' + k, oninput: () => put(+range.value), onchange: () => { group = null; sync(); } }), num = el('input', { type: 'number', step: st, min: lo, max: hi, id: 'n-' + k, onchange: () => { put(Math.min(hi, Math.max(lo, parseFloat(num.value)))); group = null; sync(); } });
-  num.setAttribute('aria-label', name + ' in metres');
+  const range = el('input', { type: 'range', min: lo, max: hi, step: st, id: 's-' + k, oninput: () => put(+range.value), onchange: () => { group = null; sync(); } }), num = el('input', { type: 'number', step: st, min: lo, max: hi, id: 'n-' + k, onchange: () => { put(Math.min(+range.max, Math.max(+range.min, parseFloat(num.value)))); group = null; sync(); } });
+  num.setAttribute('aria-label', name + (k === 'windows' ? '' : ' in metres'));
   const label = el('label', { htmlFor: 's-' + k, textContent: name, title: 'Double-click to reset', ondblclick: () => k in recipe.set && change((r) => { delete r.set[k]; }) });
   const row = el('div', { className: 's' }, label, num, range); box.append(row); rows.push([k, row, range, num]);
 }
@@ -91,8 +97,9 @@ $('sliders').append(el('button', { id: 'reset', textContent: 'Reset all sliders 
 function sync(skip) {
   for (const [b, k, id] of chips) b.setAttribute('aria-pressed', recipe[k] === id);
   const d = car?.design ?? {};
-  for (const [k, row, range, num] of rows) { row.hidden = !(k in d); row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); }
-  for (const [k, s] of selects) s.value = d[k]; $('seed').value = recipe.seed; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
+  for (const id of ['p-Era', 'p-Job']) $(id).hidden = !!TYPES[recipe.type].build; // a wagon has neither
+  for (const [k, row, range, num] of rows) { row.hidden = !(k in d); if (!row.hidden && k !== skip) { const [lo, hi] = limits(recipe.type, k); range.min = num.min = lo; range.max = num.max = hi; } row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); }
+  for (const [k, s, l] of selects) { l.hidden = !(k in d); if (k in d) s.value = d[k]; } for (const g of Object.values(groups)) g.hidden = [...g.querySelectorAll('.s')].every((q) => q.hidden); $('seed').value = recipe.seed; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   if (skip) return;
   const box = el('div', { className: 'set' }); for (const c of new Set(TYPES[recipe.type].paints ?? PAINTS[recipe.era])) { const b = el('button', { className: 'sw', title: c, onclick: () => change((r) => { r.paint = c; }) }); b.style.background = c; b.setAttribute('aria-label', 'Paint ' + c); b.setAttribute('aria-pressed', car?.colors.Paint === c); box.append(b); }
   const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: () => { group = null; sync(); } }); own.setAttribute('aria-label', 'Own colour'); box.append(own);

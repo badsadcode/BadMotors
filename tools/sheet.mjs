@@ -3,9 +3,9 @@ import { createRequire } from 'node:module'; import { serve } from './serve.mjs'
 const { chromium } = createRequire(import.meta.url)(process.env.PW ?? 'playwright');
 mkdirSync('tools/out', { recursive: true });
 const [out = 'tools/out/sheet.png', list = 'q:sedan:70s', cols = 3, w = 620, h = 380, wire = '', extra = '{}'] = process.argv.slice(2);
-const srv = await serve(5191), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage();
+const port = 5200 + (process.pid % 700), srv = await serve(port), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage();
 p.on('pageerror', (e) => console.log('ERR', e.message)); p.on('console', (m) => m.type() === 'error' && console.log(m.text()));
-await p.goto('http://127.0.0.1:5191/tools/sheet.html'); await p.waitForFunction('window.ready', null, { timeout: 15000 });
+await p.goto(`http://127.0.0.1:${port}/tools/sheet.html`); await p.waitForFunction('window.ready', null, { timeout: 15000 });
 const items = list.split(' '), shots = [];
 for (const it of items) {
   const [v, type, era, purpose, seed] = it.split(':');

@@ -2,7 +2,7 @@
  * Types give a car its bones, eras give it its clothes, purposes give it a job.
  * All sizes in metres. Every value here can be overridden by a recipe's `set`, which is what the sliders write.
  */
-import { MODELS } from './models.js';
+import { MODELS } from './models.js'; import { FLEET } from './fleet.js';
 const base = {
   // bones
   length: 4.5, width: 1.74, height: 1.41, wheelbase: 2.65, frontOverhang: 0.82, clearance: 0.2,
@@ -28,6 +28,8 @@ const base = {
   // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
   wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none',
 };
+/** Only trucks have these: `load` is the body on the chassis, the rest are bolt-ons. */
+const truck = { cargo: 'none', fuel: 'none', stack: 'none', gear: 'none', locker: 'none', loadH: 0.5 };
 
 export const TYPES = {
   sedan: { label: 'Sedan' },
@@ -45,6 +47,8 @@ export const TYPES = {
 for (const T of Object.values(TYPES)) T.group = 'Everyday';
 for (const M of Object.values(MODELS)) if (M.like) { const L = MODELS[M.like]; Object.assign(M, { ...L, ...M, own: { ...L.own, ...M.own } }); } // a variation on another character
 for (const [k, { base: b, own, like, ...m }] of Object.entries(MODELS)) TYPES[k] = { ...TYPES[b], kind: b, ...m, own };
+
+Object.assign(TYPES, FLEET); // rail vehicles and carts: `build` says who makes them, and no car rules apply
 
 /** Era = design language. `k` nudges are added to the type's numbers; `set` replaces them. */
 export const ERAS = {
@@ -77,6 +81,7 @@ export const PAINTS = {
 
 /** Ranges for the sliders and for `surprise`. [group, key, label, min, max, step] */
 export const CONTROLS = [
+  ['Size', 'windows', 'Window bays', 2, 14, 1],
   ['Size', 'length', 'Length', 2.9, 7.5, 0.01], ['Size', 'width', 'Width', 1.35, 2.5, 0.01], ['Size', 'height', 'Height', 1.1, 3, 0.01], ['Size', 'wheelbase', 'Wheelbase', 1.8, 5.2, 0.01], ['Size', 'frontOverhang', 'Front overhang', 0.55, 1.15, 0.01], ['Size', 'clearance', 'Ground clearance', 0.1, 0.7, 0.005],
   ['Nose and hood', 'noseY', 'Nose height', 0.55, 1.75, 0.005], ['Nose and hood', 'cowlY', 'Base of screen', 0.75, 1.8, 0.005], ['Nose and hood', 'noseLean', 'Nose lean', -0.1, 0.25, 0.005], ['Nose and hood', 'noseRound', 'Nose rounding', 0, 0.15, 0.005], ['Nose and hood', 'noseBow', 'Nose bow (from above)', 0, 0.25, 0.005], ['Nose and hood', 'noseCorner', 'Nose corner radius', 0.06, 0.4, 0.005], ['Nose and hood', 'hoodArc', 'Hood arc', 0, 0.45, 0.01], ['Nose and hood', 'hoodCrown', 'Hood crown', 0, 0.08, 0.002], ['Nose and hood', 'hoodPeak', 'Fender peaks', 0, 0.04, 0.001], ['Nose and hood', 'hoodDome', 'Power bulge', 0, 0.06, 0.001],
   ['Cabin', 'screenBase', 'Windscreen position', -0.9, 1, 0.01], ['Cabin', 'screenRun', 'Windscreen rake', 0.05, 1.1, 0.01], ['Cabin', 'rearBase', 'Rear pillar position', -0.4, 1.3, 0.01], ['Cabin', 'rearRun', 'Rear screen rake', 0, 1.35, 0.01], ['Cabin', 'pillarB', 'Middle pillar', -0.9, 0.6, 0.01], ['Cabin', 'roofPeak', 'Roof high point', 0.2, 0.8, 0.01], ['Cabin', 'roofDropR', 'Roof fall at rear', 0, 0.25, 0.005], ['Cabin', 'tumblehome', 'Glass lean-in', 0.08, 0.42, 0.005], ['Cabin', 'pillarW', 'Pillar thickness', 0.02, 0.1, 0.002],
@@ -94,15 +99,32 @@ export const OPTIONS = {
   trim: { Chrome: 'Chrome', Trim: 'Black' },
   mirror: { round: 'Round', box: 'Box', pod: 'Pod', none: 'None' },
   top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
-  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides' }, topper: { none: 'None', speaker: 'Loudspeaker' },
+  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons' },
+  load: { planks: 'Drop sides', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
+  fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
+  current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },
 };
+
+/** What a slider may do on this type: the usual range, stretched where the type itself lies outside it. */
+export function limits(type, key) {
+  const [, , , lo, hi] = CONTROLS.find((c) => c[1] === key), T = TYPES[type], v = T[key]; if (key === 'windows' || v === undefined) return [lo, hi];
+  return T.build ? [v * (T.build === 'rail' && key === 'height' ? 0.93 : 0.8), v * 1.25].map((x) => +x.toFixed(3)) : [Math.min(lo, v), Math.max(hi, +(v * 1.1).toFixed(2) > hi && v > hi ? +(v * 1.1).toFixed(2) : hi)];
+}
+/** The short version of `design` for everything that isn't a car: only what the type itself has can be changed. */
+export function plainDesign({ type, era, seed = 0, set = {}, paint }) {
+  const T = TYPES[type], d = { ...T, type, era, purpose: 'civilian' }, r = rng(seed);
+  for (const [, k] of CONTROLS) if (k in T) { const [lo, hi] = limits(type, k); if (seed && k !== 'windows') d[k] *= 1 + (r() + r() - 1) * 0.04; if (Number.isFinite(set[k])) d[k] = set[k]; d[k] = Math.min(hi, Math.max(lo, d[k])); }
+  for (const k in OPTIONS) if (k in T && Object.hasOwn(OPTIONS[k], set[k] ?? '')) d[k] = set[k];
+  if (d.windows) d.windows = Math.round(d.windows);
+  d.paint = paint ?? T.paints[seed ? Math.floor(rng(seed + 77)() * T.paints.length) : 0]; return d;
+}
 
 export function rng(seed) { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** recipe {type, era, purpose, seed, set, paint} -> every number and choice the kernel needs. Seed 0 = the pure preset. */
 export function design(recipe) {
   const { type, era, purpose = 'civilian', seed = 0, set = {} } = recipe;
-  const E = ERAS[era], d = { ...base, ...TYPES[type] };
+  const E = ERAS[era], d = { ...base, ...(TYPES[type].own?.load && truck), ...TYPES[type] };
   const T = TYPES[type], kind = T.kind ?? type; delete d.own; d.kind = kind;
   // an era changes a plain type a lot, a character only a little
   const stiff = (kind === 'offroader' ? 0.3 : kind === 'van' || kind === 'pickup' ? 0.5 : 1) * (T.own ? 0.35 : 1);
@@ -118,12 +140,12 @@ export function design(recipe) {
   if (seed) {
     const r = rng(seed);
     for (const [, k, , lo, hi] of CONTROLS) {
-      if (d[k] === undefined) continue;
+      if (d[k] === undefined || !Number.isFinite(d[k])) continue;
       const amount = /length|width|height|wheelbase|clearance|Radius|Overhang/.test(k) ? 0.022 : /Lamp|lamp|bumper|Y$/.test(k) ? 0.018 : 0.075;
-      d[k] = Math.min(hi, Math.max(lo, d[k] + (r() + r() - 1) * (hi - lo) * amount));
+      d[k] = Math.min(Math.max(hi, d[k]), Math.max(Math.min(lo, d[k]), d[k] + (r() + r() - 1) * (hi - lo) * amount));
     }
   }
-  Object.assign(d, set);
+  Object.assign(d, set); if (!T.own?.load) for (const k of ['load', ...Object.keys(truck)]) delete d[k];
   // keep it physically possible, whatever the sliders say
   const c = (k, lo, hi) => { d[k] = Math.min(Math.max(d[k], lo), Math.max(lo, hi)); };
   const Ra = d.wheelRadius + d.archGap + Math.max(0.015, d.archLip);
@@ -133,8 +155,9 @@ export function design(recipe) {
   c('clearance', 0.08, Math.min(d.wheelRadius + 0.1, d.height * 0.3)); // people have to fit in what's left
   d.length = Math.max(d.length, Ra * 4 + 1.45);
   c('frontOverhang', Ra + d.noseBow + 0.14, d.length * 0.35);
-  c('screenBase', d.cab ? -Math.max(0.2, d.frontOverhang - d.noseBow - d.noseCorner - 0.08) : -0.2, 1); // only a cab-over sits ahead of its wheels
+  c('screenBase', d.cab ? -Math.max(0.2, d.frontOverhang - d.noseBow - d.noseCorner - 0.08 - Math.max(0, d.noseLean + d.noseRound - 0.12)) : -0.2, 1); // only a cab-over sits ahead of its wheels
   if (d.cab) c('cab', Ra + 0.67 - d.screenBase, 3); // doors fit between the wheel and the back wall
+  if (T.cab) d.length = Math.max(d.length, d.frontOverhang + d.screenBase + d.cab + Ra * 2 + d.tailBow + 0.25); // and the back wheels behind the cab
   c('wheelbase', T.cab ? d.screenBase + d.cab + Ra + 0.1 : Ra * 2 + 1.0, d.length - d.frontOverhang - Ra - d.tailBow - 0.13);
   // never lower than a cabin over the wheel arches allows
   d.height = Math.max(d.height, d.wheelRadius * 2 + d.archGap + 0.5);

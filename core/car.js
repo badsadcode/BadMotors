@@ -4,8 +4,9 @@
  */
 import { add, sub, mul, dot, cross, norm, lerp, mix, clamp, len } from './mesh.js';
 import { buildSkin } from './body.js';
-import { design } from './presets.js';
-import * as more from './extras.js';
+import { design, TYPES } from './presets.js';
+import * as more from './extras.js'; import { finish } from './pack.js';
+import { buildRail } from './rail.js'; import { buildCart } from './carts.js';
 
 export const LODS = {
   0: { arch: 10, corner: 2, wheel: 18, open: true, detail: 2 },
@@ -16,6 +17,7 @@ const RIM = { '60s': 0.6, '70s': 0.61, '80s': 0.63, '90s': 0.65, '2000s': 0.7, m
 const SIDES = [[1, 'L'], [-1, 'R']];
 
 export function buildCar(recipe) {
+  const other = { rail: buildRail, cart: buildCart }[TYPES[recipe.type].build]; if (other) return other(recipe, LODS[recipe.lod ?? 0]); // no car's skin on these
   const d = design(recipe), lod = LODS[recipe.lod ?? 0], opt = { interior: true, engine: true, ...recipe.include };
   const S = buildSkin(d, lod), M = S.mesh, X = S.idx, last = S.last, nF = S.nF, Z = S.z;
   const nodes = new Map([['Body', { name: 'Body', parent: null, pivot: [0, 0, 0] }]]);
@@ -356,7 +358,7 @@ export function buildCar(recipe) {
   // ---- jobs ----------------------------------------------------------------------------------------------------------------
   const bright = parseInt(d.paint.slice(3, 5), 16) > 150;
   const colors = { Paint: d.paint, Paint2: d.purpose === 'rally' && bright ? '#b3201c' : '#eceae2', LightBeacon: '#1c48d8' };
-  if (d.canvas) colors.Canvas = d.canvas;
+  if (d.canvas) colors.Canvas = d.canvas; if (loaded && d.paint2) colors.Paint2 = d.paint2;
   if (d.top === 'canvas') for (const f of M.f) if (f.mat === 'Paint' && ['roof', 'side', 'rear'].includes(f.tag.patch)) f.mat = 'Canvas';
   if (d.stripes === 'twin') { colors.Paint2 = d.stripe ?? (bright ? '#17181a' : '#eceae2'); for (const f of M.f) if (f.mat === 'Paint' && ((['hood', 'roof', 'deck'].includes(f.tag.patch) && f.tag.i === 1) || (['screen', 'rear'].includes(f.tag.patch) && f.tag.i === 1) || (f.tag.patch === 'band' && f.tag.j === 5 && (f.tag.i === 1 || f.tag.i === last - 2)))) f.mat = 'Paint2'; }
   const DUO = { // which skin takes the second colour
@@ -402,45 +404,13 @@ export function buildCar(recipe) {
     if (rails) for (const t of [0.25, 0.62, 0.97]) claim(M.box([0, lerp(y0, y1, t), z + 0.01], [w * 2 * (t > 0.9 ? 0.8 : 1), 0.05, 0.05], 'Trim', {}, { chamfer: 0.012 }), k);
   }
 
+  if (d.topper === 'beacons' && d.purpose === 'civilian' && d.top === 'hard') more.beacons(k, top, zr, rw);
   if (d.topper === 'speaker' && d.purpose === 'civilian' && d.top === 'hard') more.speaker(k, top, zr);
 
   if (!lod.open) for (const f of M.f) if (f.mat === 'Glass') f.mat = 'GlassDark'; // nothing behind it on the far LODs
 
   // ---- hand over ----------------------------------------------------------------------------------------------------------------
-  const byPart = new Map(); for (const f of M.f) { const k = f.part ?? 'Body'; if (!byPart.has(k)) byPart.set(k, []); byPart.get(k).push(f); }
-  const box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
-  const out = []; let tris = 0;
-  for (const n of nodes.values()) {
-    const fs = byPart.get(n.name) ?? []; if (!fs.length && n.name !== 'Body') continue;
-    const prims = pack(M, fs, n.pivot, d); const t = Object.values(prims).reduce((a, q) => a + q.idx.length / 3, 0); tris += t;
-    for (const f of fs) for (const v of f.v) for (let a = 0; a < 3; a++) { box.min[a] = Math.min(box.min[a], M.p[v][a]); box.max[a] = Math.max(box.max[a], M.p[v][a]); }
-    out.push({ ...n, prims, tris: t });
-  }
-  const orphan = [...byPart.keys()].filter((k) => !nodes.has(k)); if (orphan.length) throw new Error('Faces without a node: ' + orphan);
-  return { design: d, recipe, colors, nodes: out, bounds: box, hull: hull(d, S), stats: { tris, nodes: out.length, openEdges: S.skinRim - 2 * last } };
-}
-
-/** Faces -> indexed buffers per material, with UVs on a flat car template: both flanks, top, nose and tail each get their own area. */
-function pack(M, faces, pivot, d) {
-  const by = {};
-  const L = d.length + 0.3, W = d.width + 0.3, H = d.height + 0.1;
-  for (const f of faces) {
-    if (!f.n && len(M.areaNormal(f)) < 1e-9) continue; // squeezed flat by a slider
-    const g = (by[f.mat] ??= { pos: [], nrm: [], uv: [], idx: [], seen: new Map() }), flat = f.n ? null : M.flat(f), fn = M.flat(f);
-    const ids = f.v.map((v, k) => {
-      const p = M.p[v], n = f.n?.[k] ?? flat, chart = f.tag.chart && f.tag.chart !== 'under' && f.tag.chart !== 'other' ? f.tag.chart : Math.abs(fn[0]) > 0.7 ? 'side' : Math.abs(fn[1]) > 0.6 ? 'top' : fn[2] > 0 ? 'front' : 'rear';
-      const z = p[2] / L + 0.5, y = p[1] / H, x = p[0] / W + 0.5, left = f.tag.side ? f.tag.side > 0 : fn[0] > 0;
-      const uv = chart === 'side' ? (left ? [z, 0.02 + y * 0.29] : [1 - z, 0.33 + y * 0.29]) : chart === 'top' ? [z * 0.72, 0.65 + x * 0.34] : chart === 'front' ? [0.74 + x * 0.25, 0.83 + y * 0.16] : [0.74 + (1 - x) * 0.25, 0.65 + y * 0.16];
-      const q = [p[0] - pivot[0], p[1] - pivot[1], p[2] - pivot[2], ...n, uv[0], 1 - uv[1]], key = q.map((c) => c.toFixed(4)).join();
-      let i = g.seen.get(key); if (i === undefined) { i = g.pos.length / 3; g.seen.set(key, i); g.pos.push(q[0], q[1], q[2]); g.nrm.push(...n); g.uv.push(q[6], q[7]); } return i;
-    });
-    // split quads along the shorter diagonal: rounder corners, no dents
-    const P = f.v.map((v) => M.p[v]);
-    if (ids.length === 4 && len(sub(P[1], P[3])) < len(sub(P[0], P[2])) - 1e-6) g.idx.push(ids[0], ids[1], ids[3], ids[1], ids[2], ids[3]);
-    else for (let i = 1; i + 1 < ids.length; i++) g.idx.push(ids[0], ids[i], ids[i + 1]);
-  }
-  for (const g of Object.values(by)) { delete g.seen; g.pos = new Float32Array(g.pos); g.nrm = new Float32Array(g.nrm); g.uv = new Float32Array(g.uv); g.idx = new Uint16Array(g.idx); }
-  return by;
+  return finish({ M, nodes, d, recipe, colors, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last });
 }
 
 /** A 12-corner convex shape for physics. */

@@ -1,11 +1,11 @@
 import test from 'node:test';
-import { assert, buildCar, toGLB, types, eras, sound, PURPOSES, CONTROLS, rng } from './helpers.mjs';
+import { assert, buildCar, toGLB, TYPES, types, eras, sound, PURPOSES, CONTROLS, rng } from './helpers.mjs';
 
 test('every type in every era is watertight, in budget and has its parts', () => {
   for (const type of types) for (const era of eras) {
     const id = `${type} ${era}`, lods = [0, 1, 2].map((lod) => buildCar({ type, era, lod }));
     lods.forEach((c) => sound(c, id)); const [a, b, c] = lods.map((x) => x.stats.tris);
-    assert.ok(a < 11000 && b < 5500 && c < 2500, `${id}: ${a}/${b}/${c}`);
+    assert.ok(a < 11000 && b < 5500 && c < (TYPES[type].own?.load ? 2700 : 2500), `${id}: ${a}/${b}/${c}`);
     const names = lods[0].nodes.map((n) => n.name);
     for (const n of ['Hood', 'Windshield', 'Door_FL', 'Door_FR', 'Wheel_FL', 'Wheel_RR', 'Headlight_L', 'Taillight_R', 'Engine', 'Seat_FL']) assert.ok(names.includes(n), `${id} lacks ${n}`);
   }

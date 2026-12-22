@@ -13,6 +13,9 @@ export const MATS = {
   LightIndicator: { color: '#e07a12', metalness: 0, roughness: 0.15, emissive: '#ff8a10', emissiveIntensity: 0.12 },
   LightReverse: { color: '#e6e8e6', metalness: 0, roughness: 0.15 }, LightBeacon: { color: '#1c48d8', metalness: 0, roughness: 0.1, emissive: '#2050ff', emissiveIntensity: 0.35 },
   Canvas: { color: '#2b2b2c', metalness: 0, roughness: 0.95 }, Wood: { color: '#6a4527', metalness: 0, roughness: 0.6 },
+  WoodPale: { color: '#a5824f', metalness: 0, roughness: 0.75 }, Cargo: { color: '#8a3a24', metalness: 0.1, roughness: 0.6 }, Gravel: { color: '#857f72', metalness: 0, roughness: 1 }, Sand: { color: '#b89a63', metalness: 0, roughness: 1 },
+  Roof: { color: '#54585a', metalness: 0.1, roughness: 0.75 }, Coal: { color: '#131314', metalness: 0.1, roughness: 0.7 }, Hay: { color: '#b3984a', metalness: 0, roughness: 1 },
+  Lining: { color: '#a79f8b', metalness: 0, roughness: 0.8 }, // walls of trams and coaches
   Plate: { color: '#e9e6da', metalness: 0, roughness: 0.6 },
 };
 
