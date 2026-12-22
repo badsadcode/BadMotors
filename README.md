@@ -1,15 +1,31 @@
 # BadMotors
 
-Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 32 characters (muscle car, Maluch, state limousine, army trucks, tippers, mixer, crane…) × 6 eras × 7 jobs. Plus 14 rail vehicles (trams, locomotives, wagons) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
+Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 38 characters (muscle car, Maluch, state limousine, army trucks, tippers, mixer, crane…) × 6 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
 
 ```bash
 npm install
 npm start      # the builder, http://localhost:5180/
+npm run app    # the desktop app: dist/BadMotors-win32-x64/BadMotors.exe and a ZIP of it. Builds on any system
+npm run app:run    # the same app without packing
 npm run standalone    # the whole builder as one offline file, dist/BadMotors.html: double-click it, no server or network needed
 npm test       # watertight, no folded skin, no daylight in the cabin, no lining outside it, mirrored, in budget, slider torture test, Khronos validator, paint and wrecks. PART=1/3 runs a third of the slow ones
 npm run batch -- --types tipper,mixer --seeds 1-5 --lods 0,1,2 --out trucks    # many at once; --help shows the rest
 npm run sheet -- tools/out/x.png "q:sedan:70s r:van:80s:rescue" 2    # contact sheet (needs Playwright)
 ```
+
+## The app, the command line and AI helpers
+
+`BadMotors.exe` is the same page in a window (Electron) with real folders: `Documents/BadMotors/garage` holds a small JSON file per saved vehicle, exports go to `Documents/BadMotors/exports` or a folder
+you pick. The window has no Node access and no network, and what it may ask for is the short list in `app/preload.cjs`. The EXE isn't signed, so Windows SmartScreen asks the first time.
+
+The same EXE is a command line and a server for AI helpers (Model Context Protocol). `badmotors.cmd` next to it runs `batch`, `preview`, `list`, `garage` and `mcp`; in the repository that is `node app/cli.mjs`.
+**Export > Connect an AI** shows the exact lines to paste for the copy you have. The server can list and describe vehicles, draw a picture of one, export, save to the garage, read what's on screen and put a vehicle there.
+Pictures come from `core/shot.js`, a small renderer in plain JavaScript, so no graphics card is needed.
+
+## Wasteland
+
+`tyres`, `lift`, `oversize`, `shell`, `armour`, `ram`, `spikes`, `blower`, `pipes` and `aerials` go on any car or truck; the `wasteland` job sets them all, and the Wasteland group has six finished ones.
+`core/wasteland.js` measures the body it's bolted to, so the parts follow the sliders. Tyres that no longer fit under the arches move outboard on real axles. A lift is applied last: the car is built as usual and raised.
 
 ## Why it looks like a car
 
@@ -41,9 +57,12 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/livery.js`, `core/lettering.js` | Markings as layers measured in metres, and the alphabet (Polish letters included). Signs look for flat metal by themselves. **Add a livery here** |
 | `core/skin.js`, `core/png.js` | Paint as a texture: markings, fading, rust, dirt, worked out from where each texel is on the vehicle. Plus a small PNG writer |
 | `core/wear.js` | What age does to parts: lost hubcaps, mirrors and bumpers, dead lamps, odd doors, flat tyres. Each has its own breaking point, picked by the seed |
-| `core/batch.js`, `tools/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
+| `core/wasteland.js` | Lift, tractor tyres, axles, armour, ram, spikes, blower, side pipes, aerials, roof harpoon and loot |
+| `core/shot.js` | A picture of a vehicle without a graphics card |
+| `app/` | The desktop app (`main.mjs`, `preload.cjs`), command line (`cli.mjs`, `batch.mjs`), AI server (`mcp.mjs`) and the folders they share (`home.mjs`). `tools/app.mjs` packs it, `tools/app-ui.mjs` drives it |
+| `core/batch.js`, `app/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
 | `tools/standalone.mjs` | Packs page, three.js and fonts into the offline file. `FILE=dist/BadMotors.html node tools/ui.mjs` checks it with the network cut |
-| `app.js`, `view.js` | The builder page (three.js). `core/` never touches either |
+| `app.js`, `view.js`, `thumbs.js` | The builder page (three.js). `core/` never touches either |
 
 ## The GLB
 
@@ -57,9 +76,9 @@ and the origins of `Coupler_F`/`Coupler_R` are where the neighbour's coupler goe
 
 | | Triangles | |
 |---|---|---|
-| LOD0 | 6,800 to 11,500 (carts from 900) | everything opens; interior and engine included. A truck with every option can reach 14,000 |
-| LOD1 | under 6,500 | closed, dark glass, no interior |
-| LOD2 | under 2,700 | distant traffic |
+| LOD0 | 6,800 to 11,500 (carts from 900) | everything opens; interior and engine included. A truck with every option can reach 14,000, one with the whole wasteland kit 17,500 |
+| LOD1 | under 6,500, wasteland 8,800 | closed, dark glass, no interior |
+| LOD2 | under 2,700, wasteland 3,100 | distant traffic |
 
 ## Batch export
 

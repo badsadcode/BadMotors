@@ -1,6 +1,6 @@
 {
   "name": "badmotors",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Procedural game-ready low-poly vehicles cut from one continuous body skin.",
   "type": "module",
   "private": true,
@@ -10,11 +10,16 @@
     "start": "node tools/serve.mjs",
     "sheet": "node tools/sheet.mjs",
     "batch": "node tools/batch.mjs",
-    "standalone": "node tools/standalone.mjs"
+    "standalone": "node tools/standalone.mjs",
+    "app": "node tools/app.mjs",
+    "app:run": "node tools/app.mjs run",
+    "mcp": "node app/cli.mjs mcp"
   },
   "devDependencies": {
+    "@electron/packager": "20.3.1",
     "@fontsource/barlow": "5.3.1",
     "@fontsource/barlow-semi-condensed": "5.3.1",
+    "electron": "45.8.2",
     "esbuild": "0.28.2",
     "gltf-validator": "2.0.0-dev.3.10",
     "three": "0.170.0"

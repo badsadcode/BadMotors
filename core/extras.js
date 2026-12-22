@@ -159,7 +159,7 @@ export function openRails(k, doors, tailPart) {
 }
 
 /** Point on a lid grid (hood, deck) at u across (0 centre, in cells) and v along (0..1), with its slope. */
-const onLid = (P, u, v) => {
+export const onLid = (P, u, v) => {
   const n = P[0].length - 1, j = Math.min(n - 1, Math.floor(v * n)), t = v * n - j, i = Math.min(P.length - 2, Math.floor(u)), s = u - i;
   const at = (q) => mix(P[i][q], P[i + 1][q], s), p = mix(at(j), at(j + 1), t), z = norm(sub(at(j), at(j + 1))); if (z[2] < 0) z.splice(0, 3, ...mul(z, -1));
   const zz = norm([0, z[1], z[2]]); return { p, frame: { x: [1, 0, 0], y: [0, zz[2], -zz[1]], z: zz } };

@@ -12,7 +12,7 @@ export function damage(d, seed = 0) {
   return out;
 }
 
-export function batter({ M, nodes, d, lod }, hit) {
+export function batter({ M, nodes, d, lod }, hit, lift = 0) {
   const wrapped = d.bumper === 'body' || d.bumper === 'plastic', gone = new Set(hit.drop.filter((n) => !(wrapped && n.startsWith('Bumper')))); if (lod.open) hit.glass.forEach((n) => gone.add(n)); // a moulded bumper is part of the skin: take it off and there's a hole
   if (gone.size) M.f = M.f.filter((f) => !gone.has(f.part)); for (const f of M.f) if (/^Light/.test(f.mat) && hit.dark.includes(f.part)) f.mat = 'LensDead';
   if (!hit.flat.length) return;
@@ -21,7 +21,7 @@ export function batter({ M, nodes, d, lod }, hit) {
   for (const id of ['FL', 'FR', 'RL', 'RR']) drop[id] = hit.flat.includes(`Wheel_${id}`) ? d.wheelRadius * 0.13 : 0;
   const sink = (x, z) => { const t = Math.max(-0.4, Math.min(1.4, (z - R) / (F - R))), s = Math.max(-0.2, Math.min(1.2, (x / half + 1) / 2)); return (drop.FL * s + drop.FR * (1 - s)) * t + (drop.RL * s + drop.RR * (1 - s)) * (1 - t); }, own = new Map();
   for (const f of M.f) for (const v of f.v) if (/^Wheel_/.test(f.part ?? '')) own.set(v, [f.part, f.mat]);
-  M.p.forEach((p, v) => { const o = own.get(v); if (!o) { p[1] -= sink(p[0], p[2]); return; } const q = nodes.get(o[0]).pivot, dy = drop[o[0].slice(6)] ?? sink(q[0], q[2]); if (o[1] === 'Rubber' && dy && p[1] < q[1]) { const floor = dy, y = Math.max(floor, p[1]), k = Math.max(0, 1 - (y - floor) / (d.wheelRadius * 0.45)); p[0] += (p[0] - q[0]) * 0.22 * k; p[2] += (p[2] - q[2]) * 0.05 * k; p[1] = y; } p[1] -= dy; });
+  M.p.forEach((p, v) => { const o = own.get(v); if (!o) { p[1] -= sink(p[0], p[2]); return; } const q = nodes.get(o[0]).pivot, dy = drop[o[0].slice(6)] ?? sink(q[0], q[2]); if (o[1] === 'Rubber' && dy && p[1] < q[1]) { const floor = dy - lift, y = Math.max(floor, p[1]), k = Math.max(0, 1 - (y - floor) / (d.wheelRadius * 0.45)); p[0] += (p[0] - q[0]) * 0.22 * k; p[2] += (p[2] - q[2]) * 0.05 * k; p[1] = y; } p[1] -= dy; });
   for (const n of hit.flat) if (nodes.get(n)?.wheel) nodes.get(n).wheel.flat = true; // a game must not spin these
   for (const n of nodes.values()) if (n.name !== 'Body') { const id = n.name.startsWith('Wheel_') ? n.name.slice(6) : null; n.pivot = [n.pivot[0], n.pivot[1] - (drop[id] ?? sink(n.pivot[0], n.pivot[2])), n.pivot[2]]; }
 }

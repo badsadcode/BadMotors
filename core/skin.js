@@ -16,11 +16,11 @@ export const painted = (car) => car.design.condition < 100 || car.design.dirt > 
 /** { Paint: { w, h, rgb, orm }, … } or null. orm: red = clear coat, green = roughness, blue = metal. `scale` 0.5 while a slider moves. */
 export function skin(car, scale = 1) {
   if (!painted(car)) return null;
-  const d = car.design, lod = car.recipe.lod ?? 0, q = scale / 2 ** lod, W = Math.round((d.length > 8.5 ? 2048 : 1024) * q), H = Math.round(1024 * q), N = W * H, wear = 1 - (d.condition ?? 100) / 100, dirt = (d.dirt ?? 0) / 100;
+  const d = car.design, lift = car.lift ?? 0, lod = car.recipe.lod ?? 0, q = scale / 2 ** lod, W = Math.round((d.length > 8.5 ? 2048 : 1024) * q), H = Math.round(1024 * q), N = W * H, wear = 1 - (d.condition ?? 100) / 100, dirt = (d.dirt ?? 0) / 100;
   // ---- where every texel is ---------------------------------------------------------------------------------------------
   const near = new Float32Array(N).fill(-Infinity), front = new Uint8Array(N), whose = new Uint8Array(N), layer = MARKS.map(() => null), parts = car.nodes.map((n) => n.name);
-  car.nodes.forEach((n, ni) => { if (/^(Wheel|Axle|Bogie|Coupler|Seat|Engine|Battery|SteeringW)/.test(n.name)) return; for (const [mat, g] of Object.entries(n.prims)) {
-    const mi = MARKS.indexOf(mat); if (/^(Glass|Interior|Lining|Underbody|Light)/.test(mat)) { if (!/^Glass/.test(mat)) continue; } if (mi >= 0) layer[mi] ??= { pos: new Float32Array(N * 3), part: new Uint8Array(N), z: new Float32Array(N).fill(-Infinity) }; const T = layer[mi], P = n.pivot;
+  car.nodes.forEach((n, ni) => { if (/^(Wheel|Axle|Kit_(Cage|Ram|Spikes|Aerials|ScreenGuard|Pipes)|Bogie|Coupler|Seat|Engine|Battery|SteeringW)/.test(n.name)) return; for (const [mat, g] of Object.entries(n.prims)) {
+    const mi = MARKS.indexOf(mat); if (/^(Glass|Interior|Lining|Underbody|Light)/.test(mat)) { if (!/^Glass/.test(mat)) continue; } if (mi >= 0) layer[mi] ??= { pos: new Float32Array(N * 3), part: new Uint8Array(N), z: new Float32Array(N).fill(-Infinity) }; const T = layer[mi], P = [n.pivot[0], n.pivot[1] - lift, n.pivot[2]];
     for (let t = 0; t < g.idx.length; t += 3) {
       const v = [g.idx[t], g.idx[t + 1], g.idx[t + 2]], u = v.map((i) => [g.uv[i * 2] * W, g.uv[i * 2 + 1] * H]), p = v.map((i) => [g.pos[i * 3] + P[0], g.pos[i * 3 + 1] + P[1], g.pos[i * 3 + 2] + P[2]]), c = chartOf((u[0][0] + u[1][0] + u[2][0]) / 3 / W, (u[0][1] + u[1][1] + u[2][1]) / 3 / H);
       const A = (u[1][0] - u[0][0]) * (u[2][1] - u[0][1]) - (u[1][1] - u[0][1]) * (u[2][0] - u[0][0]); if (Math.abs(A) < 1e-6) continue; const e = 0.75 / Math.sqrt(Math.abs(A) + 1); // a little wide, so no texel on an edge is missed
@@ -49,10 +49,10 @@ export function skin(car, scale = 1) {
       if (best) return best; }
     return null;
   }
-  const box = (name) => { const n = car.nodes.find((x) => x.name === name); if (!n) return null; const min = [9, 9, 99].map(() => Infinity), max = min.map(() => -Infinity); for (const g of Object.values(n.prims)) g.pos.forEach((v, i) => { const k = i % 3, w = v + n.pivot[k]; min[k] = Math.min(min[k], w); max[k] = Math.max(max[k], w); }); return { min, max }; };
+  const box = (name) => { const n = car.nodes.find((x) => x.name === name); if (!n) return null; const min = [9, 9, 99].map(() => Infinity), max = min.map(() => -Infinity); for (const g of Object.values(n.prims)) g.pos.forEach((v, i) => { const k = i % 3, w = v + n.pivot[k] - (k === 1 ? lift : 0); min[k] = Math.min(min[k], w); max[k] = Math.max(max[k], w); }); return { min, max }; };
   const roof = box('Windshield'), marks = markings({ design: d, recipe: car.recipe, vehicle: car.vehicle, at: box, roofZ: roof ? roof.min[2] : 0 }, find); if (!marks.length && !wear && !dirt) return null;
   // ---- paint --------------------------------------------------------------------------------------------------------------
-  const wheels = car.nodes.filter((n) => n.wheel).map((n) => [n.pivot[2], n.pivot[1], n.wheel.radius, Math.sign(n.pivot[0])]), low = d.clearance ?? (car.vehicle?.on === 'rail' ? 0.9 : d.height * 0.35), tex = Math.max(LL / W, HH / (0.29 * H)), out = {}, odd = Object.fromEntries((car.odd ?? []).map(([n, c]) => [parts.indexOf(n), hex(c)])), matte = !!d.matte, w1 = Math.max(0, wear - 0.08) / 0.92;
+  const wheels = car.nodes.filter((n) => n.wheel).map((n) => [n.pivot[2], car.lift ? d.wheelRadius : n.pivot[1], car.lift ? d.wheelRadius : n.wheel.radius, Math.sign(n.pivot[0])]), low = d.clearance ?? (car.vehicle?.on === 'rail' ? 0.9 : d.height * 0.35), tex = Math.max(LL / W, HH / (0.29 * H)), out = {}, odd = Object.fromEntries((car.odd ?? []).map(([n, c]) => [parts.indexOf(n), hex(c)])), matte = !!d.matte, w1 = Math.max(0, wear - 0.08) / 0.92;
   MARKS.forEach((name, mi) => {
     const T = layer[mi]; if (!T) return; const rgb = new Uint8Array(N * 3), orm = new Uint8Array(N * 3), base = hex(car.colors[name] ?? '#eeeeea'), R0 = matte ? 0.82 : name === 'Paint' ? 0.38 : 0.4, M0 = matte ? 0 : name === 'Paint' ? 0.25 : 0.1, C0 = matte ? 0 : 1, done = new Uint8Array(N);
     for (let i = 0; i < N; i++) { rgb[i * 3] = base[0]; rgb[i * 3 + 1] = base[1]; rgb[i * 3 + 2] = base[2]; orm[i * 3] = C0 * 255; orm[i * 3 + 1] = R0 * 255; orm[i * 3 + 2] = M0 * 255; }

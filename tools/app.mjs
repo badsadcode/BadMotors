@@ -1,0 +1,15 @@
+// The desktop app. `npm run app` packs BadMotors.exe for Windows into dist/ (from any system); add linux or darwin for those. `npm run app:run` starts it unpacked.
+import { build } from 'esbuild'; import { packager } from '@electron/packager'; import { execFileSync, spawn } from 'node:child_process'; import { cp, mkdir, readdir, readFile, rm, writeFile, chmod, stat } from 'node:fs/promises'; import { fileURLToPath } from 'node:url'; import path from 'node:path'; import { createRequire } from 'node:module';
+const root = fileURLToPath(new URL('..', import.meta.url)), at = (...p) => path.join(root, ...p), stage = at('dist/app'), want = process.argv[2] ?? 'win32', pkg = JSON.parse(await readFile(at('package.json'), 'utf8'));
+execFileSync(process.execPath, [at('tools/standalone.mjs')], { stdio: 'inherit' }); await rm(stage, { recursive: true, force: true }); await mkdir(stage, { recursive: true });
+const pack = (from, to) => build({ entryPoints: [at(from)], outfile: path.join(stage, to), bundle: true, platform: 'node', format: 'cjs', target: 'node22', external: ['electron'], charset: 'utf8', logLevel: 'warning' });
+await Promise.all([pack('app/main.mjs', 'main.cjs'), pack('app/cli.mjs', 'cli.cjs'), cp(at('app/preload.cjs'), path.join(stage, 'preload.cjs')), cp(at('app/icon.png'), path.join(stage, 'icon.png')), cp(at('dist/BadMotors.html'), path.join(stage, 'index.html')), writeFile(path.join(stage, 'package.json'), JSON.stringify({ name: 'BadMotors', productName: 'BadMotors', version: pkg.version, main: 'main.cjs' }))]);
+if (want === 'run') { spawn(createRequire(import.meta.url)('electron'), [stage, ...process.argv.slice(3)], { stdio: 'inherit' }).on('exit', (c) => process.exit(c ?? 0)); }
+else {
+  const [out] = await packager({ dir: stage, name: 'BadMotors', executableName: 'BadMotors', platform: want, arch: 'x64', out: at('dist'), overwrite: true, asar: false, prune: false, icon: want === 'win32' ? at('app/icon.ico') : undefined, electronVersion: pkg.devDependencies.electron, appCopyright: 'Bad Ideas Works', win32metadata: { CompanyName: 'Bad Ideas Works', FileDescription: 'BadMotors', ProductName: 'BadMotors' } });
+  if (want !== 'darwin') for (const f of await readdir(path.join(out, 'locales'))) if (!/^(en-US|pl)\.pak/.test(f)) await rm(path.join(out, 'locales', f)); // the page speaks for itself
+  if (want === 'win32') await writeFile(path.join(out, 'badmotors.cmd'), '@echo off\r\nsetlocal\r\nset ELECTRON_RUN_AS_NODE=1\r\n"%~dp0BadMotors.exe" "%~dp0resources\\app\\cli.cjs" %*\r\n');
+  else if (want === 'linux') { const f = path.join(out, 'badmotors'); await writeFile(f, '#!/bin/sh\nd=$(dirname "$(readlink -f "$0")")\nELECTRON_RUN_AS_NODE=1 exec "$d/BadMotors" "$d/resources/app/cli.cjs" "$@"\n'); await chmod(f, 0o755); }
+  const zip = out + '.zip'; await rm(zip, { force: true }); process.platform === 'win32' ? execFileSync('tar', ['-a', '-cf', zip, path.basename(out)], { cwd: at('dist') }) : execFileSync('zip', ['-9qry', zip, path.basename(out)], { cwd: at('dist') });
+  console.log(`${path.relative(root, zip)}, ${((await stat(zip)).size / 1e6).toFixed(0)} MB`);
+}

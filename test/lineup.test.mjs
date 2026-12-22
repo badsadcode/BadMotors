@@ -5,9 +5,9 @@ test('every type in every era is watertight, in budget and has its parts', () =>
   for (const type of types) for (const era of eras) {
     const id = `${type} ${era}`, lods = [0, 1, 2].map((lod) => buildCar({ type, era, lod }));
     lods.forEach((c) => sound(c, id)); const [a, b, c] = lods.map((x) => x.stats.tris);
-    assert.ok(a < 11000 && b < 5500 && c < (TYPES[type].own?.load ? 2700 : 2500), `${id}: ${a}/${b}/${c}`);
+    const waste = TYPES[type].group === 'Wasteland'; assert.ok(a < (waste ? 14500 : 11000) && b < (waste ? 7000 : 5500) && c < (TYPES[type].own?.load ? 2700 : waste ? 2800 : 2500), `${id}: ${a}/${b}/${c}`);
     const names = lods[0].nodes.map((n) => n.name);
-    for (const n of ['Hood', 'Windshield', 'Door_FL', 'Door_FR', 'Wheel_FL', 'Wheel_RR', 'Headlight_L', 'Taillight_R', 'Engine', 'Seat_FL']) assert.ok(names.includes(n), `${id} lacks ${n}`);
+    for (const n of [...(a && lods[0].design.shell === 'stripped' ? [] : ['Hood', 'Windshield']), 'Door_FL', 'Door_FR', 'Wheel_FL', 'Wheel_RR', 'Headlight_L', 'Taillight_R', 'Engine', 'Seat_FL']) assert.ok(names.includes(n), `${id} lacks ${n}`);
   }
 });
 test('left and right mirror each other', () => { const c = buildCar({ type: 'sedan', era: '80s' }); assert.ok(Math.abs(c.bounds.min[0] + c.bounds.max[0]) < 1e-3); });

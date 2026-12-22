@@ -16,7 +16,7 @@ function behind(M, d) {
   for (const [f, u, v, z] of list) if (near[Math.floor(v) * N + Math.floor(u)] > z + 0.06) out.add(f); return out;
 }
 
-export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, openEdges = 0 }) {
+export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, openEdges = 0, lift = 0 }) {
   const back = behind(M, d), byPart = new Map(); for (const f of M.f) { const k = f.part ?? 'Body'; if (!byPart.has(k)) byPart.set(k, []); byPart.get(k).push(f); }
   const box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }, out = []; let tris = 0;
   const holds = new Set(); for (const n of nodes.values()) if (byPart.has(n.name)) for (let q = n; q; q = nodes.get(q.parent)) holds.add(q.name); // a node stays for its children's sake
@@ -27,7 +27,8 @@ export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, openEd
     out.push({ ...n, prims, tris: t });
   }
   const orphan = [...byPart.keys()].filter((k) => !nodes.has(k)); if (orphan.length) throw new Error('Faces without a node: ' + orphan);
-  return { design: d, vehicle, recipe, odd, colors, nodes: out, bounds: box, hull: hull?.() ?? boxHull(box), stats: { tris, nodes: out.length, openEdges } };
+  if (lift) { for (const n of out) n.pivot = [n.pivot[0], n.pivot[1] + lift, n.pivot[2]]; box.min[1] += lift; box.max[1] += lift; } // everything was built as if it stood on its own wheels: the pivots do the lifting
+  return { design: d, vehicle, recipe, odd, lift, colors, nodes: out, bounds: box, hull: hull?.() ?? boxHull(box), stats: { tris, nodes: out.length, openEdges } };
 }
 
 const boxHull = ({ min, max }) => { const pos = []; for (const y of [Math.max(0, min[1]), max[1]]) for (const [x, z] of [[min[0], max[2]], [max[0], max[2]], [max[0], min[2]], [min[0], min[2]]]) pos.push(x, y, z); return { pos: new Float32Array(pos), idx: new Uint16Array([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7]) }; };

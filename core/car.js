@@ -5,7 +5,7 @@
 import { add, sub, mul, dot, cross, norm, lerp, mix, clamp, len } from './mesh.js';
 import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
-import * as more from './extras.js'; import { finish } from './pack.js';
+import * as more from './extras.js'; import * as waste from './wasteland.js'; import { finish } from './pack.js';
 import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js';
 
 export const LODS = {
@@ -14,7 +14,7 @@ export const LODS = {
   2: { arch: 4, corner: 2, wheel: 8, open: false, detail: 0 },
 };
 const RIM = { '60s': 0.6, '70s': 0.61, '80s': 0.63, '90s': 0.65, '2000s': 0.7, modern: 0.75 };
-const SIDES = [[1, 'L'], [-1, 'R']];
+const SIDES = [[1, 'L'], [-1, 'R']], FREE = /civilian|wasteland/; // jobs that leave the roof free
 
 export function buildCar(recipe) {
   const other = { rail: buildRail, cart: buildCart }[TYPES[recipe.type].build]; if (other) return other(recipe, LODS[recipe.lod ?? 0]); // no car's skin on these
@@ -120,10 +120,11 @@ export function buildCar(recipe) {
   };
   node('Grille', 'Body', [0, 0, 0]);
   if (d.grille !== 'none') {
-    const slots = d.grille === 'slots', big = d.grille === 'big' || slots, rows = big ? [2, 3] : [3]; if (d.front === 'tall') rows.push(4);
+    const slots = d.grille === 'slots', big = d.grille === 'big' || slots, rows = big ? [2, 3] : [3], split = d.grille === 'split'; if (d.front === 'tall') rows.push(4);
     sink(pick((p, i, j) => p === 'band' && i < 2 && rows.includes(j)), 0.012, 0.028, rimMat, 'Trim', 'Grille');
     const nb = Math.round(d.grilleBars * (big ? 1.6 : 1));
-    if (slots) { if (lod.detail) for (let i = 0; i <= d.grilleBars; i++) { // body-coloured posts, dark slots between them
+    if (split) { const a = S.bandAt(0, 2.1).p, b = S.bandAt(0, 4.9).p, at = mix(a, b, 0.5); claim(M.box([0, at[1], at[2] + 0.005], [0.27, b[1] - a[1], 0.13], 'Paint', {}, { taper: 0.6, chamfer: 0.02, frame: { x: [1, 0, 0], y: norm(sub(b, a)), z: norm(cross([1, 0, 0], sub(b, a))) } }), 'Grille'); } // a beak between two mouths
+    if (split && d.shell === 'stripped') { /* somebody has the bars on his own car now */ } else if (slots) { if (lod.detail) for (let i = 0; i <= d.grilleBars; i++) { // body-coloured posts, dark slots between them
       const c = lerp(-1.93, 1.93, i / d.grilleBars), m = Math.sign(c) || 1, a = S.bandAt(Math.abs(c), 2.12, m).p, b = S.bandAt(Math.abs(c), 3.88, m).p; claim(M.box(add(mix(a, b, 0.5), [0, 0, -0.016]), [(S.bandAt(2, 3).p[0] * 2 / d.grilleBars) * 0.48, b[1] - a[1], 0.03], /offroader|pickup/.test(d.kind) ? 'Paint' : d.trim, {}, { frame: { x: [1, 0, 0], y: norm(sub(b, a)), z: norm(cross([1, 0, 0], sub(b, a))) } }), 'Grille');
     } } else barsAcross(big ? 2 : 3, d.front === 'tall' ? 5 : 4, d.front === 'tall' ? Math.round(nb * 1.7) : nb, 2, d.grille === 'mesh' || d.bumper === 'plastic' || big ? 'Plastic' : 'Chrome', 'Grille', 0.026);
   }
@@ -316,11 +317,13 @@ export function buildCar(recipe) {
 
   // ---- wheels -----------------------------------------------------------------------------------------------------------
   const axles = [['F', Z.F], ['R', Z.R]]; if (d.axles > 1) axles.push(['M', more.middleAxle(d, Z)]); // R is always the last one
+  const hubs = {};
   for (const [ax, zc] of axles) for (const [m, s] of SIDES) {
     const c = ax === 'F' ? X.archF : X.archR, face = S.band[c + Math.round(lod.arch / 2)][0][0];
-    const out = loaded && ax !== 'F' ? d.loadW ? d.loadW / 2 - 0.08 : face - 0.05 : face - d.wheelInset, hub = [m * (out - d.tyreWidth / 2), d.wheelRadius, zc], part = node(`Wheel_${ax}${s}`, 'Body', hub, { part: 'wheel', wheel: { radius: d.wheelRadius, width: d.tyreWidth, side: m > 0 ? 'left' : 'right', axle: { F: 0, R: 1, M: 1 }[ax], steer: ax === 'F' ? 0.6 : 0 } });
-    wheel(hub, m, part);
+    const out = loaded && ax !== 'F' ? d.loadW ? d.loadW / 2 - 0.08 : face - 0.05 : face - d.wheelInset, { x, y, R, W } = waste.rig(d, S, zc, { x: out - d.tyreWidth / 2, y: d.wheelRadius, R: d.wheelRadius, W: d.tyreWidth }), hub = [m * x, y, zc], part = node(`Wheel_${ax}${s}`, 'Body', hub, { part: 'wheel', wheel: { radius: R, width: W, side: m > 0 ? 'left' : 'right', axle: { F: 0, R: 1, M: 1 }[ax], steer: ax === 'F' ? 0.6 : 0 } });
+    wheel(hub, m, part, R, W); if (d.tyres === 'tractor') waste.lugs(k, hub, m, part, R, W); waste.hubSpike(k, hub, m, part, W); hubs[ax] = { x, y, z: zc, W };
   }
+  waste.axles(k, hubs);
   if (d.wings) more.wings(k);
   if (d.top === 'open') more.openRails(k, doorSpans, 'Trunk');
   if (d.spare === 'tail' && lod.detail && !loaded && !isVan) more.spare(k, 'Trunk');
@@ -329,9 +332,9 @@ export function buildCar(recipe) {
   if (d.louvres && lod.detail > 1 && !hatch && !isPickup) more.louvres(k, 'Trunk');
   if (d.wing !== 'none' && lod.detail && !isVan && !isPickup && !hatch) more.spoiler(k, 'Trunk');
 
-  function wheel(hub, m, part) {
+  function wheel(hub, m, part, full = d.wheelRadius, W = d.tyreWidth) {
     const look = /hubcap|cover/.test(d.rim) && hit.caps.includes(part.slice(6)) ? 'steel' : d.rim; // the cap came off long ago
-    const R = d.wheelRadius, w = d.tyreWidth / 2, r = R * (look === 'offroad' ? 0.56 : RIM[d.era]), seg = lod.wheel, L = (prof, mat, deg) => claim(M.lathe(hub, prof.map(([x, q]) => [x * m, q]), seg, mat, {}, deg), part);
+    const R = d.tyres === 'tractor' && lod.detail ? full * 0.915 : full, w = W / 2, r = R * (look === 'offroad' ? 0.56 : RIM[d.era]), seg = lod.wheel, L = (prof, mat, deg) => claim(M.lathe(hub, prof.map(([x, q]) => [x * m, q]), seg, mat, {}, deg), part);
     const fix = (fs) => { if (m < 0) fs.forEach((f) => { f.v.reverse(); f.n?.reverse(); }); return fs; };
     const off = look === 'offroad';
     fix(L(lod.detail ? [[w - 0.016, r], [w, lerp(r, R, 0.42)], [w - 0.008, R - 0.03], [w - 0.032, R], [-w + 0.032, R], [-w + 0.008, R - 0.03], [-w + 0.016, r]] : [[w - 0.01, r], [w - 0.02, R], [-w + 0.02, R], [-w + 0.01, r]], 'Rubber', off ? 20 : 42).map((f) => { f.v.reverse(); f.n?.reverse(); return f; }));
@@ -407,16 +410,18 @@ export function buildCar(recipe) {
     if (rails) for (const t of [0.25, 0.62, 0.97]) claim(M.box([0, lerp(y0, y1, t), z + 0.01], [w * 2 * (t > 0.9 ? 0.8 : 1), 0.05, 0.05], 'Trim', {}, { chamfer: 0.012 }), k);
   }
 
-  if (d.topper === 'beacons' && d.purpose === 'civilian' && d.top === 'hard') more.beacons(k, top, zr, rw);
-  if (d.topper === 'deflector' && d.purpose === 'civilian' && d.top === 'hard' && loaded && !/dump|crane/.test(d.load)) more.deflector(k); // a tipper's guard and a crane's boom are already up there
+  if (d.topper === 'beacons' && FREE.test(d.purpose) && d.top === 'hard') more.beacons(k, top, zr, rw);
+  if (d.topper === 'deflector' && FREE.test(d.purpose) && d.top === 'hard' && loaded && !/dump|crane/.test(d.load)) more.deflector(k); // a tipper's guard and a crane's boom are already up there
   if (d.front === 'guard' && lod.detail && !['police', 'expedition'].includes(d.purpose)) pushBar(0.62);
-  if (d.topper === 'speaker' && d.purpose === 'civilian' && d.top === 'hard') more.speaker(k, top, zr);
+  if (d.topper === 'speaker' && FREE.test(d.purpose) && d.top === 'hard') more.speaker(k, top, zr);
 
-  batter({ M, nodes, d, lod }, hit);
+  waste.kit(k, nodes); if (d.shell === 'stripped') waste.strip(k);
+
+  batter({ M, nodes, d, lod }, hit, d.lift);
   if (!lod.open) for (const f of M.f) if (f.mat === 'Glass') f.mat = 'GlassDark'; // nothing behind it on the far LODs
 
   // ---- hand over ----------------------------------------------------------------------------------------------------------------
-  return finish({ M, nodes, d, recipe, colors, odd: hit.odd, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last });
+  return finish({ M, nodes, d, recipe, colors, odd: hit.odd, lift: d.lift, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last });
 }
 
 /** A 12-corner convex shape for physics. */
