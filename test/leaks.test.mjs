@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { assert, buildCar, TYPES, types, eras, CONTROLS, rng } from './helpers.mjs';
+import { assert, buildCar, TYPES, types, eras, CONTROLS, rng, share } from './helpers.mjs';
 import { triangles, heads, look, inside, pokes } from './leaks.mjs';
 
 /** Worst share of the view that shows daylight or the back of a wall. 0.02% is a hairline; before the lining every car had 3 to 17%. */
@@ -7,15 +7,16 @@ const worst = (recipe) => { const c = buildCar(recipe), open = c.design.top === 
 /** In an open car the sky is allowed. */
 
 test('no daylight in the cabin, whichever seat you look from', () => {
-  for (const type of types) for (const era of eras) { const p = worst({ type, era }); assert.ok(p < (TYPES[type].own?.top === 'open' ? 0.1 : 0.02), `${type} ${era}: ${p.toFixed(3)}% of the view leaks`); }
+  for (const type of share(types)) for (const era of eras) { const p = worst({ type, era }); assert.ok(p < (TYPES[type].own?.top === 'open' ? 0.1 : 0.02), `${type} ${era}: ${p.toFixed(3)}% of the view leaks`); }
 });
 test('nor with the sliders anywhere', () => {
   const r = rng(11);
   for (let k = 0; k < 80; k++) {
     const set = {}; for (const [, key, , lo, hi] of CONTROLS) if (r() < 0.35) set[key] = lo + (hi - lo) * r();
+    delete set.condition; if (!share(Array(80).keys().toArray()).includes(k)) continue; // a wreck may have lost a window: that's not a leak
     const recipe = { type: types[k % types.length], era: eras[(k * 7) % eras.length], set }, p = worst(recipe); assert.ok(p < (TYPES[recipe.type].own?.top === 'open' ? 0.2 : 0.1), `${p.toFixed(3)}% leaks: ${JSON.stringify(recipe)}`);
   }
 });
 test('nothing from the cabin sticks out through the paint', () => { // door gaps show slivers, so look sharply: a coarse picture makes them flicker
-  for (const type of types) for (const era of [TYPES[type].home ?? '90s']) { const c = buildCar({ type, era }); if (c.design.top === 'open') continue; const p = pokes(c, 220).share; assert.ok(p < 0.06, `${type} ${era}: ${p.toFixed(3)}%`); }
+  for (const type of share(types)) for (const era of [TYPES[type].home ?? '90s']) { const c = buildCar({ type, era }); if (c.design.top === 'open') continue; const p = pokes(c, 220).share; assert.ok(p < 0.06, `${type} ${era}: ${p.toFixed(3)}%`); }
 });

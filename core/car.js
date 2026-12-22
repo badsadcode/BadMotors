@@ -6,7 +6,7 @@ import { add, sub, mul, dot, cross, norm, lerp, mix, clamp, len } from './mesh.j
 import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
 import * as more from './extras.js'; import { finish } from './pack.js';
-import { buildRail } from './rail.js'; import { buildCart } from './carts.js';
+import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js';
 
 export const LODS = {
   0: { arch: 10, corner: 2, wheel: 18, open: true, detail: 2 },
@@ -27,7 +27,7 @@ export function buildCar(recipe) {
   const isVan = !!d.panelVan, isPickup = !!d.cab, hatch = d.shortDeck, coupe = d.doors === 2;
   const frameAt = (q, up = [0, 1, 0]) => { const z = q.n, x = norm(cross(up, z)), y = cross(z, x); return { x, y, z }; };
   const col = (c) => c - X.A; // band column -> side-glass column
-  const k = { M, S, X, Z, d, lod, node, claim, pick, wheel }, loaded = !!d.load, rearEngine = d.engineAt === 'rear';
+  const k = { M, S, X, Z, d, lod, node, claim, pick, wheel }, loaded = !!d.load, rearEngine = d.engineAt === 'rear', hit = damage(d, recipe.seed);
   if (loaded) more.cabOnly(k);
 
   // ---- glass -------------------------------------------------------------------------------------------------
@@ -328,23 +328,24 @@ export function buildCar(recipe) {
   if (d.wing !== 'none' && lod.detail && !isVan && !isPickup && !hatch) more.spoiler(k, 'Trunk');
 
   function wheel(hub, m, part) {
-    const R = d.wheelRadius, w = d.tyreWidth / 2, r = R * (d.rim === 'offroad' ? 0.56 : RIM[d.era]), seg = lod.wheel, L = (prof, mat, deg) => claim(M.lathe(hub, prof.map(([x, q]) => [x * m, q]), seg, mat, {}, deg), part);
+    const look = /hubcap|cover/.test(d.rim) && hit.caps.includes(part.slice(6)) ? 'steel' : d.rim; // the cap came off long ago
+    const R = d.wheelRadius, w = d.tyreWidth / 2, r = R * (look === 'offroad' ? 0.56 : RIM[d.era]), seg = lod.wheel, L = (prof, mat, deg) => claim(M.lathe(hub, prof.map(([x, q]) => [x * m, q]), seg, mat, {}, deg), part);
     const fix = (fs) => { if (m < 0) fs.forEach((f) => { f.v.reverse(); f.n?.reverse(); }); return fs; };
-    const off = d.rim === 'offroad';
+    const off = look === 'offroad';
     fix(L(lod.detail ? [[w - 0.016, r], [w, lerp(r, R, 0.42)], [w - 0.008, R - 0.03], [w - 0.032, R], [-w + 0.032, R], [-w + 0.008, R - 0.03], [-w + 0.016, r]] : [[w - 0.01, r], [w - 0.02, R], [-w + 0.02, R], [-w + 0.01, r]], 'Rubber', off ? 20 : 42).map((f) => { f.v.reverse(); f.n?.reverse(); return f; }));
-    const spoked = ['five', 'ten', 'blade'].includes(d.rim) && lod.detail > 0;
+    const spoked = ['five', 'ten', 'blade'].includes(look) && lod.detail > 0;
     if (!spoked) {
-      const cap = d.rim === 'hubcap', cover = d.rim === 'cover';
+      const cap = look === 'hubcap', cover = look === 'cover';
       const mats = cap ? ['Chrome', 'Paint2', 'Trim', 'Chrome', 'Chrome'] : cover ? ['Rim'] : ['Rim', 'Rim', 'Rim', 'Rim', 'Chrome'];
       const prof = cover ? [[w - 0.014, r], [w - 0.006, r * 0.94], [w - 0.012, r * 0.55], [w - 0.022, r * 0.3], [w - 0.016, 0]] : cap ? [[w - 0.012, r], [w - 0.016, r * 0.92], [w - 0.035, r * 0.76], [w - 0.03, r * 0.7], [w - 0.002, r * 0.4], [w + 0.008, 0]] : [[w - 0.012, r], [w - 0.018, r * 0.9], [w - 0.055, r * 0.82], [w - 0.03, r * 0.6], [w - 0.034, r * 0.3], [w - 0.012, r * 0.24], [w - 0.008, 0]];
       fix(L(prof, (k) => mats[Math.min(k, mats.length - 1)], 30));
       if (lod.detail > 1 && !cap) { const n = cover ? 8 : 10; for (let i = 0; i < n; i++) slot(((i + 0.5) / n) * Math.PI * 2, cover ? r * 0.76 : r * 0.71, cover ? 0.034 : 0.028, cover ? 0.075 : 0.032, cover ? w - 0.0065 : w - 0.041); }
     } else {
-      const n = { five: 5, ten: 10, blade: 5 }[d.rim], depth = w * 0.75;
+      const n = { five: 5, ten: 10, blade: 5 }[look], depth = w * 0.75;
       fix(L([[w - 0.012, r], [w - 0.016, r * 0.93], [w - depth, r * 0.88], [w - depth - 0.01, 0]], (k) => (k < 1 ? 'Rim' : 'Trim'), 30));
       fix(L([[w - depth + 0.012, r * 0.7], [w - depth + 0.012, r * 0.2]], 'Mechanical', 0));
       fix(L([[w - 0.05, r * 0.25], [w - 0.022, r * 0.22], [w - 0.018, 0]], 'Rim', 30));
-      const wide = { five: 0.2, ten: 0.075, blade: 0.14 }[d.rim] * r, pairs = d.rim === 'blade' ? [-0.2, 0.2] : [0];
+      const wide = { five: 0.2, ten: 0.075, blade: 0.14 }[look] * r, pairs = look === 'blade' ? [-0.2, 0.2] : [0];
       for (let i = 0; i < n; i++) for (const o of pairs) {
         const a = (i / n) * Math.PI * 2, at = (rad, sd, x, ww) => { const aa = a + o * clamp((rad - r * 0.15) / r, 0, 1), c = [Math.sin(aa), Math.cos(aa)], t = [Math.cos(aa), -Math.sin(aa)]; return add(hub, [m * x, c[1] * rad + t[1] * sd * ww, c[0] * rad + t[0] * sd * ww]); };
         const f = (x, k) => [at(r * 0.14, -1, x, wide * 0.5 * k), at(r * 0.14, 1, x, wide * 0.5 * k), at(r * 0.945, 1, x + 0.008, wide * 0.42 * k), at(r * 0.945, -1, x + 0.008, wide * 0.42 * k)];
@@ -407,10 +408,11 @@ export function buildCar(recipe) {
   if (d.topper === 'beacons' && d.purpose === 'civilian' && d.top === 'hard') more.beacons(k, top, zr, rw);
   if (d.topper === 'speaker' && d.purpose === 'civilian' && d.top === 'hard') more.speaker(k, top, zr);
 
+  batter({ M, nodes, d, lod }, hit);
   if (!lod.open) for (const f of M.f) if (f.mat === 'Glass') f.mat = 'GlassDark'; // nothing behind it on the far LODs
 
   // ---- hand over ----------------------------------------------------------------------------------------------------------------
-  return finish({ M, nodes, d, recipe, colors, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last });
+  return finish({ M, nodes, d, recipe, colors, odd: hit.odd, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last });
 }
 
 /** A 12-corner convex shape for physics. */

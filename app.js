@@ -1,7 +1,7 @@
 /** The workshop: a recipe goes in, a car comes out. All state is the recipe; everything on screen is derived from it. */
 import { THREE, studio, materials, toScene, track } from './view.js';
 import { buildCar } from './core/car.js'; import { toGLB } from './core/glb.js';
-import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js';
+import { legible } from './core/lettering.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js';
 const $ = (id) => document.getElementById(id), copy = (x) => JSON.parse(JSON.stringify(x));
 const KEY = 'badmotors.recipe'; const START = { type: 'sedan', era: '70s', purpose: 'civilian', seed: 0, set: {} };
 
@@ -10,6 +10,7 @@ function clean(r) {
   if (!r || typeof r !== 'object' || !TYPES[r.type] || !ERAS[r.era]) throw new Error('That is not a BadMotors recipe: it needs a known type and era.');
   const o = { type: r.type, era: r.era, purpose: PURPOSES[r.purpose] ? r.purpose : 'civilian', seed: Math.max(0, Math.floor(+r.seed || 0)), set: {} };
   if (/^#[0-9a-f]{6}$/i.test(r.paint)) o.paint = r.paint;
+  for (const [k, n] of [['text', 18], ['number', 6]]) if (typeof r[k] === 'string' && legible(r[k], n)) o[k] = legible(r[k], n); if (/^#[0-9a-f]{6}$/i.test(r.ink)) o.ink = r.ink;
   for (const [, k] of CONTROLS) if (Number.isFinite(r.set?.[k])) o.set[k] = r.set[k];
   for (const k in OPTIONS) if (Object.hasOwn(OPTIONS[k], r.set?.[k] ?? '')) o.set[k] = r.set[k];
   return o;
@@ -59,10 +60,10 @@ const zoom = (f) => { orbit.dist = Math.max(2.5, Math.min(18, orbit.dist * f)); 
 canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
 
 // ---- build ----------------------------------------------------------------------------------------------------
-function build() {
+function build(quick = false) {
   try { car = buildCar({ ...recipe, lod: +$('lod').value }); } catch (e) { console.error(e); say('This combination could not be built: ' + e.message); return; }
   if (scene3) { S.remove(scene3.root); scene3.root.traverse((o) => { o.geometry?.dispose(); if (o.isLineSegments) o.material.dispose(); }); }
-  materials(car, mats); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose(); setting();
+  materials(car, mats, quick === true ? 0.375 : 1); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose(); setting();
   const d = car.design; $('stats').textContent = `${car.stats.tris.toLocaleString('en')} triangles, ${car.stats.nodes} parts, ${d.length.toFixed(2)} × ${d.width.toFixed(2)} × ${d.height.toFixed(2)} m`; draw();
 }
 function setting() { // light, fog and ground follow the size; rail vehicles get a bit of track
@@ -72,37 +73,41 @@ function setting() { // light, fog and ground follow the size; rail vehicles get
 }
 const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; };
 const wires = () => scene3.root.traverse((o) => { if (o.isMesh && !o.userData.w) { o.userData.w = 1; o.add(new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry), new THREE.LineBasicMaterial({ color: '#000', transparent: true, opacity: 0.4 }))); } });
-let timer; const later = () => { clearTimeout(timer); timer = setTimeout(build, 12); };
+let timer; const later = () => { clearTimeout(timer); timer = setTimeout(() => { build(true); timer = setTimeout(build, 260); }, 12); }; // rough paint while dragging, the full thing when the hand rests
 const say = (t) => { $('msg').textContent = t; };
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(recipe)); } catch { /* private window */ } };
 /** Every change goes through here. While a slider is dragged, only its first step lands in the undo list. */
-let group = null; function change(fn, tag = null) { if (!tag || tag !== group) { past.push(copy(recipe)); if (past.length > 200) past.shift(); future = []; } group = tag; recipe = copy(recipe); fn(recipe); store(); later(); clearTimeout(change.t); if (tag) { sync(tag); } else { build(); sync(); } }
+const settle = () => { group = null; clearTimeout(timer); build(); sync(); }; // the hand is off the slider
+let group = null; function change(fn, tag = null) { if (!tag || tag !== group) { past.push(copy(recipe)); if (past.length > 200) past.shift(); future = []; } group = tag; recipe = copy(recipe); fn(recipe); store(); if (tag) { later(); sync(tag); } else { clearTimeout(timer); build(); sync(); } }
 const step = (from, to) => { if (!from.length) return; to.push(copy(recipe)); recipe = from.pop(); group = null; store(); build(); sync(); };
 
 // ---- controls -------------------------------------------------------------------------------------------------
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const chips = [], picker = (title, table, key) => { const box = el('div', { className: 'set' }); for (const [id, v] of Object.entries(table)) { const b = el('button', { textContent: v.label, onclick: () => change((r) => { r[key] = id; if (v.home) r.era = v.home; if (key !== 'purpose') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, id]); box.append(b); } $('picks').append(el('fieldset', { id: 'p-' + title.replace(/\W/g, '') }, el('legend', { textContent: title }), box)); };
 for (const g of new Set(Object.values(TYPES).map((t) => t.group))) picker(g, Object.fromEntries(Object.entries(TYPES).filter(([, t]) => t.group === g)), 'type'); picker('Era', ERAS, 'era'); picker('Job', PURPOSES, 'purpose');
-const selects = Object.entries({ lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors', top: 'Roof', duo: 'Second colour', stripes: 'Stripes', scoop: 'Hood scoop', wing: 'Spoiler', spare: 'Spare wheel', topper: 'On the roof', load: 'Truck body', cargo: 'Cargo', fuel: 'Fuel tanks', locker: 'Lockers', stack: 'Exhaust', gear: 'Behind the cab', current: 'Current from', under: 'Under the floor' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); const l = el('label', { textContent: name }, s); $('options').append(l); return [k, s, l]; });
+const selects = Object.entries({ livery: 'Markings', lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors', top: 'Roof', duo: 'Second colour', stripes: 'Stripes', scoop: 'Hood scoop', wing: 'Spoiler', spare: 'Spare wheel', topper: 'On the roof', load: 'Truck body', cargo: 'Cargo', fuel: 'Fuel tanks', locker: 'Lockers', stack: 'Exhaust', gear: 'Behind the cab', current: 'Current from', under: 'Under the floor' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); const l = el('label', { textContent: name }, s); $('options').append(l); return [k, s, l]; });
 const rows = [], groups = {};
 for (const [g, k, name, lo, hi, st] of CONTROLS) {
-  const box = groups[g] ??= $('sliders').appendChild(el('details', { open: g === 'Size' }, el('summary', { textContent: g })));
+  const box = groups[g] ??= $('sliders').appendChild(el('details', { open: g === 'Size' || g === 'Condition' }, el('summary', { textContent: g })));
   const put = (v) => { if (Number.isFinite(v)) change((r) => { r.set[k] = v; }, k); };
-  const range = el('input', { type: 'range', min: lo, max: hi, step: st, id: 's-' + k, oninput: () => put(+range.value), onchange: () => { group = null; sync(); } }), num = el('input', { type: 'number', step: st, min: lo, max: hi, id: 'n-' + k, onchange: () => { put(Math.min(+range.max, Math.max(+range.min, parseFloat(num.value)))); group = null; sync(); } });
-  num.setAttribute('aria-label', name + (k === 'windows' ? '' : ' in metres'));
+  const range = el('input', { type: 'range', min: lo, max: hi, step: st, id: 's-' + k, oninput: () => put(+range.value), onchange: settle }), num = el('input', { type: 'number', step: st, min: lo, max: hi, id: 'n-' + k, onchange: () => { put(Math.min(+range.max, Math.max(+range.min, parseFloat(num.value)))); settle(); } });
+  num.setAttribute('aria-label', name + (g === 'Condition' ? ' in percent' : k === 'windows' ? '' : ' in metres'));
   const label = el('label', { htmlFor: 's-' + k, textContent: name, title: 'Double-click to reset', ondblclick: () => k in recipe.set && change((r) => { delete r.set[k]; }) });
   const row = el('div', { className: 's' }, label, num, range); box.append(row); rows.push([k, row, range, num]);
 }
 $('sliders').append(el('button', { id: 'reset', textContent: 'Reset all sliders and parts', onclick: () => change((r) => { r.set = {}; }) }));
+const field = (id, name, max, hint) => { const i = el('input', { id, maxLength: max, placeholder: hint, autocomplete: 'off', oninput: () => change((r) => { const v = legible(i.value, max); if (v) r[id] = v; else delete r[id]; }, id), onchange: settle }); return [i, el('label', { textContent: name }, i)]; };
+const [text, textRow] = field('text', 'Lettering', 18, 'your company'), [number, numberRow] = field('number', 'Number', 6, 'from the seed'), ink = el('input', { type: 'color', id: 'ink', oninput: () => change((r) => { r.ink = ink.value; }, 'ink'), onchange: settle }), noInk = el('button', { id: 'noink', textContent: 'Automatic', onclick: () => change((r) => { delete r.ink; }) });
+$('lettering').append(textRow, numberRow, el('label', { textContent: 'Lettering colour' }, ink), noInk);
 function sync(skip) {
   for (const [b, k, id] of chips) b.setAttribute('aria-pressed', recipe[k] === id);
   const d = car?.design ?? {};
   for (const id of ['p-Era', 'p-Job']) $(id).hidden = !!TYPES[recipe.type].build; // a wagon has neither
   for (const [k, row, range, num] of rows) { row.hidden = !(k in d); if (!row.hidden && k !== skip) { const [lo, hi] = limits(recipe.type, k); range.min = num.min = lo; range.max = num.max = hi; } row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); }
-  for (const [k, s, l] of selects) { l.hidden = !(k in d); if (k in d) s.value = d[k]; } for (const g of Object.values(groups)) g.hidden = [...g.querySelectorAll('.s')].every((q) => q.hidden); $('seed').value = recipe.seed; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
+  for (const [k, s, l] of selects) { l.hidden = !(k in d); if (k in d) s.value = d[k]; } for (const g of Object.values(groups)) g.hidden = [...g.querySelectorAll('.s')].every((q) => q.hidden); $('seed').value = recipe.seed; if (skip !== 'text') text.value = recipe.text ?? ''; if (skip !== 'number') number.value = recipe.number ?? ''; ink.value = recipe.ink ?? '#eae7dc'; noInk.setAttribute('aria-pressed', !recipe.ink); $('lettering').hidden = d.livery === 'plain'; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   if (skip) return;
   const box = el('div', { className: 'set' }); for (const c of new Set(TYPES[recipe.type].paints ?? PAINTS[recipe.era])) { const b = el('button', { className: 'sw', title: c, onclick: () => change((r) => { r.paint = c; }) }); b.style.background = c; b.setAttribute('aria-label', 'Paint ' + c); b.setAttribute('aria-pressed', car?.colors.Paint === c); box.append(b); }
-  const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: () => { group = null; sync(); } }); own.setAttribute('aria-label', 'Own colour'); box.append(own);
+  const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: settle }); own.setAttribute('aria-label', 'Own colour'); box.append(own);
   $('paint').replaceChildren(el('fieldset', {}, el('legend', { textContent: 'Paint' }), box));
 }
 $('seed').onchange = () => change((r) => { r.seed = Math.max(0, Math.floor(+$('seed').value || 0)); });

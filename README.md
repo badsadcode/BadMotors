@@ -5,7 +5,7 @@ Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body ty
 ```bash
 npm install
 npm start      # the builder, http://localhost:5180/
-npm test       # watertight, no folded skin, no daylight in the cabin, no lining outside it, mirrored, in budget, slider torture test, Khronos validator
+npm test       # watertight, no folded skin, no daylight in the cabin, no lining outside it, mirrored, in budget, slider torture test, Khronos validator, paint and wrecks. PART=1/3 runs a third of the slow ones
 npm run sheet -- tools/out/x.png "q:sedan:70s r:van:80s:rescue" 2    # contact sheet (needs Playwright)
 ```
 
@@ -36,6 +36,9 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/mesh.js` | Welded mesh, creased normals, inset, cut, sweep, lathe |
 | `core/glb.js` | GLB writer: hinges, wheels, mass estimate in `extras`, convex hull |
 | `core/materials.js` | Material slots, shared by preview and export. Repaint a car through `Paint` |
+| `core/livery.js`, `core/lettering.js` | Markings as layers measured in metres, and the alphabet (Polish letters included). Signs look for flat metal by themselves. **Add a livery here** |
+| `core/skin.js`, `core/png.js` | Paint as a texture: markings, fading, rust, dirt, worked out from where each texel is on the vehicle. Plus a small PNG writer |
+| `core/wear.js` | What age does to parts: lost hubcaps, mirrors and bumpers, dead lamps, odd doors, flat tyres. Each has its own breaking point, picked by the seed |
 | `app.js`, `view.js` | The builder page (three.js). `core/` never touches either |
 
 ## The GLB
@@ -54,10 +57,17 @@ and the origins of `Coupler_F`/`Coupler_R` are where the neighbour's coupler goe
 | LOD1 | under 6,500 | closed, dark glass, no interior |
 | LOD2 | under 2,700 | distant traffic |
 
+## Paint and age
+
+`condition` 100 is showroom, 0 is barn find; `dirt` is separate. `text`, `number` and `ink` sit next to `seed` in the recipe; `livery` is an option like the others.
+A clean, unmarked vehicle has flat colours and no texture. Otherwise `Paint` and `Paint2` each get a colour map and a map with clear coat (red), roughness (green) and
+metal (blue): 1024 × 1024, or 2048 × 1024 above 8.5 m, halved per LOD. That adds roughly 50 to 700 KB to the GLB. Everything else (chrome, rubber, glass) just changes colour and shine.
+A flat tyre is shaped into the wheel and marked `flat: true` in its `extras.noor`: such a wheel shouldn't turn.
+
 ## Not done
 
-Tried in Godot (Baltic Drive), not in NoorEngine. With extreme sliders a very short car can squeeze its back seat out through the roof. No textures (the UVs are a flat car template, ready for liveries). A plain pickup's
+Tried in Godot (Baltic Drive), not in NoorEngine. With extreme sliders a very short car can squeeze its back seat out through the roof. A plain pickup's
 tailgate is a separate part but has no hinge. No buses, road trailers for lorries, excavators or loaders,
-armoured vehicles, motorbikes or wrecks, and nothing properly round (Beetle, 1950s bubbles): the skin likes a shoulder line. Truck beds are
+armoured vehicles, motorbikes or crash damage (dents), and nothing properly round (Beetle, 1950s bubbles): the skin likes a shoulder line. Truck beds are
 fixed boxes, so the closed cab is the only part with a lining. Mass figures are guesses from size.
-Rail vehicles and carts have no era or job. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.
+Rail vehicles and carts have no era or job, and age only in their paint and materials: no parts go missing. Containers, wood and canvas take no lettering. Pulled-off moulded bumpers aren't possible: they're part of the skin. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.

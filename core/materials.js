@@ -16,8 +16,19 @@ export const MATS = {
   WoodPale: { color: '#a5824f', metalness: 0, roughness: 0.75 }, Cargo: { color: '#8a3a24', metalness: 0.1, roughness: 0.6 }, Gravel: { color: '#857f72', metalness: 0, roughness: 1 }, Sand: { color: '#b89a63', metalness: 0, roughness: 1 },
   Roof: { color: '#54585a', metalness: 0.1, roughness: 0.75 }, Coal: { color: '#131314', metalness: 0.1, roughness: 0.7 }, Hay: { color: '#b3984a', metalness: 0, roughness: 1 },
   Lining: { color: '#a79f8b', metalness: 0, roughness: 0.8 }, // walls of trams and coaches
-  Plate: { color: '#e9e6da', metalness: 0, roughness: 0.6 },
+  LensDead: { color: '#1b1c1c', metalness: 0, roughness: 0.6 }, Plate: { color: '#e9e6da', metalness: 0, roughness: 0.6 },
 };
+
+const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), blend = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+/** What age and dirt do to everything that isn't painted sheet metal: [colour, how far, extra roughness, loss of shine], once for age and once for dirt. */
+const AGE = { Chrome: ['#8a6a4c', 0.55, 0.4, 0.35], Rim: ['#6d4429', 0.7, 0.5, 0.6], Mechanical: ['#5c3a24', 0.7, 0.3, 0.5], Trim: ['#5b5a56', 0.4, 0.3, 0], Plastic: ['#6a6862', 0.45, 0.2, 0], Rubber: ['#55524c', 0.35, 0.1, 0], Glass: ['#565a50', 0.3, 0.15, 0], GlassDark: ['#454840', 0.3, 0.2, 0], LightHead: ['#b9ab7a', 0.5, 0.3, 0], Canvas: ['#8c8468', 0.4, 0, 0], Wood: ['#6f675c', 0.55, 0.3, 0], WoodPale: ['#7d7568', 0.4, 0.2, 0], Cargo: ['#6e3f28', 0.5, 0.3, 0], Roof: ['#6b4b37', 0.45, 0.2, 0], Interior: ['#4c443a', 0.35, 0, 0], Lining: ['#7d6f55', 0.5, 0, 0], Plate: ['#9c927a', 0.4, 0.2, 0] };
+const DUST = { Chrome: 0.35, Rim: 0.55, Mechanical: 0.5, Trim: 0.4, Plastic: 0.4, Rubber: 0.6, Glass: 0.45, GlassDark: 0.4, LightHead: 0.3, LightTail: 0.25, LightIndicator: 0.25, Canvas: 0.35, Wood: 0.3, Cargo: 0.35, Roof: 0.35, Plate: 0.45, Underbody: 0.3 };
+/** A slot as this vehicle wears it: its own colour, its age, its dirt. Preview and export both ask here. */
+export function worn(car, k) {
+  const m = { ...matOf(car, k) }, d = car.design, w = 1 - (d.condition ?? 100) / 100, q = (d.dirt ?? 0) / 100; m.color = car.colors[k] ?? m.color; if (m.emissive && car.colors[k]) m.emissive = car.colors[k];
+  if (w && AGE[k]) { const [c, t, r, s] = AGE[k]; m.color = blend(m.color, c, t * w); m.roughness = Math.min(1, m.roughness + r * w); m.metalness *= 1 - s * w; } if (q && DUST[k]) { m.color = blend(m.color, '#73624c', DUST[k] * q); m.roughness = Math.min(1, m.roughness + 0.5 * q); m.metalness *= 1 - 0.6 * q; }
+  if (m.transparent) m.opacity = Math.min(0.93, m.opacity + 0.08 * w + 0.12 * q); return m;
+}
 
 /** One slot for one car: army paint has no clear coat. */
 export const matOf = (car, k) => (car.design?.matte && /^Paint/.test(k) ? { ...MATS[k], metalness: 0, roughness: 0.82, clearcoat: 0 } : MATS[k]);

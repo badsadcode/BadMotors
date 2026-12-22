@@ -2,7 +2,7 @@
  * Car -> binary glTF 2.0. No dependencies. Metres, +Y up, nose +Z, origin on the ground in the middle.
  * Everything a game needs to drive it sits in node extras (`extras.noor`) and in asset.extras.vehicle.
  */
-import { matOf } from './materials.js';
+import { worn } from './materials.js'; import { skin } from './skin.js'; import { png } from './png.js';
 const linear = (hex) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return +(c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).toFixed(5); });
 
 export function vehicleData(car) {
@@ -14,15 +14,19 @@ export function vehicleData(car) {
 }
 
 export function toGLB(car, name = `${car.design.type}_${car.design.era}_${car.recipe.seed ?? 0}`) {
-  const bins = [], views = [], accessors = [], materials = [], matId = {}, meshes = [], nodes = []; let at = 0;
+  const bins = [], views = [], accessors = [], materials = [], textures = [], images = [], paint = skin(car) ?? {}, matId = {}, meshes = [], nodes = []; let at = 0;
   const view = (arr, target) => { const b = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); views.push({ buffer: 0, byteOffset: at, byteLength: b.length, target }); bins.push(b); at += b.length; const pad = (4 - (at % 4)) % 4; if (pad) { bins.push(new Uint8Array(pad)); at += pad; } return views.length - 1; };
   const acc = (arr, type, target, componentType, bounds) => { const n = { SCALAR: 1, VEC2: 2, VEC3: 3 }[type], a = { bufferView: view(arr, target), componentType, count: arr.length / n, type };
     if (bounds) { a.min = Array(n).fill(Infinity); a.max = Array(n).fill(-Infinity); arr.forEach((x, i) => { a.min[i % n] = Math.min(a.min[i % n], x); a.max[i % n] = Math.max(a.max[i % n], x); }); } return accessors.push(a) - 1; };
   const material = (k) => (matId[k] ??= (() => {
-    const m = matOf(car, k), c = linear(car.colors[k] ?? m.color), out = { name: k, pbrMetallicRoughness: { baseColorFactor: [...c, m.opacity ?? 1], metallicFactor: m.metalness, roughnessFactor: m.roughness } };
+    const m = worn(car, k), tex = paint[k], c = tex ? [1, 1, 1] : linear(m.color), out = { name: k, pbrMetallicRoughness: { baseColorFactor: [...c, m.opacity ?? 1], metallicFactor: m.metalness, roughnessFactor: m.roughness } };
     if (m.transparent) out.alphaMode = 'BLEND';
-    if (m.emissive) out.extras = { noor: { emissive_on: linear(car.colors[k] ?? m.emissive) } };
+    if (m.emissive) out.extras = { noor: { emissive_on: linear(m.emissive) } };
     if (m.clearcoat) out.extensions = { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: m.clearcoatRoughness } };
+    if (tex) { // colour, and one more for clear coat (red), roughness (green) and metal (blue)
+      const image = (rgb, label) => { const i = images.push({ name: `${k}_${label}`, mimeType: 'image/png', bufferView: view(png(tex.w, tex.h, rgb)) }) - 1; return { index: textures.push({ source: i, sampler: 0 }) - 1 }; }, orm = image(tex.orm, 'coat_rough_metal'), pbr = out.pbrMetallicRoughness;
+      pbr.baseColorTexture = image(tex.rgb, 'colour'); pbr.metallicRoughnessTexture = orm; pbr.metallicFactor = pbr.roughnessFactor = 1; if (m.clearcoat) out.extensions.KHR_materials_clearcoat.clearcoatTexture = orm;
+    }
     return materials.push(out) - 1;
   })());
   const index = {}, pivots = {};
@@ -41,7 +45,7 @@ export function toGLB(car, name = `${car.design.type}_${car.design.era}_${car.re
     nodes[index.Body].children.push(nodes.push({ name: 'Body-convcolonly', mesh: m, extras: { noor: { collision: 'convex' } } }) - 1);
   }
   const root = nodes.push({ name, children: [index.Body] }) - 1;
-  const json = { asset: { version: '2.0', generator: 'BadMotors 0.1', extras: { vehicle: vehicleData(car), recipe: car.recipe } }, extensionsUsed: ['KHR_materials_clearcoat'], scene: 0, scenes: [{ nodes: [root] }], nodes, meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: at }] };
+  const json = { asset: { version: '2.0', generator: 'BadMotors 0.1', extras: { vehicle: vehicleData(car), recipe: car.recipe } }, extensionsUsed: ['KHR_materials_clearcoat'], scene: 0, scenes: [{ nodes: [root] }], nodes, meshes, materials, ...(images.length && { textures, images, samplers: [{ magFilter: 9729, minFilter: 9987, wrapS: 33071, wrapT: 33071 }] }), accessors, bufferViews: views, buffers: [{ byteLength: at }] };
   let text = new TextEncoder().encode(JSON.stringify(json)); const pad = (4 - (text.length % 4)) % 4, total = 12 + 8 + text.length + pad + 8 + at;
   const out = new Uint8Array(total), dv = new DataView(out.buffer);
   [0x46546c67, 2, total, text.length + pad, 0x4e4f534a].forEach((v, i) => dv.setUint32(i * 4, v, true)); out.set(text, 20); out.fill(32, 20 + text.length, 20 + text.length + pad);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 export { THREE };
 
-import { MATS, matOf } from './core/materials.js';
+import { MATS, worn } from './core/materials.js'; import { skin } from './core/skin.js';
 
 export function studio(renderer, night = false) {
   const s = new THREE.Scene(); s.background = new THREE.Color(night ? '#1a1c1e' : '#8f979c');
@@ -12,13 +12,18 @@ export function studio(renderer, night = false) {
   const pm = new THREE.PMREMGenerator(renderer), t = pm.fromScene(s, 0.01).texture; pm.dispose(); return t;
 }
 
-export function materials(car, cache = {}) {
+/** `scale` < 1: a rough texture while a slider moves. */
+export function materials(car, cache = {}, scale = 1) {
+  const paint = skin(car, scale) ?? {};
   for (const [k, v] of Object.entries(MATS)) {
     cache[k] ??= new THREE.MeshPhysicalMaterial({ ...v, side: THREE.FrontSide });
   }
-  for (const k of ['Paint', 'Paint2']) { const { roughness, metalness, clearcoat } = matOf(car, k); Object.assign(cache[k], { roughness, metalness, clearcoat }); cache[k].needsUpdate = true; }
-  cache.Canvas.color.set(MATS.Canvas.color); // some cars bring their own
-  for (const [k, c] of Object.entries(car.colors ?? {})) { cache[k].color.set(c); if (cache[k].emissiveIntensity && k.startsWith('Light')) cache[k].emissive.set(c); }
+  for (const k in MATS) {
+    const m = worn(car, k), c = cache[k], t = paint[k], had = !!c.map; Object.assign(c, { roughness: t ? 1 : m.roughness, metalness: t ? 1 : m.metalness, clearcoat: m.clearcoat ?? 0 }); c.color.set(t ? '#ffffff' : m.color); if (m.transparent) c.opacity = m.opacity; if (m.emissive) c.emissive.set(m.emissive);
+    c.map?.dispose(); c.roughnessMap?.dispose(); c.map = c.roughnessMap = c.metalnessMap = c.clearcoatMap = null;
+    if (t) { const tex = (rgb, space) => { const px = new Uint8Array(t.w * t.h * 4).fill(255); for (let i = 0, j = 0; i < px.length; i += 4) { px[i] = rgb[j++]; px[i + 1] = rgb[j++]; px[i + 2] = rgb[j++]; } const q = new THREE.DataTexture(px, t.w, t.h); q.colorSpace = space; q.magFilter = THREE.LinearFilter; q.minFilter = THREE.LinearMipmapLinearFilter; q.generateMipmaps = true; q.anisotropy = 8; q.needsUpdate = true; return q; }; c.map = tex(t.rgb, THREE.SRGBColorSpace); c.roughnessMap = c.metalnessMap = tex(t.orm, THREE.NoColorSpace); if (m.clearcoat) c.clearcoatMap = c.roughnessMap; }
+    if (had !== !!t || k.startsWith('Paint')) c.needsUpdate = true;
+  }
   return cache;
 }
 
@@ -30,7 +35,7 @@ export function toScene(car, mats) {
     const parent = by[n.parent] ?? root, pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
     o.position.set(n.pivot[0] - pp[0], n.pivot[1] - pp[1], n.pivot[2] - pp[2]);
     for (const [m, q] of Object.entries(n.prims)) {
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nrm, 3)); if (q.idx) g.setIndex(new THREE.BufferAttribute(q.idx, 1));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nrm, 3)); g.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2)); if (q.idx) g.setIndex(new THREE.BufferAttribute(q.idx, 1));
       const mesh = new THREE.Mesh(g, mats[m]); mesh.castShadow = m !== 'Glass'; mesh.receiveShadow = true; o.add(mesh);
     }
     parent.add(o);

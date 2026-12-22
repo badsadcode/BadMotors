@@ -5,6 +5,9 @@ export const finite = (c) => c.nodes.every((n) => Object.values(n.prims).every((
 export const sound = (c, id) => { assert.equal(c.stats.openEdges, 0, id + ': the skin has a hole'); assert.ok(finite(c), id + ': NaN'); };
 export { assert, buildCar, toGLB, TYPES, ERAS, PURPOSES, CONTROLS, rng };
 
+/** PART=2/3 runs the second third of a long list, so slow tests can share out over processes. */
+export const share = (list) => { const [k, n] = (process.env.PART ?? '1/1').split('/').map(Number); return list.filter((_, i) => i % n === k - 1); };
+
 /** Flank triangles that face into the car: the skin folded over itself. Returns their total area in cm2. A fold leaves no hole, so `sound` can't see it. */
 export const folds = (recipe) => {
   const c = buildCar(recipe), S = buildSkin(c.design, LODS[recipe.lod ?? 0]); let area = 0;

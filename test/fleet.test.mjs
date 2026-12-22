@@ -1,6 +1,6 @@
 import test from 'node:test';
 import validator from 'gltf-validator';
-import { assert, buildCar, toGLB, TYPES, others, types, sound, rng } from './helpers.mjs';
+import { assert, buildCar, toGLB, TYPES, others, types, sound, rng, share } from './helpers.mjs';
 import { OPTIONS, CONTROLS, limits } from '../core/presets.js';
 import { triangles, look } from './leaks.mjs';
 
@@ -20,7 +20,7 @@ test('no daylight inside trams and coaches', () => {
   for (const [type, eyes] of Object.entries({ tram: [0, 3, -4], oldtram: [0, 2.5], railbus: [0, 4], coach: [0, 7, -8], electric: [6.6], boxcar: [0, 3] })) { const T = triangles(buildCar(at(type))); for (const z of eyes) { const p = look(T, [0.05, 2.35, z], 160).share * 100; assert.ok(p < 0.02, `${type} at ${z}: ${p.toFixed(3)}%`); } }
 });
 test('every option on every truck, wagon and cart builds and exports clean', async () => {
-  for (const type of [...trucks, ...others]) for (const k in OPTIONS) if (k in buildCar(at(type)).design && ['load', 'cargo', 'fuel', 'stack', 'gear', 'locker', 'current', 'under'].includes(k)) for (const v in OPTIONS[k]) {
+  for (const type of share([...trucks, ...others])) for (const k in OPTIONS) if (k in buildCar(at(type)).design && ['load', 'cargo', 'fuel', 'stack', 'gear', 'locker', 'current', 'under'].includes(k)) for (const v in OPTIONS[k]) {
     const c = buildCar(at(type, { set: { [k]: v } })); sound(c, `${type} ${k}=${v}`); assert.ok(c.stats.tris < 14000, `${type} ${k}=${v}: ${c.stats.tris}`);
     if (type === 'tipper' || type === 'dumper' || TYPES[type].build) { const { issues } = await validator.validateBytes(toGLB(c)); assert.equal(issues.numErrors + issues.numWarnings, 0, `${type} ${k}=${v}: ${JSON.stringify(issues.messages[0])}`); }
   }

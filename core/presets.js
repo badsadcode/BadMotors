@@ -81,6 +81,7 @@ export const PAINTS = {
 
 /** Ranges for the sliders and for `surprise`. [group, key, label, min, max, step] */
 export const CONTROLS = [
+  ['Condition', 'condition', 'Condition', 0, 100, 1], ['Condition', 'dirt', 'Dirt', 0, 100, 1],
   ['Size', 'windows', 'Window bays', 2, 14, 1],
   ['Size', 'length', 'Length', 2.9, 7.5, 0.01], ['Size', 'width', 'Width', 1.35, 2.5, 0.01], ['Size', 'height', 'Height', 1.1, 3, 0.01], ['Size', 'wheelbase', 'Wheelbase', 1.8, 5.2, 0.01], ['Size', 'frontOverhang', 'Front overhang', 0.55, 1.15, 0.01], ['Size', 'clearance', 'Ground clearance', 0.1, 0.7, 0.005],
   ['Nose and hood', 'noseY', 'Nose height', 0.55, 1.75, 0.005], ['Nose and hood', 'cowlY', 'Base of screen', 0.75, 1.8, 0.005], ['Nose and hood', 'noseLean', 'Nose lean', -0.1, 0.25, 0.005], ['Nose and hood', 'noseRound', 'Nose rounding', 0, 0.15, 0.005], ['Nose and hood', 'noseBow', 'Nose bow (from above)', 0, 0.25, 0.005], ['Nose and hood', 'noseCorner', 'Nose corner radius', 0.06, 0.4, 0.005], ['Nose and hood', 'hoodArc', 'Hood arc', 0, 0.45, 0.01], ['Nose and hood', 'hoodCrown', 'Hood crown', 0, 0.08, 0.002], ['Nose and hood', 'hoodPeak', 'Fender peaks', 0, 0.04, 0.001], ['Nose and hood', 'hoodDome', 'Power bulge', 0, 0.06, 0.001],
@@ -92,6 +93,7 @@ export const CONTROLS = [
   ['Face', 'lampBottom', 'Lamp bottom', 0.4, 1.3, 0.005], ['Face', 'lampTop', 'Lamp top', 0.5, 1.45, 0.005], ['Face', 'lampInner', 'Lamp inner edge', 0.3, 0.8, 0.01], ['Face', 'bumperTop', 'Bumper height', 0.34, 0.95, 0.005], ['Face', 'tailLampBottom', 'Tail lamp bottom', 0.45, 1.2, 0.005], ['Face', 'tailLampTop', 'Tail lamp top', 0.6, 1.4, 0.005], ['Face', 'tailLampInner', 'Tail lamp inner edge', 0.3, 0.85, 0.01],
 ];
 export const OPTIONS = {
+  livery: { auto: 'From the job', plain: 'None', company: 'Company name', stripes: 'Flank stripes', racing: 'Race number', number: 'Fleet number', checks: 'Checker band', blocks: 'High-visibility' },
   lamps: { rect: 'Rectangular', round: 'Single round', twin: 'Twin round', popup: 'Pop-up', swept: 'Projector', slim: 'Slim LED' },
   grille: { bars: 'Bars', mesh: 'Fine bars', big: 'Large', slots: 'Upright slots', none: 'None' },
   bumper: { blade: 'Chrome blade', plastic: 'Plastic', body: 'Body colour', steel: 'Steel beam' },
@@ -105,18 +107,25 @@ export const OPTIONS = {
   current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },
 };
 
+const SURFACE = { condition: 100, dirt: 0 };
+/** Paint and age: the same for everything that has a skin. */
+function surface(d, { set = {}, text, number, ink }) {
+  for (const k in SURFACE) d[k] = Number.isFinite(set[k]) ? Math.min(100, Math.max(0, set[k])) : SURFACE[k];
+  d.livery = Object.hasOwn(OPTIONS.livery, set.livery ?? '') ? set.livery : 'auto'; for (const [k, v] of Object.entries({ text, number, ink })) if (v) d[k] = v; return d;
+}
+
 /** What a slider may do on this type: the usual range, stretched where the type itself lies outside it. */
 export function limits(type, key) {
-  const [, , , lo, hi] = CONTROLS.find((c) => c[1] === key), T = TYPES[type], v = T[key]; if (key === 'windows' || v === undefined) return [lo, hi];
+  const [, , , lo, hi] = CONTROLS.find((c) => c[1] === key), T = TYPES[type], v = T[key]; if (key in SURFACE) return [lo, hi]; if (key === 'windows' || v === undefined) return [lo, hi];
   return T.build ? [v * (T.build === 'rail' && key === 'height' ? 0.93 : 0.8), v * 1.25].map((x) => +x.toFixed(3)) : [Math.min(lo, v), Math.max(hi, +(v * 1.1).toFixed(2) > hi && v > hi ? +(v * 1.1).toFixed(2) : hi)];
 }
 /** The short version of `design` for everything that isn't a car: only what the type itself has can be changed. */
-export function plainDesign({ type, era, seed = 0, set = {}, paint }) {
+export function plainDesign({ type, era, seed = 0, set = {}, paint, ...rest }) {
   const T = TYPES[type], d = { ...T, type, era, purpose: 'civilian' }, r = rng(seed);
   for (const [, k] of CONTROLS) if (k in T) { const [lo, hi] = limits(type, k); if (seed && k !== 'windows') d[k] *= 1 + (r() + r() - 1) * 0.04; if (Number.isFinite(set[k])) d[k] = set[k]; d[k] = Math.min(hi, Math.max(lo, d[k])); }
   for (const k in OPTIONS) if (k in T && Object.hasOwn(OPTIONS[k], set[k] ?? '')) d[k] = set[k];
   if (d.windows) d.windows = Math.round(d.windows);
-  d.paint = paint ?? T.paints[seed ? Math.floor(rng(seed + 77)() * T.paints.length) : 0]; return d;
+  d.paint = paint ?? T.paints[seed ? Math.floor(rng(seed + 77)() * T.paints.length) : 0]; return surface(d, { set, ...rest });
 }
 
 export function rng(seed) { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -171,5 +180,5 @@ export function design(recipe) {
   if (d.load || d.panelVan) d.top = d.top === 'open' ? 'hard' : d.top; // nothing to take off
   if (d.top === 'open' && /taxi|police|rescue|expedition|rally/.test(purpose)) d.top = 'canvas'; // the kit needs a roof to stand on
   d.purpose = purpose; d.type = type; d.era = era;
-  return d;
+  return surface(d, recipe);
 }
