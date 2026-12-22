@@ -5,6 +5,7 @@ Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body ty
 ```bash
 npm install
 npm start      # the builder, http://localhost:5180/
+npm run standalone    # the whole builder as one offline file, dist/BadMotors.html: double-click it, no server or network needed
 npm test       # watertight, no folded skin, no daylight in the cabin, no lining outside it, mirrored, in budget, slider torture test, Khronos validator, paint and wrecks. PART=1/3 runs a third of the slow ones
 npm run batch -- --types tipper,mixer --seeds 1-5 --lods 0,1,2 --out trucks    # many at once; --help shows the rest
 npm run sheet -- tools/out/x.png "q:sedan:70s r:van:80s:rescue" 2    # contact sheet (needs Playwright)
@@ -41,6 +42,7 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/skin.js`, `core/png.js` | Paint as a texture: markings, fading, rust, dirt, worked out from where each texel is on the vehicle. Plus a small PNG writer |
 | `core/wear.js` | What age does to parts: lost hubcaps, mirrors and bumpers, dead lamps, odd doors, flat tyres. Each has its own breaking point, picked by the seed |
 | `core/batch.js`, `tools/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
+| `tools/standalone.mjs` | Packs page, three.js and fonts into the offline file. `FILE=dist/BadMotors.html node tools/ui.mjs` checks it with the network cut |
 | `app.js`, `view.js` | The builder page (three.js). `core/` never touches either |
 
 ## The GLB

@@ -5,6 +5,18 @@
   "type": "module",
   "private": true,
   "license": "UNLICENSED",
-  "scripts": { "test": "node --test test/*.test.mjs", "start": "node tools/serve.mjs", "sheet": "node tools/sheet.mjs", "batch": "node tools/batch.mjs" },
-  "devDependencies": { "three": "0.170.0", "gltf-validator": "2.0.0-dev.3.10" }
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node tools/serve.mjs",
+    "sheet": "node tools/sheet.mjs",
+    "batch": "node tools/batch.mjs",
+    "standalone": "node tools/standalone.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "5.3.1",
+    "@fontsource/barlow-semi-condensed": "5.3.1",
+    "esbuild": "0.28.2",
+    "gltf-validator": "2.0.0-dev.3.10",
+    "three": "0.170.0"
+  }
 }
