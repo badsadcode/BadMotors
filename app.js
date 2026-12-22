@@ -1,20 +1,10 @@
 /** The workshop: a recipe goes in, a car comes out. All state is the recipe; everything on screen is derived from it. */
 import { THREE, studio, materials, toScene, track } from './view.js';
 import { buildCar } from './core/car.js'; import { toGLB } from './core/glb.js';
-import { legible } from './core/lettering.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js';
+import { clean, plan, make, partsList, squeeze, zip } from './core/batch.js'; import { legible } from './core/lettering.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js';
 const $ = (id) => document.getElementById(id), copy = (x) => JSON.parse(JSON.stringify(x));
 const KEY = 'badmotors.recipe'; const START = { type: 'sedan', era: '70s', purpose: 'civilian', seed: 0, set: {} };
 
-/** Accept only what we know, so a pasted recipe can't break the page. */
-function clean(r) {
-  if (!r || typeof r !== 'object' || !TYPES[r.type] || !ERAS[r.era]) throw new Error('That is not a BadMotors recipe: it needs a known type and era.');
-  const o = { type: r.type, era: r.era, purpose: PURPOSES[r.purpose] ? r.purpose : 'civilian', seed: Math.max(0, Math.floor(+r.seed || 0)), set: {} };
-  if (/^#[0-9a-f]{6}$/i.test(r.paint)) o.paint = r.paint;
-  for (const [k, n] of [['text', 18], ['number', 6]]) if (typeof r[k] === 'string' && legible(r[k], n)) o[k] = legible(r[k], n); if (/^#[0-9a-f]{6}$/i.test(r.ink)) o.ink = r.ink;
-  for (const [, k] of CONTROLS) if (Number.isFinite(r.set?.[k])) o.set[k] = r.set[k];
-  for (const k in OPTIONS) if (Object.hasOwn(OPTIONS[k], r.set?.[k] ?? '')) o.set[k] = r.set[k];
-  return o;
-}
 let recipe = START; try { recipe = clean(JSON.parse(localStorage.getItem(KEY))); } catch { /* first visit */ }
 let past = [], future = [], car, scene3, rails, open = 0, openTo = 0, show = { open: false, wire: false, parts: false, lights: false };
 
@@ -83,9 +73,9 @@ const step = (from, to) => { if (!from.length) return; to.push(copy(recipe)); re
 
 // ---- controls -------------------------------------------------------------------------------------------------
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const chips = [], picker = (title, table, key) => { const box = el('div', { className: 'set' }); for (const [id, v] of Object.entries(table)) { const b = el('button', { textContent: v.label, onclick: () => change((r) => { r[key] = id; if (v.home) r.era = v.home; if (key !== 'purpose') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, id]); box.append(b); } $('picks').append(el('fieldset', { id: 'p-' + title.replace(/\W/g, '') }, el('legend', { textContent: title }), box)); };
+const batch = $('batch'), chips = [], picker = (title, table, key) => { const box = el('div', { className: 'set' }); for (const [id, v] of Object.entries(table)) { const b = el('button', { textContent: v.label, onclick: () => change((r) => { r[key] = id; if (v.home) r.era = v.home; if (key !== 'purpose') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, id]); box.append(b); } $('picks').append(el('fieldset', { id: 'p-' + title.replace(/\W/g, '') }, el('legend', { textContent: title }), box)); };
 for (const g of new Set(Object.values(TYPES).map((t) => t.group))) picker(g, Object.fromEntries(Object.entries(TYPES).filter(([, t]) => t.group === g)), 'type'); picker('Era', ERAS, 'era'); picker('Job', PURPOSES, 'purpose');
-const selects = Object.entries({ livery: 'Markings', lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors', top: 'Roof', duo: 'Second colour', stripes: 'Stripes', scoop: 'Hood scoop', wing: 'Spoiler', spare: 'Spare wheel', topper: 'On the roof', load: 'Truck body', cargo: 'Cargo', fuel: 'Fuel tanks', locker: 'Lockers', stack: 'Exhaust', gear: 'Behind the cab', current: 'Current from', under: 'Under the floor' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); const l = el('label', { textContent: name }, s); $('options').append(l); return [k, s, l]; });
+const selects = Object.entries({ livery: 'Markings', lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors', top: 'Roof', duo: 'Second colour', stripes: 'Stripes', scoop: 'Hood scoop', wing: 'Spoiler', spare: 'Spare wheel', topper: 'On the roof', load: 'Truck body', cargo: 'Cargo', fuel: 'Fuel tanks', locker: 'Lockers', front: 'Cab front', visor: 'Sun visor', stack: 'Exhaust', gear: 'Behind the cab', current: 'Current from', under: 'Under the floor' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); const l = el('label', { textContent: name }, s); $('options').append(l); return [k, s, l]; });
 const rows = [], groups = {};
 for (const [g, k, name, lo, hi, st] of CONTROLS) {
   const box = groups[g] ??= $('sliders').appendChild(el('details', { open: g === 'Size' || g === 'Condition' }, el('summary', { textContent: g })));
@@ -104,7 +94,7 @@ function sync(skip) {
   const d = car?.design ?? {};
   for (const id of ['p-Era', 'p-Job']) $(id).hidden = !!TYPES[recipe.type].build; // a wagon has neither
   for (const [k, row, range, num] of rows) { row.hidden = !(k in d); if (!row.hidden && k !== skip) { const [lo, hi] = limits(recipe.type, k); range.min = num.min = lo; range.max = num.max = hi; } row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); }
-  for (const [k, s, l] of selects) { l.hidden = !(k in d); if (k in d) s.value = d[k]; } for (const g of Object.values(groups)) g.hidden = [...g.querySelectorAll('.s')].every((q) => q.hidden); $('seed').value = recipe.seed; if (skip !== 'text') text.value = recipe.text ?? ''; if (skip !== 'number') number.value = recipe.number ?? ''; ink.value = recipe.ink ?? '#eae7dc'; noInk.setAttribute('aria-pressed', !recipe.ink); $('lettering').hidden = d.livery === 'plain'; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
+  for (const [k, s, l] of selects) { l.hidden = !(k in d); if (k in d) s.value = d[k]; } for (const g of Object.values(groups)) g.hidden = [...g.querySelectorAll('.s')].every((q) => q.hidden); $('seed').value = recipe.seed; if (!running && batch.open) batchSync(); if (skip !== 'text') text.value = recipe.text ?? ''; if (skip !== 'number') number.value = recipe.number ?? ''; ink.value = recipe.ink ?? '#eae7dc'; noInk.setAttribute('aria-pressed', !recipe.ink); $('lettering').hidden = d.livery === 'plain'; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   if (skip) return;
   const box = el('div', { className: 'set' }); for (const c of new Set(TYPES[recipe.type].paints ?? PAINTS[recipe.era])) { const b = el('button', { className: 'sw', title: c, onclick: () => change((r) => { r.paint = c; }) }); b.style.background = c; b.setAttribute('aria-label', 'Paint ' + c); b.setAttribute('aria-pressed', car?.colors.Paint === c); box.append(b); }
   const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: settle }); own.setAttribute('aria-label', 'Own colour'); box.append(own);
@@ -123,14 +113,37 @@ $('recipe').onclick = async () => { const t = JSON.stringify(recipe); try { awai
 $('load').onclick = () => { $('paste').hidden = !$('paste').hidden; if (!$('paste').hidden) $('json').focus(); };
 $('apply').onclick = () => { try { const r = clean(JSON.parse($('json').value)); change((o) => { for (const k in o) delete o[k]; Object.assign(o, r); }); $('paste').hidden = true; say('Built from the recipe.'); } catch (e) { say(e instanceof SyntaxError ? 'That is not valid JSON.' : e.message); } };
 const inFrame = !!self.claude?.use;
+async function save(filename, data) {
+  if (inFrame) { const dl = await claude.use('downloads'); if (!dl) throw new Error('downloads are not available in this view.'); await dl.save({ filename, data }); return; }
+  const a = el('a', { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
 $('glb').onclick = async () => {
   const lod = +$('lod').value, filename = `${recipe.type}_${recipe.era}_${recipe.seed}${lod ? '_lod' + lod : ''}.glb`;
   try {
     const data = new Blob([toGLB(buildCar({ ...recipe, lod }))], { type: 'model/gltf-binary' });
-    if (inFrame) { say('Preparing the file…'); const dl = await claude.use('downloads'); if (!dl) { say('Downloads are not available in this view. Copy the recipe instead.'); return; } await dl.save({ filename, data }); }
-    else { const a = el('a', { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    say('Preparing the file…'); await save(filename, data);
     say(`${filename}, ${(data.size / 1024).toFixed(0)} KB.`);
   } catch (e) { say('The export did not go through: ' + (e?.message ?? e)); }
+};
+// ---- many at once ---------------------------------------------------------------------------------------------
+const what = $('b-what'), count = $('b-count'), LODBOX = [0, 1, 2].map((l) => $('b-lod' + l)); let running = null;
+function batchJobs() {
+  const mine = what.value === 'this', T = TYPES[recipe.type], n = Math.min(50, Math.max(1, Math.floor(+count.value || 1))), first = mine ? recipe.seed : 1;
+  const list = mine ? [recipe] : Object.keys(TYPES).filter((k) => what.value === 'all' || TYPES[k].group === T.group).map((type) => ({ type, era: TYPES[type].home ?? recipe.era, purpose: 'civilian', seed: 1, set: { ...Object.fromEntries(['condition', 'dirt'].filter((k) => k in recipe.set).map((k) => [k, recipe.set[k]])) } }));
+  return plan(list, { seeds: Array.from({ length: n }, (_, i) => first + i), lods: LODBOX.flatMap((b, l) => (b.checked ? [l] : [])) });
+}
+function batchSync() { const jobs = batchJobs(), files = jobs.length * (jobs[0]?.lods.length ?? 0); $('b-group').textContent = `All of “${TYPES[recipe.type].group}”`; $('b-sum').textContent = files ? `${jobs.length} vehicle${jobs.length > 1 ? 's' : ''}, ${files} GLB file${files > 1 ? 's' : ''}` : 'Pick at least one detail level.'; $('b-go').disabled = !files && !running; }
+for (const e of [what, count, ...LODBOX]) e.oninput = batchSync; batch.ontoggle = batchSync;
+$('b-go').onclick = async () => {
+  if (running) { running.stop = true; return; } const me = running = { stop: false }, jobs = batchJobs(), packed = [], entries = []; $('b-go').textContent = 'Stop'; $('b-bar').hidden = false; $('b-bar').max = jobs.length; let done = '';
+  try {
+    for (const [i, job] of jobs.entries()) {
+      $('b-sum').textContent = `Building ${i + 1} of ${jobs.length}: ${job.name}`; $('b-bar').value = i; await new Promise((r) => setTimeout(r)); if (me.stop) throw new Error('stopped');
+      const { files, entry } = make(job); entries.push(entry); for (const f of files) { packed.push(squeeze(f)); await new Promise((r) => setTimeout(r)); }
+    }
+    const data = new Blob(zip([...packed, ...partsList(entries).map(squeeze)]), { type: 'application/zip' }), filename = `badmotors_${jobs.length === 1 ? jobs[0].name : jobs.length + '_vehicles'}.zip`; await save(filename, data); done = `${filename}, ${(data.size / 1e6).toFixed(1)} MB.`;
+  } catch (e) { done = me.stop ? 'Stopped. Nothing was saved.' : 'The batch did not go through: ' + (e?.message ?? e); }
+  running = null; $('b-go').textContent = 'Export batch'; $('b-bar').hidden = true; batchSync(); $('b-sum').textContent = done;
 };
 build(); sync();
 window.claude?.hot?.snapshot(() => ({ recipe })); window.claude?.hot?.ready?.((d) => { if (d?.recipe) { try { recipe = clean(d.recipe); build(); sync(); } catch { /* keep the saved one */ } } });

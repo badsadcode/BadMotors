@@ -6,6 +6,7 @@ Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body ty
 npm install
 npm start      # the builder, http://localhost:5180/
 npm test       # watertight, no folded skin, no daylight in the cabin, no lining outside it, mirrored, in budget, slider torture test, Khronos validator, paint and wrecks. PART=1/3 runs a third of the slow ones
+npm run batch -- --types tipper,mixer --seeds 1-5 --lods 0,1,2 --out trucks    # many at once; --help shows the rest
 npm run sheet -- tools/out/x.png "q:sedan:70s r:van:80s:rescue" 2    # contact sheet (needs Playwright)
 ```
 
@@ -39,6 +40,7 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/livery.js`, `core/lettering.js` | Markings as layers measured in metres, and the alphabet (Polish letters included). Signs look for flat metal by themselves. **Add a livery here** |
 | `core/skin.js`, `core/png.js` | Paint as a texture: markings, fading, rust, dirt, worked out from where each texel is on the vehicle. Plus a small PNG writer |
 | `core/wear.js` | What age does to parts: lost hubcaps, mirrors and bumpers, dead lamps, odd doors, flat tyres. Each has its own breaking point, picked by the seed |
+| `core/batch.js`, `tools/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
 | `app.js`, `view.js` | The builder page (three.js). `core/` never touches either |
 
 ## The GLB
@@ -56,6 +58,11 @@ and the origins of `Coupler_F`/`Coupler_R` are where the neighbour's coupler goe
 | LOD0 | 6,800 to 11,500 (carts from 900) | everything opens; interior and engine included. A truck with every option can reach 14,000 |
 | LOD1 | under 6,500 | closed, dark glass, no interior |
 | LOD2 | under 2,700 | distant traffic |
+
+## Batch export
+
+One folder per vehicle with a GLB per detail level, plus two lists of the same facts: `parts.csv` (vehicle, LOD, part, parent, how it opens, origin, size, triangles, materials)
+and `batch.json` (that, the recipe and the vehicle data). `npm run batch -- --recipes batch.json` builds an earlier batch again. The page packs it all in a ZIP; the command line writes folders.
 
 ## Paint and age
 

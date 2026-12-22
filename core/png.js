@@ -1,6 +1,6 @@
 /** PNG writer without dependencies, so textures go into a GLB the same way in the browser and in Node. 8-bit RGB. */
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
-const crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+export const crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const LEN = [], DIST = []; // [base, extra bits] per code
 { let b = 3; for (let i = 0; i < 28; i++) { const e = i < 8 ? 0 : (i >> 2) - 1; LEN.push([b, e]); b += 1 << e; } LEN.push([258, 0]); b = 1; for (let i = 0; i < 30; i++) { const e = i < 4 ? 0 : (i >> 1) - 1; DIST.push([b, e]); b += 1 << e; } }
 const lenCode = new Uint8Array(259), distCode = (d) => { let i = 0; while (i < 29 && DIST[i + 1][0] <= d) i++; return i; }; for (let l = 3; l < 259; l++) { let i = 0; while (i < 28 && LEN[i + 1][0] <= l) i++; lenCode[l] = i; }
@@ -16,7 +16,7 @@ function lengths(freq, max) {
 }
 function codes(L) { const n = new Uint16Array(17), next = new Uint16Array(17), out = new Uint16Array(L.length); for (const l of L) if (l) n[l]++; for (let i = 1, c = 0; i < 17; i++) { c = (c + n[i - 1]) << 1; next[i] = c; } L.forEach((l, i) => { if (!l) return; let c = next[l]++, r = 0; for (let k = 0; k < l; k++) { r = (r << 1) | (c & 1); c >>= 1; } out[i] = r; }); return out; }
 
-function deflate(src) {
+export function deflate(src) {
   let out = new Uint8Array(src.length + 1024), at = 0, acc = 0, bits = 0; const put = (v, n) => { acc |= v << bits; bits += n; while (bits >= 8) { out[at++] = acc & 255; acc >>>= 8; bits -= 8; } };
   const head = new Int32Array(1 << 15).fill(-1), prev = new Int32Array(src.length), N = src.length, key = (i) => ((src[i] * 0x9e5f + src[i + 1] * 0x6b43 + src[i + 2] * 0x2f1d + src[i + 3] * 0x51c7) >>> 3) & 32767;
   out[at++] = 0x78; out[at++] = 0x9c; let i = 0;

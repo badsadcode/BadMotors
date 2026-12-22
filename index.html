@@ -25,6 +25,13 @@
       <button id="glb" class="go">Export GLB</button>
       <button id="recipe">Copy recipe</button><button id="load">Load recipe</button>
       <p id="msg" role="status"></p>
+      <details id="batch"><summary>Batch export</summary><div>
+        <label for="b-what">Vehicles</label><select id="b-what"><option value="this">This one, with its settings</option><option value="group" id="b-group">Its whole group</option><option value="all">Every type</option></select>
+        <label for="b-count">Variations of each</label><input id="b-count" type="number" min="1" max="50" step="1" value="5">
+        <fieldset><legend>Detail</legend><label><input type="checkbox" id="b-lod0" checked> LOD0</label><label><input type="checkbox" id="b-lod1" checked> LOD1</label><label><input type="checkbox" id="b-lod2" checked> LOD2</label></fieldset>
+        <button id="b-go" class="go">Export batch</button><progress id="b-bar" hidden aria-label="Batch progress"></progress>
+        <p id="b-sum" role="status"></p><p>One ZIP: a folder per vehicle, and a parts list as parts.csv and batch.json.</p></div>
+      </details>
       <div id="paste" hidden><label for="json">Paste a recipe</label><textarea id="json" rows="4" spellcheck="false"></textarea><button id="apply">Build it</button></div>
     </div>
   </aside>

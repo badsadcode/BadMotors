@@ -1,0 +1,14 @@
+import test from 'node:test'; import { inflateRawSync, crc32 } from 'node:zlib';
+import { assert, buildCar, TYPES } from './helpers.mjs'; import { clean, plan, make, partsList, squeeze, zip } from '../core/batch.js';
+
+test('a plan names every vehicle once', () => { const jobs = plan([{ type: 'sedan', era: '70s' }, { type: 'sedan', era: '70s', set: { length: 5 } }, { type: 'tram', era: '80s' }], { seeds: [1, 2], lods: [0, 2] }); assert.equal(jobs.length, 6); assert.equal(new Set(jobs.map((j) => j.name)).size, 6); assert.equal(plan([{ type: 'van', era: '70s', seed: 7 }])[0].name, 'van_70s_7'); });
+test('recipes are checked before they are built', () => { for (const bad of [null, 3, {}, { type: 'constructor', era: '70s' }, { type: 'sedan', era: 'toString' }]) assert.throws(() => clean(bad)); const r = clean({ type: 'sedan', era: '70s', purpose: 'constructor', set: { length: 'x', lamps: 'valueOf', nope: 1 } }); assert.deepEqual(r.set, {}); assert.equal(r.purpose, 'civilian'); });
+test('the archive holds the files, and the parts list matches them', () => {
+  const [job] = plan([{ type: 'tipper', era: '70s', set: { livery: 'company' }, text: 'A, "B"' }], { seeds: [3], lods: [0, 2] }), { files, entry } = make(job), all = [...files, ...partsList([entry])], b = Buffer.concat(zip(all.map(squeeze)).map((x) => Buffer.from(x)));
+  const end = b.length - 22; assert.equal(b.readUInt32LE(end), 0x06054b50); assert.equal(b.readUInt16LE(end + 10), all.length); let at = b.readUInt32LE(end + 16); const got = {};
+  for (let i = 0; i < all.length; i++) { assert.equal(b.readUInt32LE(at), 0x02014b50); const n = b.readUInt16LE(at + 28), name = b.toString('utf8', at + 46, at + 46 + n), size = b.readUInt32LE(at + 20), off = b.readUInt32LE(at + 42), raw = b.subarray(off + 30 + n, off + 30 + n + size), data = b.readUInt16LE(at + 10) ? inflateRawSync(raw) : raw; assert.equal(crc32(data), b.readUInt32LE(at + 16)); got[name] = data; at += 46 + n; }
+  for (const f of all) assert.equal(Buffer.compare(got[f.name], Buffer.from(f.data)), 0, f.name);
+  const list = JSON.parse(got['batch.json']).vehicles[0]; assert.equal(got['parts.csv'].toString().trim().split('\r\n').length, 1 + list.lods.reduce((s, l) => s + l.parts.length, 0));
+  for (const l of list.lods) { const g = got[l.file], json = JSON.parse(g.subarray(20, 20 + g.readUInt32LE(12))), names = json.nodes.map((n) => n.name); assert.equal(g.length, l.bytes); for (const p of l.parts) assert.ok(names.includes(p.name), p.name); assert.equal(l.parts.reduce((s, p) => s + p.triangles, 0), l.triangles); }
+});
+test('trucks no longer share a face', () => { const face = (t) => { const d = buildCar({ type: t, era: TYPES[t].home, lod: 2 }).design; return [d.front, d.lamps, d.grille, d.height.toFixed(1)].join(); }; assert.equal(new Set(['dumper', 'mixer', 'cranetruck', 'containertruck'].map(face)).size, 4); });

@@ -4,7 +4,7 @@
  *   { M mesh, S skin, X column indices, Z key positions, d design, lod, node, claim, pick, wheel }
  * To add a feature: write a function here, give it an option in presets.js, call it from car.js.
  */
-import { add, sub, mul, dot, cross, norm, lerp, mix } from './mesh.js';
+import { add, sub, mul, dot, cross, norm, lerp, mix, clamp } from './mesh.js';
 import { tube, cargo } from './parts.js';
 import { dumpBody, mixerDrum, crane, behindCab, underBed } from './loads.js';
 
@@ -194,6 +194,29 @@ export function intakes({ M, S, X, d, lod, claim, pick }) {
     const ring = M.inset(cells, 0.012, 0.016, 'Trim', 'Trim'); claim(ring, 'Body'); ring.forEach((f) => S.skin.push(f)); for (const f of cells) f.mat = 'Trim';
     if (lod.detail > 1) for (let i = 0; i < 4; i++) { const r = lerp(2.15, 3.85, i / 3), path = [0.06, 0.5, 0.94].map((t) => { const q = S.bandAt(lerp(X.B + 1, X.doorE, t), r, m); return { p: q.p, n: norm([q.n[0], 0, q.n[2]]) }; }); claim(M.sweep(path, [[-0.012, -0.012], [0.006, -0.005], [0.006, 0.008], [-0.012, 0.012]], 'Paint', {}), 'Body'); }
   }
+}
+
+/** What sets one truck cab apart from the next: ribs or a black panel under the windscreen, a sun visor, wipers. */
+export function truckFace(k, sink) {
+  const { M, S, d, lod, claim, pick, node } = k; if (!lod.detail) return;
+  const strip = (r, c1, profile, mat) => { const path = []; for (let c = -c1; c <= c1 + 1e-6; c += 1) { const q = S.bandAt(Math.abs(c), r, c < 0 ? -1 : 1); path.push({ p: q.p, n: norm([q.n[0], 0, q.n[2]]) }); } claim(M.sweep(path, profile, mat, {}, 0), 'Grille'); };
+  if (d.front === 'ribs' && lod.detail > 1) for (let i = 0; i < 4; i++) strip(lerp(4.2, 4.95, i / 3), 3, [[-0.01, -0.022], [0.012, -0.014], [0.012, 0.014], [-0.01, 0.022]], 'Paint');
+  if (d.front === 'panel') { sink(pick((p, i, j) => p === 'band' && i < 4 && j === 4), 0.03, 0.012, 'Trim', 'Trim', 'Grille'); if (lod.detail > 1) strip(4.5, 1, [[-0.02, -0.014], [0.012, -0.014], [0.012, 0.014], [-0.02, 0.014]], d.trim === 'Chrome' ? 'Chrome' : 'Rim'); }
+  const edge = S.roof.map((c) => c[0]), foot = S.hood.map((c) => c.at(-1)), both = (line) => [...line.slice(1).reverse().map((p) => flip(p, -1)), ...line];
+  if (d.visor === 'visor') { const w = edge.at(-1)[0]; claim(M.sweep(both(edge.slice(0, -1)).map((p) => ({ p, n: [0, 0, 1], s: 1 - 0.25 * Math.abs(p[0] / w) ** 3 })), [[-0.05, 0.012], [0.02, 0.036], [0.3, -0.05], [0.29, -0.068], [0.02, 0.014], [-0.05, -0.01]], 'Trim', {}, 30), node('Visor', 'Body', [0, 0, 0], { part: 'visor' })); }
+  if (lod.detail > 1) { // wipers, parked
+    const at = (line, x) => { let i = 0; while (i < line.length - 2 && line[i + 1][0] < Math.abs(x)) i++; const t = clamp((Math.abs(x) - line[i][0]) / (line[i + 1][0] - line[i][0]), 0, 1), p = mix(line[i], line[i + 1], t); return [x, p[1], p[2]]; };
+    const on = (x, v) => { const p = mix(at(foot, x), at(edge, x), v); return add(p, [0, 0, 0.03 + d.screenCurve * 4 * v * (1 - v)]); }, w = foot.at(-1)[0], part = node('Wipers', 'Body', [0, 0, 0], { part: 'wiper' });
+    for (const x of [0.52, -0.16]) { claim(tube(k, [on(x * w, 0.03), on((x - 0.2) * w, 0.17)], 0.009, 'Trim', 4), part); claim(tube(k, [on((x + 0.02) * w, 0.1), on((x - 0.42) * w, 0.23)], 0.008, 'Rubber', 4), part); }
+  }
+}
+
+/** A scoop on the cab roof that lifts the wind over a tall load. */
+export function deflector({ M, S, d, claim, node }) {
+  const part = node('Kit_Deflector', 'Body', [0, 0, 0], { part: 'kit' }), z0 = S.z.RF - 0.25, z1 = S.z.RR + 0.08, w = S.roofX((z0 + z1) / 2) * 0.86, h = clamp((z0 - z1) * 0.5, 0.25, 0.7), n = 4, ring = (x, t) => Array.from({ length: n + 1 }, (_, i) => { const u = i / n, z = lerp(z0, z1, u); return [x * lerp(0.82, 1, u), S.roofY(z) + 0.015 + h * Math.sin((u * Math.PI) / 2) ** 1.4 * t, z]; });
+  const L = ring(w, 1), R = ring(-w, 1), l = ring(w, 0).map(([x, y, z]) => [x, y - 0.03, z]), r = ring(-w, 0).map(([x, y, z]) => [x, y - 0.03, z]), polys = [[l[n], L[n], R[n], r[n]], [l[0], L[0], R[0], r[0]]];
+  for (let i = 0; i < n; i++) polys.push([L[i], L[i + 1], R[i + 1], R[i]], [l[i], l[i + 1], L[i + 1], L[i]], [r[i], r[i + 1], R[i + 1], R[i]], [l[i], l[i + 1], r[i + 1], r[i]]);
+  claim(M.solid(polys, 'Paint', {}, 35), part);
 }
 
 /** Two amber lamps for anything slow, wide or digging. */

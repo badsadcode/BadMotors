@@ -29,7 +29,7 @@ const base = {
   wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none',
 };
 /** Only trucks have these: `load` is the body on the chassis, the rest are bolt-ons. */
-const truck = { cargo: 'none', fuel: 'none', stack: 'none', gear: 'none', locker: 'none', loadH: 0.5 };
+const truck = { cargo: 'none', fuel: 'none', stack: 'none', gear: 'none', locker: 'none', loadH: 0.5, front: 'none', visor: 'none' };
 
 export const TYPES = {
   sedan: { label: 'Sedan' },
@@ -101,7 +101,8 @@ export const OPTIONS = {
   trim: { Chrome: 'Chrome', Trim: 'Black' },
   mirror: { round: 'Round', box: 'Box', pod: 'Pod', none: 'None' },
   top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
-  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons' },
+  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons', deflector: 'Wind deflector' },
+  front: { none: 'Plain', ribs: 'Pressed ribs', panel: 'Black panel', tall: 'Tall grille', guard: 'Bar guard' }, visor: { none: 'None', visor: 'Sun visor' },
   load: { planks: 'Drop sides', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
   fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
   current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },

@@ -120,13 +120,15 @@ export function buildCar(recipe) {
   };
   node('Grille', 'Body', [0, 0, 0]);
   if (d.grille !== 'none') {
-    const slots = d.grille === 'slots', big = d.grille === 'big' || slots, rows = big ? [2, 3] : [3];
+    const slots = d.grille === 'slots', big = d.grille === 'big' || slots, rows = big ? [2, 3] : [3]; if (d.front === 'tall') rows.push(4);
     sink(pick((p, i, j) => p === 'band' && i < 2 && rows.includes(j)), 0.012, 0.028, rimMat, 'Trim', 'Grille');
     const nb = Math.round(d.grilleBars * (big ? 1.6 : 1));
     if (slots) { if (lod.detail) for (let i = 0; i <= d.grilleBars; i++) { // body-coloured posts, dark slots between them
       const c = lerp(-1.93, 1.93, i / d.grilleBars), m = Math.sign(c) || 1, a = S.bandAt(Math.abs(c), 2.12, m).p, b = S.bandAt(Math.abs(c), 3.88, m).p; claim(M.box(add(mix(a, b, 0.5), [0, 0, -0.016]), [(S.bandAt(2, 3).p[0] * 2 / d.grilleBars) * 0.48, b[1] - a[1], 0.03], /offroader|pickup/.test(d.kind) ? 'Paint' : d.trim, {}, { frame: { x: [1, 0, 0], y: norm(sub(b, a)), z: norm(cross([1, 0, 0], sub(b, a))) } }), 'Grille');
-    } } else barsAcross(big ? 2 : 3, 4, nb, 2, d.grille === 'mesh' || d.bumper === 'plastic' || big ? 'Plastic' : 'Chrome', 'Grille', 0.026);
+    } } else barsAcross(big ? 2 : 3, d.front === 'tall' ? 5 : 4, d.front === 'tall' ? Math.round(nb * 1.7) : nb, 2, d.grille === 'mesh' || d.bumper === 'plastic' || big ? 'Plastic' : 'Chrome', 'Grille', 0.026);
   }
+
+  if (loaded) more.truckFace(k, sink);
 
   // ---- bumpers -------------------------------------------------------------------------------------------------
   const wrapBumper = d.bumper === 'body' || d.bumper === 'plastic';
@@ -406,6 +408,8 @@ export function buildCar(recipe) {
   }
 
   if (d.topper === 'beacons' && d.purpose === 'civilian' && d.top === 'hard') more.beacons(k, top, zr, rw);
+  if (d.topper === 'deflector' && d.purpose === 'civilian' && d.top === 'hard' && loaded && !/dump|crane/.test(d.load)) more.deflector(k); // a tipper's guard and a crane's boom are already up there
+  if (d.front === 'guard' && lod.detail && !['police', 'expedition'].includes(d.purpose)) pushBar(0.62);
   if (d.topper === 'speaker' && d.purpose === 'civilian' && d.top === 'hard') more.speaker(k, top, zr);
 
   batter({ M, nodes, d, lod }, hit);
