@@ -118,8 +118,9 @@ export class Mesh {
   /**
    * Cut a region free as its own panel: a hairline gap, a folded edge on the panel and a jamb on the body.
    * Normals are untouched, so highlights still run straight across the gap.
+   * With a `lining` (skin vertex -> lining vertex) both edges meet it exactly instead of going a set depth.
    */
-  cut(faces, gap, fold, jamb, foldMat, jambMat, tag, bodyTag) {
+  cut(faces, gap, fold, jamb, foldMat, jambMat, tag, bodyTag, lining) {
     const edges = this.rim(faces), prev = new Map();
     for (const e of edges) prev.set(e.b, e);
     const inward = (e) => norm(cross(norm(add(e.na, e.nb)), sub(this.p[e.b], this.p[e.a])));
@@ -128,8 +129,9 @@ export class Mesh {
       const i1 = inward(e), i0 = prev.get(e.a) ? inward(prev.get(e.a)) : i1;
       const p = add(this.p[e.a], mul(add(i0, i1), gap / Math.max(0.5, 1 + dot(i0, i1))));
       const n = norm(add(e.na, prev.get(e.a)?.nb ?? e.na));
-      own.set(e.a, this.loose(p)); back.set(e.a, this.loose(sub(p, mul(n, fold))));
-      body.set(e.a, this.loose(sub(this.p[e.a], mul(n, jamb))));
+      const wall = lining?.has(e.a) ? sub(this.p[lining.get(e.a)], this.p[e.a]) : null;
+      own.set(e.a, this.loose(p)); back.set(e.a, this.loose(add(p, wall ? mul(wall, 0.7) : mul(n, -fold))));
+      body.set(e.a, this.loose(add(this.p[e.a], wall ?? mul(n, -jamb))));
     }
     const made = [], jambs = [];
     for (const e of edges) {
@@ -142,6 +144,50 @@ export class Mesh {
       return v;
     });
     return { fold: made.filter(Boolean), jamb: jambs.filter(Boolean) };
+  }
+
+  /**
+   * The inside of a wall: `faces` again, turned round and moved `depth` inwards, still welded to each other.
+   * `walls` are the sunk edges round window panes: the lining runs up to the pane along them. Whatever is then still
+   * open at the ends (seen from the front or back) is closed with a flat bulkhead,
+   * standing no further forward than `zFront`: from anything beyond that, a shelf leads back to it.
+   * Returns { faces: [[face, source face or null]], at: skin vertex -> its lining vertex }.
+   */
+  lining(faces, walls, depth, mat, tag, zFront = Infinity) {
+    const sum = new Map(), at = new Map(), pane = new Set(), out = [];
+    for (const f of faces) f.v.forEach((v, k) => sum.set(v, add(sum.get(v) ?? [0, 0, 0], f.n?.[k] ?? this.flat(f))));
+    for (const [v, n] of sum) at.set(v, this.loose(sub(this.p[v], mul(norm(n), depth))));
+    const put = (v, n, from) => { if (!n && len(this.areaNormal({ v })) < 1e-7) return; const f = this.face(v, mat, tag, n); if (f) out.push([f, from]); };
+    for (const f of faces) put([...f.v].reverse().map((v) => at.get(v)), f.n && [...f.n].reverse().map((n) => mul(n, -1)), f);
+    for (const f of walls) { const [a, b, lb, la] = f.v; pane.add(la).add(lb); put([la, lb, at.get(b), at.get(a)], undefined, f); }
+    const next = new Map();
+    for (const e of this.rim(out.map(([f]) => f))) if (!(pane.has(e.a) && pane.has(e.b))) next.set(e.b, [...(next.get(e.b) ?? []), e.a]);
+    for (const start of [...next.keys()]) while (next.get(start)?.length) {
+      const loop = []; let v = start;
+      do { loop.push(v); v = next.get(v)?.pop(); } while (v !== undefined && v !== start);
+      if (v !== start || loop.length < 3) continue;
+      const set = loop.map((q) => (this.p[q][2] > zFront ? this.loose([this.p[q][0], this.p[q][1], zFront]) : q));
+      loop.forEach((a, i) => { const j = (i + 1) % loop.length; if (set[i] !== a || set[j] !== loop[j]) put([a, loop[j], set[j], set[i]], undefined, null); });
+      for (const t of this.earclip(set)) put(t, undefined, null);
+    }
+    return { faces: out, at };
+  }
+
+  /** Triangles filling a loop of vertices that doesn't cross itself when seen along the car. */
+  earclip(loop) {
+    const P = (v) => this.p[v], turn = (a, b, c) => (P(b)[0] - P(a)[0]) * (P(c)[1] - P(a)[1]) - (P(b)[1] - P(a)[1]) * (P(c)[0] - P(a)[0]);
+    const l = [...loop], tris = [], s = Math.sign(l.reduce((t, v, i) => { const w = l[(i + 1) % l.length]; return t + P(v)[0] * P(w)[1] - P(w)[0] * P(v)[1]; }, 0)) || 1;
+    while (l.length > 3) {
+      let best = -1, score = -Infinity;
+      for (let i = 0; i < l.length; i++) {
+        const a = l.at(i - 1), b = l[i], c = l[(i + 1) % l.length], area = turn(a, b, c) * s;
+        if (area < 0 || l.some((q) => q !== a && q !== b && q !== c && turn(a, b, q) * s >= 0 && turn(b, c, q) * s >= 0 && turn(c, a, q) * s >= 0)) continue;
+        const long = len(sub(P(a), P(c))); if (-long > score) { score = -long; best = i; }
+      }
+      if (best < 0) best = 0;
+      tris.push([l.at(best - 1), l[best], l[(best + 1) % l.length]]); l.splice(best, 1);
+    }
+    return [...tris, l];
   }
 
   /** Append a closed convex-ish solid given as quads of positions; oriented away from its centre. */

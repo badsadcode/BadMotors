@@ -295,19 +295,19 @@ export function buildSkin(d, lod) {
   const strips = [];
   for (let c = idx.noseEnd; c <= idx.tailEnd; c++) { const p = band[c][0]; strips.push([p, [wellX, Math.max(p[1], floorY), p[2]], [wellX, floorY, p[2]], [0, floorY, p[2]]]); }
   /** Black faces turned towards whoever can see them: `towards` is a direction. */
-  const under = (q, m, towards) => {
-    const f = mesh.face(q.map((p) => mesh.vert([p[0] * m, p[1], p[2]])), 'Underbody', { patch: 'under', chart: 'under' });
+  const under = (q, m, towards, i) => {
+    const f = mesh.face(q.map((p) => mesh.vert([p[0] * m, p[1], p[2]])), 'Underbody', { patch: 'under', chart: 'under', i, side: m });
     if (f && dot(mesh.areaNormal(f), [towards[0] * m, towards[1], towards[2]]) < 0) f.v.reverse();
   };
   for (const m of [1, -1]) {
     for (let k = 0; k + 1 < strips.length; k++) for (let r = 0; r < 3; r++) {
       const a = strips[k][r], b = strips[k + 1][r], over = Math.abs(a[2] - zF) < Math.abs(a[2] - zR) ? zF : zR;
       const inArch = cols[idx.noseEnd + k].arch !== undefined && cols[idx.noseEnd + k + 1].arch !== undefined;
-      under([a, b, strips[k + 1][r + 1], strips[k][r + 1]], m, r === 0 && inArch ? [0, R - (a[1] + b[1]) / 2, over - (a[2] + b[2]) / 2] : r === 1 ? [1, 0, 0] : [0, -1, 0]);
+      under([a, b, strips[k + 1][r + 1], strips[k][r + 1]], m, r === 0 && inArch ? [0, R - (a[1] + b[1]) / 2, over - (a[2] + b[2]) / 2] : r === 1 ? [1, 0, 0] : [0, -1, 0], idx.noseEnd + k);
     }
     for (const [from, to, base] of [[0, idx.noseEnd, idx.noseEnd], [idx.tailEnd, last, idx.tailEnd]]) for (let c = from; c < to; c++) {
       const b0 = band[base][0], g = (p) => [p[0] * (wellX / b0[0]), floorY, b0[2]];
-      under([band[c][0], band[c + 1][0], g(band[c + 1][0]), g(band[c][0])], m, [0, -1, 0]);
+      under([band[c][0], band[c + 1][0], g(band[c + 1][0]), g(band[c][0])], m, [0, -1, 0], c);
     }
   }
 

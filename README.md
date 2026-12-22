@@ -5,7 +5,7 @@ Low-poly, game-ready cars from sliders: 10 body types × 6 eras × 6 jobs. (Work
 ```bash
 npm install
 npm start      # the builder, http://localhost:5180/
-npm test       # watertight, no folded skin, mirrored, in budget, slider torture test, Khronos validator
+npm test       # watertight, no folded skin, no daylight in the cabin, mirrored, in budget, slider torture test, Khronos validator
 npm run sheet -- tools/out/x.png "q:sedan:70s r:van:80s:rescue" 2    # contact sheet (needs Playwright)
 ```
 
@@ -20,6 +20,9 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 2. Normals are computed on the whole skin **before** anything is cut, so highlights run straight across door gaps.
 3. `core/car.js` cuts glass, lamps, grille, bumpers, doors and lids out of the skin (`Mesh.inset`, `Mesh.cut`), then adds
    wheels, interior, engine and job kit. A cut can't leave a gap: both sides start from the same points.
+4. The cabin is lined with **the skin's own inside**: the same welded grid, floor and wheel wells included, moved 22 mm inwards
+   before the cutting starts (`Mesh.lining`), closed by a firewall and a bulkhead. A door takes its share of the lining with it.
+   `test/leaks.mjs` looks round from every seat and measures how much daylight comes in where there's no glass.
 
 | File | What |
 |---|---|
@@ -43,5 +46,5 @@ Metres, +Y up, nose +Z, origin on the ground. Part names follow Baltic Drive's `
 
 ## Not done
 
-Not yet imported into Godot or NoorEngine. No textures (the UVs are a flat car template, ready for liveries). A pickup's tailgate is a
+Tried in Godot (Baltic Drive), not in NoorEngine. With extreme sliders a very short car can squeeze its back seat out through the roof. No textures (the UVs are a flat car template, ready for liveries). A pickup's tailgate is a
 separate part but has no hinge. No trucks, buses or wrecks. Mass figures are guesses from size.
