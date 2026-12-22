@@ -1,0 +1,48 @@
+/**
+ * Car -> binary glTF 2.0. No dependencies. Metres, +Y up, nose +Z, origin on the ground in the middle.
+ * Everything a game needs to drive it sits in node extras (`extras.noor`) and in asset.extras.vehicle.
+ */
+import { MATS } from './materials.js';
+const linear = (hex) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return +(c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).toFixed(5); });
+
+export function vehicleData(car) {
+  const d = car.design, volume = d.length * d.width * d.height, mass = Math.round((volume * 108 + 60) * ({ van: 0.82, pickup: 0.95, suv: 1.08, offroader: 1.12 }[d.type] ?? 1) / 10) * 10;
+  const front = /90|2000|modern/.test(d.era) ? !['pickup', 'offroader'].includes(d.type) : ['hatchback', 'city'].includes(d.type);
+  const zF = d.length / 2 - d.frontOverhang;
+  return { v: 1, class: d.type, era: d.era, purpose: d.purpose, mass, center_of_mass: [0, +(d.clearance + d.height * 0.2).toFixed(3), +(zF - d.wheelbase * (front ? 0.42 : 0.47)).toFixed(3)], drive: ['suv', 'offroader'].includes(d.type) ? 'all' : front ? 'front' : 'rear', wheelbase: +d.wheelbase.toFixed(3), size: [d.width, d.height, d.length].map((x) => +x.toFixed(3)), note: 'mass and centre of mass are estimates from size; tune per game' };
+}
+
+export function toGLB(car, name = `${car.design.type}_${car.design.era}_${car.recipe.seed ?? 0}`) {
+  const bins = [], views = [], accessors = [], materials = [], matId = {}, meshes = [], nodes = []; let at = 0;
+  const view = (arr, target) => { const b = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); views.push({ buffer: 0, byteOffset: at, byteLength: b.length, target }); bins.push(b); at += b.length; const pad = (4 - (at % 4)) % 4; if (pad) { bins.push(new Uint8Array(pad)); at += pad; } return views.length - 1; };
+  const acc = (arr, type, target, componentType, bounds) => { const n = { SCALAR: 1, VEC2: 2, VEC3: 3 }[type], a = { bufferView: view(arr, target), componentType, count: arr.length / n, type };
+    if (bounds) { a.min = Array(n).fill(Infinity); a.max = Array(n).fill(-Infinity); arr.forEach((x, i) => { a.min[i % n] = Math.min(a.min[i % n], x); a.max[i % n] = Math.max(a.max[i % n], x); }); } return accessors.push(a) - 1; };
+  const material = (k) => (matId[k] ??= (() => {
+    const m = MATS[k], c = linear(car.colors[k] ?? m.color), out = { name: k, pbrMetallicRoughness: { baseColorFactor: [...c, m.opacity ?? 1], metallicFactor: m.metalness, roughnessFactor: m.roughness } };
+    if (m.transparent) out.alphaMode = 'BLEND';
+    if (m.emissive) out.extras = { noor: { emissive_on: linear(m.emissive) } };
+    if (m.clearcoat) out.extensions = { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: m.clearcoatRoughness } };
+    return materials.push(out) - 1;
+  })());
+  const index = {}, pivots = {};
+  for (const n of car.nodes) {
+    const o = { name: n.name }, pp = pivots[n.parent] ?? [0, 0, 0], t = n.pivot.map((x, a) => x - pp[a]); pivots[n.name] = n.pivot;
+    if (t.some((x) => Math.abs(x) > 1e-9)) o.translation = t;
+    const prims = Object.entries(n.prims).map(([k, q]) => ({ attributes: { POSITION: acc(q.pos, 'VEC3', 34962, 5126, true), NORMAL: acc(q.nrm, 'VEC3', 34962, 5126), TEXCOORD_0: acc(q.uv, 'VEC2', 34962, 5126) }, indices: acc(q.idx, 'SCALAR', 34963, 5123), material: material(k) }));
+    if (prims.length) o.mesh = meshes.push({ name: n.name, primitives: prims }) - 1;
+    const x = { ...(n.part && { part: n.part }), ...(n.hinge && { marker: 'door', opens: 'hinge', axis: n.hinge.axis, max: n.hinge.max }), ...(n.wheel && { marker: 'vehicle.wheel', id: n.name.toLowerCase().replace('wheel', 'w'), ...n.wheel }), ...(n.light && { part: 'light', role: n.light }) };
+    if (Object.keys(x).length) o.extras = { noor: x };
+    index[n.name] = nodes.push(o) - 1;
+    if (n.parent) (nodes[index[n.parent]].children ??= []).push(index[n.name]);
+  }
+  if ((car.recipe.lod ?? 0) === 0) { // Godot reads the -convcolonly suffix as a physics shape
+    const h = car.hull, m = meshes.push({ name: 'Collision', primitives: [{ attributes: { POSITION: acc(h.pos, 'VEC3', 34962, 5126, true) }, indices: acc(h.idx, 'SCALAR', 34963, 5123) }] }) - 1;
+    nodes[index.Body].children.push(nodes.push({ name: 'Body-convcolonly', mesh: m, extras: { noor: { collision: 'convex' } } }) - 1);
+  }
+  const root = nodes.push({ name, children: [index.Body] }) - 1;
+  const json = { asset: { version: '2.0', generator: 'BadMotors 0.1', extras: { vehicle: vehicleData(car), recipe: car.recipe } }, extensionsUsed: ['KHR_materials_clearcoat'], scene: 0, scenes: [{ nodes: [root] }], nodes, meshes, materials, accessors, bufferViews: views, buffers: [{ byteLength: at }] };
+  let text = new TextEncoder().encode(JSON.stringify(json)); const pad = (4 - (text.length % 4)) % 4, total = 12 + 8 + text.length + pad + 8 + at;
+  const out = new Uint8Array(total), dv = new DataView(out.buffer);
+  [0x46546c67, 2, total, text.length + pad, 0x4e4f534a].forEach((v, i) => dv.setUint32(i * 4, v, true)); out.set(text, 20); out.fill(32, 20 + text.length, 20 + text.length + pad);
+  let p = 20 + text.length + pad; dv.setUint32(p, at, true); dv.setUint32(p + 4, 0x004e4942, true); p += 8; for (const b of bins) { out.set(b, p); p += b.length; } return out;
+}

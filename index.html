@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>BadMotors car builder</title>
+<meta name="claude:search" content="A 3D car builder for game developers. Pick a body type, era and purpose, shape the car with sliders, open its doors, check triangle counts and export a game-ready GLB with separate parts. Studio-grey workshop look with a large live 3D view. Also known as a procedural vehicle generator or low-poly car configurator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Barlow:wght@400;500&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"}}</script>
+<link rel="stylesheet" href="app.css"></head>
+<body>
+<main>
+  <section id="stage" aria-label="3D view">
+    <canvas id="view"></canvas>
+    <header><h1>BadMotors</h1><p id="stats" role="status">Loading the workshop…</p></header>
+    <div id="views" role="group" aria-label="Camera"></div>
+    <div id="show"></div>
+  </section>
+  <aside>
+    <div id="picks"></div>
+    <div id="seedrow"><label for="seed">Seed</label><input id="seed" type="number" min="0" step="1"><button id="dice">Surprise me</button><button id="undo" title="Undo (Ctrl+Z)">Undo</button><button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button></div>
+    <div id="paint"></div>
+    <div id="options"></div>
+    <div id="sliders"></div>
+    <div id="out">
+      <label for="lod">Detail</label><select id="lod"><option value="0">LOD0, everything opens</option><option value="1">LOD1, closed</option><option value="2">LOD2, distant</option></select>
+      <button id="glb" class="go">Export GLB</button>
+      <button id="recipe">Copy recipe</button><button id="load">Load recipe</button>
+      <p id="msg" role="status"></p>
+      <div id="paste" hidden><label for="json">Paste a recipe</label><textarea id="json" rows="4" spellcheck="false"></textarea><button id="apply">Build it</button></div>
+    </div>
+  </aside>
+</main>
+<script type="module" src="app.js"></script>
+</body></html>

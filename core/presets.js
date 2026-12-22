@@ -1,0 +1,131 @@
+/**
+ * Types give a car its bones, eras give it its clothes, purposes give it a job.
+ * All sizes in metres. Every value here can be overridden by a recipe's `set`, which is what the sliders write.
+ */
+const base = {
+  // bones
+  length: 4.5, width: 1.74, height: 1.41, wheelbase: 2.65, frontOverhang: 0.82, clearance: 0.2,
+  wheelRadius: 0.325, tyreWidth: 0.2, doors: 4, pillarB: -0.05, doorLean: 0.16,
+  // side view
+  noseY: 0.76, cowlY: 0.93, beltRearY: 0.96, tailY: 0.95, beltDip: 0.0, hoodArc: 0.14,
+  screenBase: 0.5, screenRun: 0.62, rearBase: 0.12, rearRun: 0.5, roofPeak: 0.45, roofDropF: 0.05, roofDropR: 0.06, shortDeck: false,
+  // plan view
+  frontTaper: 0.08, rearTaper: 0.08, noseBow: 0.09, tailBow: 0.06, noseCorner: 0.2, tailCorner: 0.18,
+  // sections
+  sillTuck: 0.05, scallop: 0.014, shoulderIn: 0.05, shoulderH: 0.05, tumblehome: 0.25, beltLedge: 0.02, glassBow: 0.015, railRound: 0.05,
+  roofCrown: 0.035, roofTaper: 0.06, hoodCrown: 0.03, hoodPeak: 0.008, hoodDome: 0.01, deckCrown: 0.02, screenBow: 0.14, rearBow: 0.12, screenCurve: 0.02, pillarLean: 0.02,
+  // lines
+  charY: 0.76, charRise: 0.02, charSharp: true, sill: 0.09, lampBottom: 0.56, lampTop: 0.69, bumperTop: 0.5,
+  tailLampBottom: 0.62, tailLampTop: 0.79, rearBumperTop: 0.54, lampInner: 0.6, tailLampInner: 0.5, endLift: 0.03,
+  noseLean: 0.04, noseRound: 0.02, tailLean: 0.05, tailRound: 0.02,
+  // wheels
+  archGap: 0.04, archLip: 0.035, archSquare: 2.2, flareFront: 0.012, flareRear: 0.012, wheelInset: 0.02, crease: 32,
+  // parts
+  bumper: 'blade', lamps: 'rect', lampWrap: 0, tails: 'wide', grille: 'bars', grilleBars: 5, rim: 'steel', trim: 'Chrome', pillarW: 0.05,
+  mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
+};
+
+export const TYPES = {
+  sedan: { label: 'Sedan' },
+  coupe: { label: 'Coupe', doors: 2, length: 4.35, height: 1.31, wheelbase: 2.5, pillarB: -0.36, doorLean: 0.0, screenRun: 0.68, rearRun: 0.78, rearBase: 0.16, screenBase: 0.6, roofPeak: 0.38, tumblehome: 0.28, clearance: 0.17 },
+  hatchback: { label: 'Hatchback', length: 3.95, wheelbase: 2.5, width: 1.68, height: 1.42, frontOverhang: 0.77, screenBase: 0.44, shortDeck: true, rearRun: 0.52, rearBase: 0.51, beltRearY: 0.97, tailY: 0.95, pillarB: -0.02, doorLean: 0.1, tails: 'tall', noseCorner: 0.18, tailCorner: 0.16, roofDropR: 0.07 },
+  city: { label: 'City car', doors: 2, length: 3.35, wheelbase: 2.16, width: 1.52, height: 1.38, frontOverhang: 0.62, wheelRadius: 0.27, tyreWidth: 0.16, screenBase: 0.4, screenRun: 0.5, shortDeck: true, rearRun: 0.4, rearBase: 0.45, pillarB: -0.32, doorLean: 0, tails: 'tall', noseCorner: 0.16, tailCorner: 0.15, noseY: 0.74, cowlY: 0.9, beltRearY: 0.92, tailY: 0.9, charY: 0.7, lampBottom: 0.54, lampTop: 0.67, tumblehome: 0.2, frontTaper: 0.07 },
+  estate: { label: 'Estate', length: 4.6, height: 1.44, shortDeck: true, rearRun: 0.24, rearBase: 0.9, roofDropR: 0.05, beltRearY: 0.99, tailY: 0.98, tails: 'tall', roofPeak: 0.5, doorLean: 0.1, tailCorner: 0.14 },
+  suv: { label: 'SUV', length: 4.5, width: 1.88, height: 1.77, wheelbase: 2.7, clearance: 0.31, wheelRadius: 0.385, tyreWidth: 0.235, frontOverhang: 0.85, noseY: 0.98, cowlY: 1.12, beltRearY: 1.19, tailY: 1.16, charY: 0.97, lampBottom: 0.76, lampTop: 0.89, bumperTop: 0.66, tailLampBottom: 0.84, tailLampTop: 1.0, rearBumperTop: 0.68, shortDeck: true, rearRun: 0.24, rearBase: 0.82, screenBase: 0.46, screenRun: 0.52, tails: 'tall', cladding: true, archSquare: 2.6, doorLean: 0.08, tumblehome: 0.23, flareFront: 0.022, flareRear: 0.022, sill: 0.11 },
+  offroader: { label: 'Off-roader', length: 4.15, width: 1.76, height: 1.86, wheelbase: 2.45, clearance: 0.34, wheelRadius: 0.38, tyreWidth: 0.235, frontOverhang: 0.72, noseY: 1.08, cowlY: 1.17, beltRearY: 1.18, tailY: 1.17, hoodArc: 0.3, charY: 0.98, lampBottom: 0.8, lampTop: 0.98, bumperTop: 0.68, tailLampBottom: 0.82, tailLampTop: 1.02, rearBumperTop: 0.66, shortDeck: true, rearRun: 0.06, rearBase: 0.8, screenBase: 0.42, screenRun: 0.24, tails: 'tall', noseBow: 0.03, tailBow: 0.02, noseCorner: 0.09, tailCorner: 0.09, noseLean: 0.01, noseRound: 0.005, tailLean: 0.015, frontTaper: 0.03, rearTaper: 0.02, tumblehome: 0.15, archSquare: 3.2, archGap: 0.075, cladding: true, roofDropF: 0.02, roofDropR: 0.02, roofPeak: 0.5, screenBow: 0.05, rearBow: 0.03, doorLean: 0.03, flareFront: 0.04, flareRear: 0.04, sill: 0.1, scallop: 0.006 },
+  pickup: { label: 'Pickup', doors: 2, length: 5.0, width: 1.8, height: 1.68, wheelbase: 3.0, clearance: 0.28, wheelRadius: 0.36, tyreWidth: 0.23, frontOverhang: 0.82, noseY: 0.97, cowlY: 1.1, beltRearY: 1.12, tailY: 1.12, charY: 0.92, charRise: 0, lampBottom: 0.75, lampTop: 0.9, bumperTop: 0.64, tailLampBottom: 0.74, tailLampTop: 0.98, rearBumperTop: 0.6, screenBase: 0.52, screenRun: 0.48, cab: 1.36, rearRun: 0.12, tails: 'tall', tailLean: 0.01, tailRound: 0, tailBow: 0.02, tailCorner: 0.09, rearTaper: 0.02, tumblehome: 0.21, archSquare: 2.6, roofDropF: 0.04, roofDropR: 0.04, roofTaper: 0.03, rearBow: 0.05, flareFront: 0.02, flareRear: 0.02, bed: 0.42 },
+  van: { label: 'Panel van', length: 4.9, width: 1.9, height: 2.1, wheelbase: 2.95, clearance: 0.24, wheelRadius: 0.335, tyreWidth: 0.21, frontOverhang: 0.86, noseY: 0.98, cowlY: 1.2, beltRearY: 1.2, tailY: 1.2, charY: 0.88, charRise: 0, lampBottom: 0.72, lampTop: 0.88, bumperTop: 0.56, tailLampBottom: 0.8, tailLampTop: 1.1, rearBumperTop: 0.5, screenBase: -0.03, screenRun: 0.55, shortDeck: true, rearRun: 0.05, rearBase: 1.02, pillarB: -0.02, doorLean: 0, tails: 'tall', tailLean: 0.01, tailRound: 0, tailBow: 0.02, tailCorner: 0.1, rearTaper: 0.03, rearBow: 0.03, tumblehome: 0.1, beltLedge: 0.004, shoulderIn: 0.02, shoulderH: 0.03, glassBow: 0.004, roofPeak: 0.55, roofDropF: 0.09, roofDropR: 0.02, roofTaper: 0.03, railRound: 0.09, panelVan: true, hoodCrown: 0.04, screenBow: 0.2, scallop: 0.01 },
+};
+
+/** Era = design language. `k` nudges are added to the type's numbers; `set` replaces them. */
+export const ERAS = {
+  '60s': { label: '1960s', add: { rearRun: -0.08, roofDropF: -0.012, roofDropR: -0.02, noseY: 0.02, tailY: -0.03, lampTop: 0.03, lampBottom: -0.01, width: -0.06, cowlY: -0.01, height: 0.0, tumblehome: 0.02, screenRun: -0.08, shoulderIn: 0.03, shoulderH: 0.03, noseLean: -0.02, wheelRadius: 0.005, tyreWidth: -0.03, noseRound: 0.03, hoodDome: 0.015, archLip: -0.01, charY: 0.02, charRise: -0.05 },
+    set: { bumper: 'blade', lamps: 'round', lampInner: 0.62, grille: 'mesh', grilleBars: 7, rim: 'hubcap', trim: 'Chrome', mirror: 'round', handle: 'chrome', crease: 40, flareFront: 0, flareRear: 0, pillarW: 0.035, archSquare: 2.0, cladding: false } },
+  '70s': { label: '1970s', add: { noseLean: -0.045, noseY: 0.01, width: -0.04, screenRun: -0.05, roofDropR: -0.025, roofDropF: -0.02, rearRun: -0.12, scallop: 0.004, noseBow: -0.035, tailBow: -0.02, noseCorner: -0.07, tailCorner: -0.06, noseRound: -0.015, shoulderIn: -0.012, tyreWidth: -0.02, tumblehome: 0.02, hoodPeak: 0.004 },
+    set: { bumper: 'blade', lamps: 'twin', lampInner: 0.5, grille: 'bars', grilleBars: 6, rim: 'steel', trim: 'Chrome', mirror: 'box', handle: 'chrome', crease: 28, pillarW: 0.04, archSquare: 2.4, rubStrip: true, cladding: false } },
+  '80s': { label: '1980s', add: { noseLean: 0.03, noseBow: -0.04, tailBow: -0.03, noseCorner: -0.08, tailCorner: -0.07, noseRound: -0.015, shoulderIn: -0.015, shoulderH: -0.01, scallop: 0.004, roofCrown: -0.012, hoodCrown: -0.01, noseY: -0.02, tailY: 0.02, rearRun: -0.1, roofDropF: -0.02, roofDropR: -0.025, screenBow: -0.04 },
+    set: { bumper: 'plastic', lamps: 'rect', lampInner: 0.55, grille: 'bars', grilleBars: 4, rim: 'cover', trim: 'Trim', mirror: 'box', handle: 'black', crease: 24, archSquare: 2.8, rubStrip: true, flareFront: 0.016, flareRear: 0.016 } },
+  '90s': { label: '1990s', add: { noseLean: 0.05, noseRound: 0.03, noseCorner: 0.05, tailCorner: 0.05, screenRun: 0.1, rearRun: -0.04, tailRound: 0.02, shoulderIn: 0.02, shoulderH: 0.02, roofDropF: 0.015, roofDropR: 0.01, noseY: -0.03, lampTop: -0.03, lampBottom: -0.01, roofCrown: 0.005 },
+    set: { bumper: 'body', lamps: 'rect', lampWrap: 1, lampInner: 0.56, grille: 'bars', grilleBars: 2, rim: 'five', trim: 'Trim', mirror: 'pod', handle: 'black', crease: 44, charSharp: false, archSquare: 2.0 } },
+  '2000s': { label: '2000s', add: { width: 0.05, height: 0.03, wheelRadius: 0.015, tyreWidth: 0.015, noseLean: 0.06, noseRound: 0.04, noseCorner: 0.08, tailCorner: 0.06, screenRun: 0.16, screenBase: -0.06, cowlY: 0.02, beltRearY: 0.04, tailY: 0.05, noseY: -0.01, roofDropF: 0.02, tailRound: 0.02, shoulderIn: 0.02, lampBottom: -0.01, flareFront: 0.012, flareRear: 0.014 },
+    set: { bumper: 'body', lamps: 'swept', lampWrap: 1, lampInner: 0.6, grille: 'mesh', grilleBars: 3, rim: 'ten', trim: 'Trim', mirror: 'pod', handle: 'body', crease: 40, archSquare: 2.0 } },
+  modern: { label: 'Modern', add: { width: 0.09, height: 0.03, wheelRadius: 0.035, tyreWidth: 0.03, noseLean: 0.03, noseRound: 0.04, noseCorner: 0.09, tailCorner: 0.08, screenRun: 0.18, screenBase: -0.04, cowlY: 0.05, beltRearY: 0.09, tailY: 0.1, noseY: 0.03, charY: 0.04, charRise: 0.03, scallop: 0.012, shoulderIn: 0.03, roofDropR: 0.03, roofDropF: 0.02, flareFront: 0.022, flareRear: 0.028, tailLampBottom: 0.07, tailLampTop: 0.07, lampTop: 0.0, lampBottom: 0.03, frontOverhang: 0.03, tumblehome: 0.03, hoodPeak: 0.008 },
+    set: { bumper: 'body', lamps: 'slim', lampWrap: 1, lampInner: 0.6, grille: 'big', grilleBars: 5, rim: 'blade', trim: 'Trim', mirror: 'pod', handle: 'flush', crease: 34, archSquare: 2.0 } },
+};
+
+export const PURPOSES = {
+  civilian: { label: 'Civilian' }, taxi: { label: 'Taxi' }, police: { label: 'Police' }, rescue: { label: 'Rescue' }, expedition: { label: 'Expedition' }, rally: { label: 'Rally' },
+};
+
+export const PAINTS = {
+  '60s': ['#9fb9b0', '#c9b98f', '#7a1f22', '#e4dcc8', '#3f5a73', '#5b6b4d'],
+  '70s': ['#b5561f', '#c79a2e', '#5e6a35', '#6d3322', '#d8cfb4', '#2f5a6a'],
+  '80s': ['#8f1d1f', '#c9ccce', '#23395a', '#4a4d50', '#d9d4c4', '#5a2c33'],
+  '90s': ['#1f4a4c', '#6b1a2b', '#2b3f78', '#a9adb0', '#27402f', '#5c4a72'],
+  '2000s': ['#8d949a', '#1b2a49', '#7d1a1c', '#2a2c2f', '#a8a18e', '#35556e'],
+  modern: ['#d5d8d9', '#23282d', '#8c1c1f', '#1f4470', '#59636a', '#4d5547'],
+};
+
+/** Ranges for the sliders and for `surprise`. [group, key, label, min, max, step] */
+export const CONTROLS = [
+  ['Size', 'length', 'Length', 2.9, 6, 0.01], ['Size', 'width', 'Width', 1.35, 2.15, 0.01], ['Size', 'height', 'Height', 1.1, 2.6, 0.01], ['Size', 'wheelbase', 'Wheelbase', 1.8, 3.9, 0.01], ['Size', 'frontOverhang', 'Front overhang', 0.55, 1.15, 0.01], ['Size', 'clearance', 'Ground clearance', 0.1, 0.5, 0.005],
+  ['Nose and hood', 'noseY', 'Nose height', 0.55, 1.35, 0.005], ['Nose and hood', 'cowlY', 'Base of screen', 0.75, 1.5, 0.005], ['Nose and hood', 'noseLean', 'Nose lean', -0.1, 0.25, 0.005], ['Nose and hood', 'noseRound', 'Nose rounding', 0, 0.15, 0.005], ['Nose and hood', 'noseBow', 'Nose bow (from above)', 0, 0.25, 0.005], ['Nose and hood', 'noseCorner', 'Nose corner radius', 0.06, 0.4, 0.005], ['Nose and hood', 'hoodArc', 'Hood arc', 0, 0.45, 0.01], ['Nose and hood', 'hoodCrown', 'Hood crown', 0, 0.08, 0.002], ['Nose and hood', 'hoodPeak', 'Fender peaks', 0, 0.04, 0.001], ['Nose and hood', 'hoodDome', 'Power bulge', 0, 0.06, 0.001],
+  ['Cabin', 'screenBase', 'Windscreen position', -0.2, 0.9, 0.01], ['Cabin', 'screenRun', 'Windscreen rake', 0.05, 1.1, 0.01], ['Cabin', 'rearBase', 'Rear pillar position', -0.4, 1.3, 0.01], ['Cabin', 'rearRun', 'Rear screen rake', 0, 1.2, 0.01], ['Cabin', 'pillarB', 'Middle pillar', -0.9, 0.6, 0.01], ['Cabin', 'roofPeak', 'Roof high point', 0.2, 0.8, 0.01], ['Cabin', 'roofDropR', 'Roof fall at rear', 0, 0.25, 0.005], ['Cabin', 'tumblehome', 'Glass lean-in', 0.08, 0.42, 0.005], ['Cabin', 'pillarW', 'Pillar thickness', 0.02, 0.1, 0.002],
+  ['Cabin', 'cab', 'Cab length (pickup)', 1.15, 2.1, 0.01],
+  ['Tail', 'tailY', 'Tail height', 0.7, 1.5, 0.005], ['Tail', 'beltRearY', 'Rear window line', 0.75, 1.5, 0.005], ['Tail', 'tailLean', 'Tail lean', -0.05, 0.25, 0.005], ['Tail', 'tailCorner', 'Tail corner radius', 0.06, 0.4, 0.005],
+  ['Flanks', 'charY', 'Character line height', 0.6, 1.15, 0.005], ['Flanks', 'charRise', 'Character line rise', -0.1, 0.12, 0.005], ['Flanks', 'scallop', 'Flank hollow', 0, 0.05, 0.001], ['Flanks', 'shoulderIn', 'Shoulder width', 0.01, 0.13, 0.002], ['Flanks', 'shoulderH', 'Shoulder softness', 0.02, 0.14, 0.002], ['Flanks', 'frontTaper', 'Front taper', 0, 0.2, 0.005], ['Flanks', 'rearTaper', 'Rear taper', 0, 0.2, 0.005], ['Flanks', 'sillTuck', 'Sill tuck', 0, 0.14, 0.002],
+  ['Wheels', 'wheelRadius', 'Wheel radius', 0.22, 0.5, 0.005], ['Wheels', 'tyreWidth', 'Tyre width', 0.13, 0.36, 0.005], ['Wheels', 'archGap', 'Arch gap', 0.02, 0.16, 0.005], ['Wheels', 'archSquare', 'Arch squareness', 1.9, 4.5, 0.05], ['Wheels', 'flareFront', 'Front flare', 0, 0.09, 0.002], ['Wheels', 'flareRear', 'Rear flare', 0, 0.09, 0.002], ['Wheels', 'wheelInset', 'Wheel inset', -0.03, 0.1, 0.005],
+  ['Face', 'lampBottom', 'Lamp bottom', 0.4, 1.1, 0.005], ['Face', 'lampTop', 'Lamp top', 0.5, 1.25, 0.005], ['Face', 'lampInner', 'Lamp inner edge', 0.3, 0.8, 0.01], ['Face', 'bumperTop', 'Bumper height', 0.36, 0.85, 0.005], ['Face', 'tailLampBottom', 'Tail lamp bottom', 0.45, 1.2, 0.005], ['Face', 'tailLampTop', 'Tail lamp top', 0.6, 1.4, 0.005], ['Face', 'tailLampInner', 'Tail lamp inner edge', 0.3, 0.85, 0.01],
+];
+export const OPTIONS = {
+  lamps: { rect: 'Rectangular', round: 'Single round', twin: 'Twin round', swept: 'Projector', slim: 'Slim LED' },
+  grille: { bars: 'Bars', mesh: 'Fine bars', big: 'Large', none: 'None' },
+  bumper: { blade: 'Chrome blade', plastic: 'Plastic', body: 'Body colour', steel: 'Steel beam' },
+  rim: { hubcap: 'Hubcap', steel: 'Steel', cover: 'Plastic cover', five: 'Five spoke', ten: 'Ten spoke', blade: 'Bladed', offroad: 'Off-road' },
+  trim: { Chrome: 'Chrome', Trim: 'Black' },
+  mirror: { round: 'Round', box: 'Box', pod: 'Pod', none: 'None' },
+};
+
+export function rng(seed) { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+/** recipe {type, era, purpose, seed, set, paint} -> every number and choice the kernel needs. Seed 0 = the pure preset. */
+export function design(recipe) {
+  const { type, era, purpose = 'civilian', seed = 0, set = {} } = recipe;
+  const E = ERAS[era], d = { ...base, ...TYPES[type] };
+  const T = TYPES[type], stiff = type === 'offroader' ? 0.3 : type === 'van' || type === 'pickup' ? 0.5 : 1;
+  for (const [k, v] of Object.entries(E.add)) d[k] += v * (/Corner|Bow|Lean|Round|Run|Y$|tumble|shoulder/.test(k) ? stiff : 1);
+  Object.assign(d, E.set);
+  if (T.cladding && !/60|70/.test(era)) d.cladding = true;
+  if ((type === 'offroader' || type === 'pickup') && !/modern|2000|90/.test(era)) d.bumper = type === 'offroader' ? 'steel' : d.bumper;
+  if (type === 'offroader') { d.rim = 'offroad'; d.lamps = /modern|2000/.test(era) ? 'round' : 'round'; d.lampWrap = 0; }
+  if (purpose === 'expedition' || purpose === 'rally') { d.clearance += 0.05; d.archGap += 0.015; d.rim = purpose === 'rally' ? 'five' : 'offroad'; for (const k of ['height', 'noseY', 'cowlY', 'beltRearY', 'tailY', 'charY', 'lampTop', 'lampBottom', 'bumperTop', 'tailLampTop', 'tailLampBottom', 'rearBumperTop']) d[k] += 0.04; }
+  if (purpose === 'police' || purpose === 'taxi') d.rim = /60|70|80/.test(era) ? 'steel' : d.rim;
+  if (seed) {
+    const r = rng(seed);
+    for (const [, k, , lo, hi] of CONTROLS) {
+      if (d[k] === undefined) continue;
+      const amount = /length|width|height|wheelbase|clearance|Radius|Overhang/.test(k) ? 0.022 : /Lamp|lamp|bumper|Y$/.test(k) ? 0.018 : 0.075;
+      d[k] = Math.min(hi, Math.max(lo, d[k] + (r() + r() - 1) * (hi - lo) * amount));
+    }
+  }
+  Object.assign(d, set);
+  // keep it physically possible, whatever the sliders say
+  const c = (k, lo, hi) => { d[k] = Math.min(Math.max(d[k], lo), Math.max(lo, hi)); };
+  const Ra = d.wheelRadius + d.archGap + Math.max(0.015, d.archLip);
+  d.archLip = Math.max(0.015, d.archLip); d.noseBow = Math.max(0.01, d.noseBow); d.tailBow = Math.max(0.005, d.tailBow); d.screenBow = Math.max(0.02, d.screenBow);
+  d.noseCorner = Math.max(0.06, d.noseCorner); d.tailCorner = Math.max(0.06, d.tailCorner); d.roofCrown = Math.max(0.012, d.roofCrown);
+  if (T.cab) { c('cab', 1.15, 2.1); d.length = Math.max(d.length, 4.1); } else delete d.cab;
+  d.length = Math.max(d.length, Ra * 4 + 1.45);
+  c('frontOverhang', Ra + d.noseBow + 0.14, d.length * 0.35); c('wheelbase', T.cab ? d.screenBase + d.cab + Ra + 0.1 : Ra * 2 + 1.0, d.length - d.frontOverhang - Ra - d.tailBow - 0.13);
+  // never lower than a cabin over the wheel arches allows
+  d.height = Math.max(d.height, d.wheelRadius * 2 + d.archGap + 0.5);
+  c('cowlY', d.wheelRadius * 2 + d.archGap + 0.1, d.height - 0.32); c('beltRearY', d.wheelRadius * 2 + d.archGap + 0.1, d.height - 0.32);
+  c('noseY', d.wheelRadius * 2 + 0.03, d.cowlY + 0.03); c('tailY', d.wheelRadius * 2 + 0.05, d.height - 0.1);
+  c('lampTop', 0.4, d.noseY - 0.045); c('lampBottom', d.clearance + 0.2, d.lampTop - 0.06); c('bumperTop', d.clearance + 0.14, d.lampBottom - 0.025);
+  c('tailLampTop', 0.5, d.tailY - 0.05); c('tailLampBottom', d.clearance + 0.2, d.tailLampTop - 0.06); c('rearBumperTop', d.clearance + 0.14, d.tailLampBottom - 0.025);
+  c('charY', d.wheelRadius * 2 + d.archGap + 0.03, Math.min(d.cowlY, d.beltRearY) - 0.08);
+  const zR = d.length / 2 - d.frontOverhang - d.wheelbase; c('rearBase', -0.4, d.length / 2 + zR - 0.06);
+  d.paint = recipe.paint ?? PAINTS[era][seed ? Math.floor(rng(seed + 77)() * 6) : Object.keys(TYPES).indexOf(type) % 6];
+  d.purpose = purpose; d.type = type; d.era = era;
+  return d;
+}

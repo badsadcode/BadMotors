@@ -1,0 +1,124 @@
+/** The workshop: a recipe goes in, a car comes out. All state is the recipe; everything on screen is derived from it. */
+import { THREE, studio, materials, toScene } from './view.js';
+import { buildCar } from './core/car.js'; import { toGLB } from './core/glb.js';
+import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS } from './core/presets.js';
+const $ = (id) => document.getElementById(id), copy = (x) => JSON.parse(JSON.stringify(x));
+const KEY = 'badmotors.recipe'; const START = { type: 'sedan', era: '70s', purpose: 'civilian', seed: 0, set: {} };
+
+/** Accept only what we know, so a pasted recipe can't break the page. */
+function clean(r) {
+  if (!r || typeof r !== 'object' || !TYPES[r.type] || !ERAS[r.era]) throw new Error('That is not a BadMotors recipe: it needs a known type and era.');
+  const o = { type: r.type, era: r.era, purpose: PURPOSES[r.purpose] ? r.purpose : 'civilian', seed: Math.max(0, Math.floor(+r.seed || 0)), set: {} };
+  if (/^#[0-9a-f]{6}$/i.test(r.paint)) o.paint = r.paint;
+  for (const [, k] of CONTROLS) if (Number.isFinite(r.set?.[k])) o.set[k] = r.set[k];
+  for (const k in OPTIONS) if (Object.hasOwn(OPTIONS[k], r.set?.[k] ?? '')) o.set[k] = r.set[k];
+  return o;
+}
+let recipe = START; try { recipe = clean(JSON.parse(localStorage.getItem(KEY))); } catch { /* first visit */ }
+let past = [], future = [], car, scene3, open = 0, openTo = 0, show = { open: false, wire: false, parts: false, lights: false };
+
+// ---- stage ----------------------------------------------------------------------------------------------------
+const canvas = $('view'), R = new THREE.WebGLRenderer({ canvas, antialias: true });
+R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.95; R.setPixelRatio(Math.min(devicePixelRatio, 2));
+const S = new THREE.Scene(); S.background = new THREE.Color('#aeb2b0'); S.fog = new THREE.Fog('#aeb2b0', 14, 34); S.environment = studio(R);
+const sun = new THREE.DirectionalLight('#fff6e8', 2); sun.position.set(4, 7, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.015; S.add(sun);
+const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: '#868b88', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
+const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 80), orbit = { yaw: 0.7, pitch: 0.24, dist: 8.2 }, mats = {};
+const VIEWS = { Front: [0.7, 0.24], Side: [Math.PI / 2, 0.06], Rear: [2.45, 0.28], 'Head on': [0, 0.08], Tail: [Math.PI, 0.08], Top: [Math.PI / 2, 1.5] };
+let queued = false; const draw = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
+function frame() {
+  queued = false;
+  if (open !== openTo) { const still = matchMedia('(prefers-reduced-motion:reduce)').matches; open = still || Math.abs(openTo - open) < 0.02 ? openTo : open + (openTo - open) * 0.16; pose(); draw(); }
+  const h = car ? car.design.height * 0.45 : 0.6, c = Math.cos(orbit.pitch), k = orbit.dist * Math.max(1, 1.25 / cam.aspect);
+  cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k); cam.position.y = Math.max(0.12, cam.position.y); cam.lookAt(0, h, 0); R.render(S, cam);
+}
+function pose() {
+  if (!scene3) return; const a = new THREE.Vector3();
+  for (const n of car.nodes) {
+    const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
+    if (n.hinge) o.quaternion.setFromAxisAngle(a.set(...n.hinge.axis), n.hinge.max * open);
+    o.position.set(n.pivot[0] - pp[0], n.pivot[1] - pp[1], n.pivot[2] - pp[2]);
+    if (show.parts && n.parent === 'Body') { // exploded: push each part away from the middle of the car
+      const g = o.userData.mid ??= new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); const s = n.name.startsWith('Kit') ? [0, 0.5, 0] : /Engine|Battery|Hood|Seat|Steering|Windshield|Trunk|RearW/.test(n.name) ? [g.x * 0.3, /Hood|Trunk|Wind|RearW/.test(n.name) ? 0.55 : 0.95, g.z * 0.3] : [Math.sign(g.x) * (Math.abs(g.x) > 0.3 ? 0.55 : 0), 0, /Bumper|light|Grille/.test(n.name) ? Math.sign(g.z) * 0.55 : 0];
+      o.position.x += s[0]; o.position.y += s[1]; o.position.z += s[2];
+    }
+  }
+}
+new ResizeObserver(() => { const b = $('stage').getBoundingClientRect(); R.setSize(b.width, b.height, false); cam.aspect = b.width / b.height; cam.updateProjectionMatrix(); draw(); }).observe($('stage'));
+const fingers = new Map(); let pinch = 0;
+canvas.onpointerdown = (e) => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); pinch = 0; };
+canvas.onpointerup = canvas.onpointercancel = (e) => { fingers.delete(e.pointerId); pinch = 0; };
+canvas.onpointermove = (e) => {
+  const p = fingers.get(e.pointerId); if (!p) return;
+  if (fingers.size === 1) { orbit.yaw -= (e.clientX - p[0]) * 0.007; orbit.pitch = Math.max(-0.1, Math.min(1.5, orbit.pitch + (e.clientY - p[1]) * 0.006)); }
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d); pinch = d; } draw();
+};
+const zoom = (f) => { orbit.dist = Math.max(2.5, Math.min(18, orbit.dist * f)); draw(); };
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.deltaY * 0.001)); }, { passive: false });
+
+// ---- build ----------------------------------------------------------------------------------------------------
+function build() {
+  try { car = buildCar({ ...recipe, lod: +$('lod').value }); } catch (e) { console.error(e); say('This combination could not be built: ' + e.message); return; }
+  if (scene3) { S.remove(scene3.root); scene3.root.traverse((o) => { o.geometry?.dispose(); if (o.isLineSegments) o.material.dispose(); }); }
+  materials(car, mats); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose();
+  const d = car.design; $('stats').textContent = `${car.stats.tris.toLocaleString('en')} triangles, ${car.stats.nodes} parts, ${d.length.toFixed(2)} × ${d.width.toFixed(2)} × ${d.height.toFixed(2)} m`; draw();
+}
+const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; };
+const wires = () => scene3.root.traverse((o) => { if (o.isMesh && !o.userData.w) { o.userData.w = 1; o.add(new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry), new THREE.LineBasicMaterial({ color: '#000', transparent: true, opacity: 0.4 }))); } });
+let timer; const later = () => { clearTimeout(timer); timer = setTimeout(build, 12); };
+const say = (t) => { $('msg').textContent = t; };
+const store = () => { try { localStorage.setItem(KEY, JSON.stringify(recipe)); } catch { /* private window */ } };
+/** Every change goes through here. While a slider is dragged, only its first step lands in the undo list. */
+let group = null; function change(fn, tag = null) { if (!tag || tag !== group) { past.push(copy(recipe)); if (past.length > 200) past.shift(); future = []; } group = tag; recipe = copy(recipe); fn(recipe); store(); later(); clearTimeout(change.t); if (tag) { sync(tag); } else { build(); sync(); } }
+const step = (from, to) => { if (!from.length) return; to.push(copy(recipe)); recipe = from.pop(); group = null; store(); build(); sync(); };
+
+// ---- controls -------------------------------------------------------------------------------------------------
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const chips = [], picker = (title, table, key) => { const box = el('div', { className: 'set' }); for (const [id, v] of Object.entries(table)) { const b = el('button', { textContent: v.label, onclick: () => change((r) => { r[key] = id; if (key !== 'purpose') { r.set = {}; delete r.paint; } }) }); chips.push([b, key, id]); box.append(b); } $('picks').append(el('fieldset', {}, el('legend', { textContent: title }), box)); };
+picker('Body', TYPES, 'type'); picker('Era', ERAS, 'era'); picker('Job', PURPOSES, 'purpose');
+const selects = Object.entries({ lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', rim: 'Wheels', trim: 'Trim', mirror: 'Mirrors' }).map(([k, name]) => { const s = el('select', { id: 'o-' + k, onchange: () => change((r) => { r.set[k] = s.value; }) }, ...Object.entries(OPTIONS[k]).map(([v, t]) => el('option', { value: v, textContent: t }))); $('options').append(el('label', { textContent: name }, s)); return [k, s]; });
+const rows = [], groups = {};
+for (const [g, k, name, lo, hi, st] of CONTROLS) {
+  const box = groups[g] ??= $('sliders').appendChild(el('details', { open: g === 'Size' }, el('summary', { textContent: g })));
+  const put = (v) => { if (Number.isFinite(v)) change((r) => { r.set[k] = v; }, k); };
+  const range = el('input', { type: 'range', min: lo, max: hi, step: st, id: 's-' + k, oninput: () => put(+range.value), onchange: () => { group = null; sync(); } }), num = el('input', { type: 'number', step: st, min: lo, max: hi, id: 'n-' + k, onchange: () => { put(Math.min(hi, Math.max(lo, parseFloat(num.value)))); group = null; sync(); } });
+  num.setAttribute('aria-label', name + ' in metres');
+  const label = el('label', { htmlFor: 's-' + k, textContent: name, title: 'Double-click to reset', ondblclick: () => k in recipe.set && change((r) => { delete r.set[k]; }) });
+  const row = el('div', { className: 's' }, label, num, range); box.append(row); rows.push([k, row, range, num]);
+}
+$('sliders').append(el('button', { id: 'reset', textContent: 'Reset all sliders and parts', onclick: () => change((r) => { r.set = {}; }) }));
+function sync(skip) {
+  for (const [b, k, id] of chips) b.setAttribute('aria-pressed', recipe[k] === id);
+  const d = car?.design ?? {};
+  for (const [k, row, range, num] of rows) { row.hidden = !(k in d); row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); }
+  for (const [k, s] of selects) s.value = d[k]; $('seed').value = recipe.seed; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
+  if (skip) return;
+  const box = el('div', { className: 'set' }); for (const c of PAINTS[recipe.era]) { const b = el('button', { className: 'sw', title: c, onclick: () => change((r) => { r.paint = c; }) }); b.style.background = c; b.setAttribute('aria-label', 'Paint ' + c); b.setAttribute('aria-pressed', car?.colors.Paint === c); box.append(b); }
+  const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: () => { group = null; sync(); } }); own.setAttribute('aria-label', 'Own colour'); box.append(own);
+  $('paint').replaceChildren(el('fieldset', {}, el('legend', { textContent: 'Paint' }), box));
+}
+$('seed').onchange = () => change((r) => { r.seed = Math.max(0, Math.floor(+$('seed').value || 0)); });
+$('dice').onclick = () => change((r) => { const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }; r.type = any(TYPES); r.era = any(ERAS); r.purpose = Math.random() < 0.7 ? 'civilian' : any(PURPOSES); r.seed = 1 + Math.floor(Math.random() * 9999); r.set = {}; delete r.paint; });
+$('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/TEXTAREA/.test(e.target.tagName)) { e.preventDefault(); e.shiftKey ? step(future, past) : step(past, future); } });
+for (const [name, v] of Object.entries(VIEWS)) $('views').append(el('button', { textContent: name, onclick: () => { [orbit.yaw, orbit.pitch] = v; draw(); } }));
+for (const [k, name] of Object.entries({ open: 'Open doors', parts: 'Pull apart', wire: 'Wireframe', lights: 'Lights on' })) { const b = el('button', { textContent: name, onclick: () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); if (k === 'open') openTo = show.open ? 1 : 0; else if (k === 'lights') lights(); else build(); draw(); } }); b.setAttribute('aria-pressed', false); $('show').append(b); }
+
+// ---- in and out -----------------------------------------------------------------------------------------------
+$('lod').onchange = build;
+$('recipe').onclick = async () => { const t = JSON.stringify(recipe); try { await navigator.clipboard.writeText(t); say('Recipe copied.'); } catch { $('paste').hidden = false; $('json').value = t; $('json').select(); say('Copy the recipe from the box below.'); } };
+$('load').onclick = () => { $('paste').hidden = !$('paste').hidden; if (!$('paste').hidden) $('json').focus(); };
+$('apply').onclick = () => { try { const r = clean(JSON.parse($('json').value)); change((o) => { for (const k in o) delete o[k]; Object.assign(o, r); }); $('paste').hidden = true; say('Built from the recipe.'); } catch (e) { say(e instanceof SyntaxError ? 'That is not valid JSON.' : e.message); } };
+const inFrame = !!self.claude?.use;
+$('glb').onclick = async () => {
+  const lod = +$('lod').value, filename = `${recipe.type}_${recipe.era}_${recipe.seed}${lod ? '_lod' + lod : ''}.glb`;
+  try {
+    const data = new Blob([toGLB(buildCar({ ...recipe, lod }))], { type: 'model/gltf-binary' });
+    if (inFrame) { say('Preparing the file…'); const dl = await claude.use('downloads'); if (!dl) { say('Downloads are not available in this view. Copy the recipe instead.'); return; } await dl.save({ filename, data }); }
+    else { const a = el('a', { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    say(`${filename}, ${(data.size / 1024).toFixed(0)} KB.`);
+  } catch (e) { say('The export did not go through: ' + (e?.message ?? e)); }
+};
+build(); sync();
+window.claude?.hot?.snapshot(() => ({ recipe })); window.claude?.hot?.ready?.((d) => { if (d?.recipe) { try { recipe = clean(d.recipe); build(); sync(); } catch { /* keep the saved one */ } } });
