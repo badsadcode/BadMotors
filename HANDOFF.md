@@ -86,6 +86,5 @@ Interiors coloured by era, a train builder, buses, semi-trailers, excavators and
 
 ## Elsewhere
 
-- The web version is a private artifact, "BadMotors car builder": https://claude.ai/artifact/X8NsrQ6svPoug22V8tJo7T. It matches `a8e76ba` (version `1797973178-553f`), so it still has the old layout, and doesn't follow the repository by itself.
-- The garage in the web version lives in the browser and doesn't move to the app. Save those vehicles as GLB, or copy their recipes, and open them in the app.
+- There is no online version any more: Tom had it deleted on 22 December 2026. The Windows app and the command line are what counts; `dist/BadMotors.html` is still made on the way to the app.
 - Not in the repository: `dist/` and `tools/out/`. Both can be made again.
