@@ -244,7 +244,7 @@ export function buildCar(recipe) {
       claim(M.box(add([x, seatH + 0.04 + hTop / 2, z - 0.26], [0, 0, -tilt * hTop * 0.4]), [wd * 0.96, hTop, 0.13], 'Interior', {}, { chamfer: 0.06, frame: fr }), name);
     };
     seat(bx, zs, 0.5, 'Seat_FL'); seat(-bx, zs, 0.5, 'Seat_FR');
-    if (!isVan && !isPickup) seat(0, Math.max(zs - 0.82, Z.R + (hatch ? 0.32 : 0.42)), w * 1.75, 'Seat_Rear', 0.5);
+    if (!isVan && !isPickup) seat(0, Math.max(zs - 0.82, Z.R + (hatch ? 0.32 : 0.42)), Math.min(w * 1.75, S.wellX * 2 - 0.03), 'Seat_Rear', 0.5);
     const sw = [bx, d.cowlY - 0.03, dz - 0.27]; node('SteeringWheel', 'Body', sw, { part: 'steering' });
     if (lod.detail > 1) {
       const ax = norm([0, 0.42, -1]), u = [1, 0, 0], v = cross(ax, u), ring = (r, o, n = 12) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return M.loose(add(sw, add(mul(ax, o), add(mul(u, Math.cos(a) * r), mul(v, Math.sin(a) * r))))); });
@@ -329,10 +329,16 @@ export function buildCar(recipe) {
   const isDoor = (f) => /^Door_[FR]/.test(f.part ?? '');
   if (d.purpose === 'taxi') { colors.Paint = recipe.paint ?? { '60s': '#22292b', '70s': '#d9a514', '80s': '#e0ce9d', '90s': '#e8b80f', '2000s': '#e8b80f', modern: '#f0c419' }[d.era]; const k = kit('Kit_TaxiSign'); claim(M.box([0, top + 0.075, zr], [0.42, 0.13, 0.15], 'Paint2', {}, { chamfer: 0.03 }), k); claim(M.box([0, top + 0.008, zr], [0.46, 0.03, 0.18], 'Trim', {}), k); }
   if (d.purpose === 'police') {
-    colors.Paint = recipe.paint ?? { '60s': '#1c2730', '70s': '#23405c', '80s': '#17191b', '90s': '#1d2c50', '2000s': '#17191b', modern: '#1b2a45' }[d.era]; twoTone((f) => isDoor(f) && (f.tag.patch === 'band' || f.tag.chart === 'other')); const k = kit('Kit_Lightbar');
-    if (/60|70/.test(d.era)) { claim(M.box([0, top + 0.02, zr], [0.24, 0.05, 0.24], 'Trim', {}, { chamfer: 0.02 }), k); claim(M.box([0, top + 0.105, zr], [0.15, 0.13, 0.15], 'LightBeacon', {}, { chamfer: 0.035 }), k); }
+    colors.Paint = recipe.paint ?? { '60s': '#1c2730', '70s': '#23405c', '80s': '#17191b', '90s': '#1d2c50', '2000s': '#17191b', modern: '#1b2a45' }[d.era]; const k = kit('Kit_Lightbar'), big = d.type === 'fullsize' && /60|70/.test(d.era);
+    if (big) { colors.Paint = recipe.paint ?? '#1b2925'; colors.LightBeacon = '#c4161a'; twoTone((f) => f.tag.patch === 'roof' || f.tag.patch === 'side'); } // white top, dark flanks
+    else twoTone((f) => isDoor(f) && (f.tag.patch === 'band' || f.tag.chart === 'other'));
+    if (big) { // one tall beacon and four small lamps on a cross bar
+      claim(M.box([0, top + 0.075, zr], [rw * 1.7, 0.025, 0.05], 'Trim', {}), k); for (const m of [1, -1]) claim(M.box([m * rw * 0.68, top + 0.035, zr], [0.03, 0.08, 0.05], 'Trim', {}), k);
+      claim(M.box([0, top + 0.12, zr], [0.21, 0.08, 0.21], 'Chrome', {}, { chamfer: 0.03 }), k); claim(M.box([0, top + 0.235, zr], [0.18, 0.16, 0.18], 'LightBeacon', {}, { chamfer: 0.045 }), k);
+      for (const x of [-0.75, -0.42, 0.42, 0.75]) disc({ p: [x * rw, top + 0.14, zr + 0.035], n: [0, 0, 1] }, 0.055, 'LightTail', k, 0.03, 'Chrome');
+    } else if (/60|70/.test(d.era)) { claim(M.box([0, top + 0.02, zr], [0.24, 0.05, 0.24], 'Trim', {}, { chamfer: 0.02 }), k); claim(M.box([0, top + 0.105, zr], [0.15, 0.13, 0.15], 'LightBeacon', {}, { chamfer: 0.035 }), k); }
     else { claim(M.box([0, top + 0.04, zr], [rw * 1.72, 0.035, 0.2], 'Trim', {}), k); for (const [m, mat] of [[1, 'LightTail'], [-1, 'LightBeacon']]) claim(M.box([m * rw * 0.47, top + 0.1, zr], [rw * 0.72, 0.085, 0.2], mat, {}, { chamfer: 0.025 }), k); claim(M.box([0, top + 0.1, zr], [rw * 0.2, 0.07, 0.18], 'Chrome', {}, { chamfer: 0.015 }), k); }
-    if (lod.detail) pushBar(0.5);
+    if (lod.detail) pushBar(0.5, !big);
   }
   if (d.purpose === 'rescue') { colors.Paint = recipe.paint ?? '#b3171a'; twoTone((f) => f.tag.patch === 'band' && f.tag.j === 2 && f.tag.i >= X.archF && f.tag.i < X.tailEnd); const k = kit('Kit_Lightbar'); for (const m of [1, -1]) { claim(M.box([m * rw * 0.55, top + 0.07, zr], [0.24, 0.1, 0.16], 'LightBeacon', {}, { chamfer: 0.03 }), k); } claim(M.box([0, top + 0.02, zr], [rw * 1.5, 0.03, 0.16], 'Trim', {}), k); }
   if (d.purpose === 'expedition') {
@@ -350,10 +356,10 @@ export function buildCar(recipe) {
     claim(M.box([0, q.p[1] - 0.09, Z.nose + 0.04], [1.1, 0.03, 0.05], 'Trim', {}), k); if (!isVan) claim(M.box([0, S.roofY(Z.RF - 0.25) + 0.03, Z.RF - 0.3], [0.36, 0.09, 0.3], 'Paint', {}, { chamfer: 0.03, taper: 0.85 }), k);
     for (const [zc] of [[Z.F], [Z.R]]) for (const m of [1, -1]) claim(M.box([m * (d.width / 2 - 0.13), d.clearance - 0.03, zc - d.wheelRadius - d.archGap - 0.04], [0.22, 0.26, 0.012], 'Rubber', {}), k);
   }
-  function pushBar(wf) {
+  function pushBar(wf, rails = true) {
     const k = kit('Kit_PushBar'), z = Z.nose + 0.13, y0 = d.clearance + 0.08, y1 = d.lampTop, w = d.width * wf / 2;
     for (const m of [1, -1]) { claim(M.box([m * w * 0.62, (y0 + y1) / 2, z], [0.05, y1 - y0, 0.06], 'Trim', {}, { chamfer: 0.01 }), k); claim(M.box([m * w * 0.62, y0 + 0.1, z - 0.13], [0.05, 0.08, 0.22], 'Trim', {}), k); }
-    for (const t of [0.25, 0.62, 0.97]) claim(M.box([0, lerp(y0, y1, t), z + 0.01], [w * 2 * (t > 0.9 ? 0.8 : 1), 0.05, 0.05], 'Trim', {}, { chamfer: 0.012 }), k);
+    if (rails) for (const t of [0.25, 0.62, 0.97]) claim(M.box([0, lerp(y0, y1, t), z + 0.01], [w * 2 * (t > 0.9 ? 0.8 : 1), 0.05, 0.05], 'Trim', {}, { chamfer: 0.012 }), k);
   }
 
   if (!lod.open) for (const f of M.f) if (f.mat === 'Glass') f.mat = 'GlassDark'; // nothing behind it on the far LODs

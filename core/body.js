@@ -35,6 +35,7 @@ const lin = (xs, ys, x) => {
 
 export const ROWS = 7; // 0 bottom, 1 sill top / arch lip, 2 bumper top, 3 lamp bottom, 4 character line = lamp top, 5 shoulder, 6 edge
 
+const LEAN_FROM = 0.95, LEAN_POW = 2.5; // lines stay upright until almost the top of the arch, then lean. Lower either and the skin folds above the wheels (test/folds)
 export function buildSkin(d, lod) {
   const mesh = new Mesh();
   const NA = lod.arch, CS = lod.corner;
@@ -115,15 +116,16 @@ export function buildSkin(d, lod) {
   idx.noseCorner = 4 + CS / 2; idx.noseEnd = cols.length - 1;
   const arch = (zc) => { const a = cols.length; for (let i = 0; i <= NA; i++) cols.push({ arch: zc, i }); return a; };
   idx.archF = arch(zF); idx.A = cols.length - 1;
-  const doorF = zF - Ra - lip - 0.07, doorE = zR + Ra + lip + (d.cab ? 0 : 0.06);
+  const doorF = Math.min(zF - Ra - lip - 0.07, zA + 0.1), doorE = zR + Ra + lip + (d.cab ? 0 : 0.06);
   const lastDoor = d.cab ? zC + 0.13 : doorE;
   const zB = d.doors === 0 ? lerp(doorF, lastDoor, 0.5) : d.cab ? lastDoor + 0.07 : clamp(d.pillarB, lastDoor + 0.25, doorF - 0.5);
   const side = (z, top = z) => cols.push({ z, top }) - 1;
   idx.doorF = side(doorF, Math.min(doorF + 0.02, zA - 0.05));
   side(lerp(doorF, zB, 0.5));
   idx.B = side(zB);
-  side(lerp(zB, lastDoor, 0.5), lerp(zB, lastDoor - d.doorLean, 0.5));
-  idx.doorE = side(lastDoor, Math.max(lastDoor - d.doorLean, zC + 0.09));
+  const doorTop = Math.max(lastDoor - d.doorLean, zC + 0.09);
+  side(lerp(zB, lastDoor, 0.5), lerp(zB, doorTop, 0.5));
+  idx.doorE = side(lastDoor, doorTop);
   if (d.cab) { idx.C = side(zC); side(lerp(zC, zR + Ra + lip, 0.6)); }
   idx.archR = arch(zR); const archEnd = cols.length - 1;
   if (idx.C === undefined) idx.C = d.shortDeck ? archEnd : idx.archR + Math.ceil(NA / 2);
@@ -146,12 +148,24 @@ export function buildSkin(d, lod) {
     return [halfW(z) - lin(ys, sideIn, y) + flare(z, y), y, z];
   };
   const superR = (a) => { const p = d.archSquare; return (Math.abs(Math.cos(a)) ** p + Math.abs(Math.sin(a)) ** p) ** (-1 / p); };
-  const onArch = (zc, rad, yEnd, i) => {
-    const a0 = Math.asin(clamp((yEnd - R) / rad, -0.95, 0.5)), a = lerp(a0, Math.PI - a0, i / NA);
+  const angleAt = (rad, yEnd) => Math.asin(clamp((yEnd - R) / rad, -0.95, 0.5));
+  /** Both rings of the arch share the inner ring's angles (`in0`), so the strip between them is never skewed. */
+  const onArch = (zc, rad, yEnd, i, in0) => {
+    const a0 = angleAt(rad, yEnd), low = Math.min(i, NA - i), even = lerp(in0, Math.PI / 2, (2 * low) / NA), h = low === 0 ? a0 : Math.max(even, a0 + 0.04 * low), a = i <= NA / 2 ? h : Math.PI - h;
     const below = a < 0 || a > Math.PI, k = below ? 1 : superR(a);
     if (below) return [zc + rad * Math.sign(Math.cos(a)), R + rad * Math.sin(a)]; // straight down under the hub
     return [zc + rad * k * Math.cos(a), R + Math.min(rad * k * Math.sin(a), rad * 1.0)];
   };
+
+  /** Keep a point at height y clear of the arch opening: nothing above a wheel may lean in before it has passed the lip. */
+  const clearOf = (zc, dir, z, y, gap) => {
+    const rad = Ra + lip, q = (y - R) / rad; if (q >= 1) return z;
+    const edge = zc + dir * (rad * (q <= 0 ? 1 : (1 - q ** d.archSquare) ** (1 / d.archSquare)) + gap);
+    return dir > 0 ? Math.max(z, edge) : Math.min(z, edge);
+  };
+  const doorGap = 0.06;
+  /** How far a line has moved from its foot to its place at the shoulder, by height alone. Every column shares it, so no two can cross. */
+  const lean = (y, top, from = 0) => { const at = (v) => { const t = clamp((v - R - LEAN_FROM * (Ra + lip)) / Math.max(0.05, top - R - LEAN_FROM * (Ra + lip)), 0, 1); return t ** LEAN_POW; }; const a = at(from); return clamp((at(y) - a) / Math.max(0.02, 1 - a), 0, 1); };
 
   const band = cols.map((c, ci) => {
     if (c.e) {
@@ -164,12 +178,13 @@ export function buildSkin(d, lod) {
     }
     const zt = topZ(ci), yTop = lines(zt);
     if (c.arch === undefined) return Array.from({ length: ROWS }, (_, r) => {
-      const s = smooth(0.25, 1, r / 6), z = lerp(c.z, zt, s);
+      const z0 = lerp(c.z, zt, r === 6 ? 1 : lean(lines(c.z)[r], yTop[6]));
+      const z = r === 6 ? z0 : clearOf(zF, -1, clearOf(zR, 1, z0, lines(z0)[r], doorGap), lines(z0)[r], doorGap);
       return sidePt(z, r === 6 ? yTop[6] : lines(z)[r]);
     });
     const endCol = c.i === 0 || c.i === NA, dir = c.i === 0 ? 1 : -1;
     const y1l = lines(c.arch)[1];
-    const [z0, yy0] = onArch(c.arch, Ra, y0, c.i), [z1, yy1] = onArch(c.arch, Ra + lip, Math.max(y1l, y0 + 0.02), c.i);
+    const in0 = angleAt(Ra, y0), [z0, yy0] = onArch(c.arch, Ra, y0, c.i, in0), [z1, yy1] = onArch(c.arch, Ra + lip, Math.max(y1l, y0 + 0.02), c.i, in0);
     const zb = endCol ? c.arch + dir * (Ra + lip + 0.025) : z1;
     return Array.from({ length: ROWS }, (_, r) => {
       if (r === 0) return sidePt(z0, yy0);
@@ -178,7 +193,8 @@ export function buildSkin(d, lod) {
       for (let k = 0; k < 3; k++) {
         const L = lines(r === 6 ? zt : z), c4 = Math.max(L[4], Math.min(yy1 + 0.05, L[6] - 0.05));
         y = r === 6 ? yTop[6] : r === 5 ? Math.max(L[5], lerp(c4, L[6], 0.4)) : r === 4 ? c4 : yy1 + (c4 - yy1) * clamp((L[r] - L[1]) / (L[4] - L[1]), 0, 1);
-        z = lerp(zb, zt, smooth(0, 1, (y - yy1) / Math.max(0.02, yTop[6] - yy1)));
+        z = lerp(zb, zt, lean(y, yTop[6], yy1));
+        if (r < 6) { const near = c.i < NA / 2 ? 1 : -1, k = Math.abs(1 - (2 * c.i) / NA); z = clearOf(c.arch, near, z, y, 0.025 * k); }
       }
       return sidePt(r === 6 ? zt : z, y);
     });

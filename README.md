@@ -1,11 +1,11 @@
 # BadMotors
 
-Low-poly, game-ready cars from sliders: 9 body types × 6 eras × 6 jobs. (Working title. Possibly BadChopShop's second engine.)
+Low-poly, game-ready cars from sliders: 10 body types × 6 eras × 6 jobs. (Working title. Possibly BadChopShop's second engine.)
 
 ```bash
 npm install
 npm start      # the builder, http://localhost:5180/
-npm test       # watertight, mirrored, in budget, slider torture test, Khronos validator
+npm test       # watertight, no folded skin, mirrored, in budget, slider torture test, Khronos validator
 npm run sheet -- tools/out/x.png "q:sedan:70s r:van:80s:rescue" 2    # contact sheet (needs Playwright)
 ```
 

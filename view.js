@@ -16,7 +16,7 @@ export function materials(car, cache = {}) {
   for (const [k, v] of Object.entries(MATS)) {
     cache[k] ??= new THREE.MeshPhysicalMaterial({ ...v, side: THREE.FrontSide });
   }
-  for (const [k, c] of Object.entries(car.colors ?? {})) cache[k].color.set(c);
+  for (const [k, c] of Object.entries(car.colors ?? {})) { cache[k].color.set(c); if (cache[k].emissiveIntensity && k.startsWith('Light')) cache[k].emissive.set(c); }
   return cache;
 }
 

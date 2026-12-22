@@ -20,7 +20,7 @@ export function toGLB(car, name = `${car.design.type}_${car.design.era}_${car.re
   const material = (k) => (matId[k] ??= (() => {
     const m = MATS[k], c = linear(car.colors[k] ?? m.color), out = { name: k, pbrMetallicRoughness: { baseColorFactor: [...c, m.opacity ?? 1], metallicFactor: m.metalness, roughnessFactor: m.roughness } };
     if (m.transparent) out.alphaMode = 'BLEND';
-    if (m.emissive) out.extras = { noor: { emissive_on: linear(m.emissive) } };
+    if (m.emissive) out.extras = { noor: { emissive_on: linear(car.colors[k] ?? m.emissive) } };
     if (m.clearcoat) out.extensions = { KHR_materials_clearcoat: { clearcoatFactor: 1, clearcoatRoughnessFactor: m.clearcoatRoughness } };
     return materials.push(out) - 1;
   })());
