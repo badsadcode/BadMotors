@@ -1,6 +1,6 @@
 # BadMotors
 
-Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 55 characters (muscle car, gangster sedan, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane, garbage truck, fire engine…) × 9 eras (1920s to modern) × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 3 buses (one bends in the middle, one runs on wires), 8 building and farm machines (excavator, bulldozer, wheel loader, steamroller, crawler crane, forklift, backhoe loader, tractor), a battle tank, an eight-wheeled carrier, a motorbike with or without a sidecar, 12 aircraft (light aircraft, airliner, business jet, crop duster, water bomber, jet fighter, propeller fighter, cargo plane, and a utility, rescue, attack and heavy-lift helicopter) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
+Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 70 characters (muscle car, fin cruiser, eighteen-wheeler, gangster sedan, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane, garbage truck, fire engine…) × 10 eras (1920s to modern) × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 3 buses (one bends in the middle, one runs on wires), 8 building and farm machines (excavator, bulldozer, wheel loader, steamroller, crawler crane, forklift, backhoe loader, tractor), a battle tank, an eight-wheeled carrier, a motorbike with or without a sidecar, 12 aircraft (light aircraft, airliner, business jet, crop duster, water bomber, jet fighter, propeller fighter, cargo plane, and a utility, rescue, attack and heavy-lift helicopter) 11 trailers (7 semi-trailers, and a small trailer, caravan, boat and car trailer for ordinary cars) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
 
 ```bash
 npm install
@@ -49,9 +49,12 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/hood.js` | What is pressed into a hood: spine, raised centre, ribs, dome, creases, vents, and the grille below the screen |
 | `core/vintage.js` | Old-timers: rounded fenders that stand free, running boards, headlamps on pods, a winch. Any type can have them (`wings: 'round'`, `lamps: 'pods'`) |
 | `core/prewar.js` | Cars of the 1920s and 1930s: long fenders, running boards, lamps on a bar, wooden and wire wheels, spares in the fenders |
+| `core/fifties.js` | The 1950s: tail fins, chrome spears along the flanks, covered rear wheels, bullets on the bumper |
 | `core/extras.js` | Construction only some cars have: bolt-on wings, open tub and roll bar, chassis with a cargo bed, box or tank, scoops, louvres, spoilers |
 | `core/loads.js`, `core/parts.js` | Truck gear (tipping body, drum, crane, fuel tanks, stacks, lockers) and what anything can carry (gravel, sand, coal, logs, crates, barrels, hay, containers) |
-| `core/fleet.js` | Rail vehicles, buses, machines and carts as data. **Add one here**, with a drawing in the next four files |
+| `core/rigs.js`, `core/trailers.js` | Truck tractors (`load: 'fifth'`: coupling plate, sleeper, chrome, a hitched trailer) and the semi-trailers they pull |
+| `core/hitched.js` | What an ordinary car pulls: small trailer, caravan, boat, car trailer |
+| `core/fleet.js` | Rail vehicles, buses, machines, trailers and carts as data. **Add one here**, with a drawing in the next four files (trailers: the two rows above) |
 | `core/rail.js`, `core/bus.js`, `core/machines.js`, `core/carts.js` | How they're built. `core/shell.js` makes the bodies: one skin from a cross-section and a row of bays, windows and doors cut out, lined with its own inside |
 | `core/pack.js` | Mesh to nodes, buffers, UVs and hull, for every vehicle |
 | `core/mesh.js` | Welded mesh, creased normals, inset, cut, sweep, lathe |
@@ -89,6 +92,7 @@ The others follow the same names. Wheels that fold away are joints, `Gear_N` and
 The cargo plane and the heavy-lift helicopter have a hold for cars. `Ramp` is a door that opens down to the ground, and `vehicle.hold` gives the floor's height, the clear width and height, and where the hold begins and ends (z, metres). Aircraft with a tail wheel are exported standing on it, nose up, with every axis turned to match.
 Building machines move at nodes with `marker: 'joint'`: `axis`, `min` and `max` from the exported pose, in radians, or in metres when `slide` is true (forks, a crane's hook). An excavator has `Swing` > `Boom` > `Arm` > `Bucket`, a bulldozer `Blade` and `Ripper`, a loader `Front` (it steers by bending) > `Lift` > `Bucket`, a steamroller `Yoke` > `Roll_Front`, a forklift `Mast` > `Mast_Inner` > `Carriage`, a crane `Swing` > `Boom` > `Hoist` > `Hook`. On the crane, `marker: 'hang'` means keep it upright, and `marker: 'stretch'` means scale the rope along Y until it reaches the node in `at`.
 Rams are `Cylinder_…` and `Rod_…` (the crane's stay ropes are `Stay_…`) with `marker: 'aim'` and `at`, the name of the other half: after every move turn both so they point at each other. `core/joints.js` shows how in a dozen lines. Sprockets and idlers spin; the tracks themselves are rigid.
+A lorry with a trailer bends the same way at its node `Trailer`, on the kingpin. Couplings have `marker: 'coupling'` and `couples`: `fifth wheel` on a tractor, `kingpin` on a semi-trailer, `ball` on what a car pulls; put one node's origin on the other's to hitch up. `vehicle.coupling` repeats the trailer's point. Kingpins sit 1.16 m up (a little more on big wheels), balls 0.43 m. Landing legs (`Leg_L/R`) and jockey wheels are separate parts, to lift or hide on the move. `vehicle.hold` on the low loader, car carrier and car trailer says where a car may stand.
 Rail vehicles stand on standard gauge with y = 0 at the top of the rail, so wheel flanges reach 3 cm below it. `Bogie_F`/`Bogie_R` turn into curves, `Axle_1`… roll,
 and the origins of `Coupler_F`/`Coupler_R` are where the neighbour's coupler goes. The track in the preview isn't exported.
 
@@ -113,7 +117,7 @@ A flat tyre is shaped into the wheel and marked `flat: true` in its `extras.noor
 ## Not done
 
 Tried in Godot (Baltic Drive), not in NoorEngine. With extreme sliders a very short car can squeeze its back seat out through the roof. A plain pickup's
-tailgate is a separate part but has no hinge. No road trailers for lorries,
+tailgate is a separate part but has no hinge. Cars have no tow ball,
 crash damage (dents), and nothing properly round (Beetle, 1950s bubbles): the skin likes a shoulder line. Truck beds are
 fixed boxes, so the closed cab is the only part with a lining. Mass figures are guesses from size.
 Rail vehicles, buses, machines and carts have no era or job, and age only in their paint and materials: no parts go missing. Containers, wood and canvas take no lettering. Pulled-off moulded bumpers aren't possible: they're part of the skin. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.

@@ -3,6 +3,10 @@ import { dot, sub, len } from './mesh.js';
 
 /** The size of the flat template in metres, and what lies in its middle. Machines bring their own: an arm sticks out at the front and over the roof. */
 export const sheet = (d) => ({ L: (d.sheet?.L ?? d.length) + 0.3, W: (d.sheet?.W ?? d.width) + 0.3, H: (d.sheet?.H ?? d.height) + 0.1, mid: d.sheet?.mid ?? 0 });
+/** A template that covers what is painted, wherever it sticks out. */
+export function fitSheet(M, d) {
+  const at = (a) => { let lo = Infinity, hi = -Infinity; for (const f of M.f) if (/^Paint/.test(f.mat)) for (const v of f.v) { lo = Math.min(lo, M.p[v][a]); hi = Math.max(hi, M.p[v][a]); } return [lo, hi]; }, [z0, z1] = at(2); d.sheet = { L: z1 - z0, W: 2 * Math.max(...at(0).map(Math.abs)), H: at(1)[1], mid: (z0 + z1) / 2 };
+}
 /** Where a face lands on the flat template, and how each of its points maps there. Hidden faces share a narrow strip, so no sign shows up inside a truck bed. */
 function layout(M, f, d) {
   const { L, W, H, mid } = sheet(d), fn = M.flat(f), left = f.tag.side ? f.tag.side > 0 : fn[0] > 0;

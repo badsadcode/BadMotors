@@ -67,8 +67,8 @@ export function underBed(k, { w, front, railY, fine, y }) {
   for (const m of sides) {
     const part = node(m > 0 ? 'FuelTank_L' : 'FuelTank_R', 'Body', [m * x, cy, z], { part: 'fuel tank' });
     if (d.fuel === 'box') claim(M.box([m * x, cy, z], [r * 1.9, r * 1.9, L], 'Trim', {}, { chamfer: 0.06 }), part);
-    else claim(tube(k, [[m * x, cy, z - L / 2], [m * x, cy, z - L / 2 + 0.05], [m * x, cy, z + L / 2 - 0.05], [m * x, cy, z + L / 2]], [r * 0.8, r, r, r * 0.8], 'Chrome', fine ? 16 : 8), part);
-    if (fine) { for (const t of [-0.28, 0.28]) claim(d.fuel === 'box' ? M.box([m * x, cy, z + t * L], [r * 1.9 + 0.02, r * 1.9 + 0.02, 0.05], 'Mechanical', {}, { chamfer: 0.06 }) : tube(k, [[m * x, cy, z + t * L - 0.025], [m * x, cy, z + t * L + 0.025]], r + 0.012, 'Trim', 16), part); claim(tube(k, [[m * (x + r * 0.45), cy + r * 0.7, z + L * 0.4], [m * (x + r * 0.62), cy + r * 1.02, z + L * 0.4]], 0.05, 'Trim', 8), part); }
+    else claim(tube(k, [[m * x, cy, z - L / 2], [m * x, cy, z - L / 2 + 0.05], [m * x, cy, z + L / 2 - 0.05], [m * x, cy, z + L / 2]], [r * 0.8, r, r, r * 0.8], 'Chrome', fine ? (d.trailer && d.trailer !== 'none' ? 11 : 16) : 8), part);
+    if (fine) { for (const t of [-0.28, 0.28]) claim(d.fuel === 'box' ? M.box([m * x, cy, z + t * L], [r * 1.9 + 0.02, r * 1.9 + 0.02, 0.05], 'Mechanical', {}, { chamfer: 0.06 }) : tube(k, [[m * x, cy, z + t * L - 0.025], [m * x, cy, z + t * L + 0.025]], r + 0.012, 'Trim', d.trailer && d.trailer !== 'none' ? 11 : 16), part); claim(tube(k, [[m * (x + r * 0.45), cy + r * 0.7, z + L * 0.4], [m * (x + r * 0.62), cy + r * 1.02, z + L * 0.4]], 0.05, 'Trim', 8), part); }
   }
   const boxes = { none: [], one: [-1], both: [1, -1] }[d.locker] ?? [];
   for (const m of boxes) if (!sides.includes(m)) { const part = node(m > 0 ? 'Locker_L' : 'Locker_R', 'Body', [m * (w / 2 - 0.05), cy + r, z], { hinge: { axis: [0, 0, 1], max: m * 1.4 }, part: 'locker' }), W = r * 1.8; claim(M.box([m * (w / 2 - 0.08 - W / 2), cy, z], [W, r * 1.8, L * 0.92], 'Paint', {}, { chamfer: 0.02 }), 'Body'); claim(M.box([m * (w / 2 - 0.07), cy, z], [0.025, r * 1.7, L * 0.88], 'Paint', {}), part); if (fine) claim(M.box([m * (w / 2 - 0.052), cy - r * 0.55, z], [0.02, 0.035, 0.18], 'Chrome', {}), part); }
@@ -81,7 +81,7 @@ export function behindCab(k, { front, fine, y }) {
   if (d.stack !== 'none') for (const m of d.stack === 'twin' ? [1, -1] : [-1]) {
     const part = node(m > 0 ? 'Stack_L' : 'Stack_R', 'Body', [m * x, y - 0.1, z], { part: 'exhaust' }), top = d.height + 0.42, g = Math.min(y + 0.35, top - 1.2);
     claim(tube(k, [[m * x, y - 0.25, z], [m * x, top - 0.12, z], [m * x, top - 0.03, z - 0.03], [m * x, top + 0.02, z - 0.13]], 0.055, 'Chrome', fine ? 10 : 6), part); claim(tube(k, [[m * x, g, z], [m * x, g + 0.95, z]], 0.095, 'Rim', fine ? 10 : 6), part);
-    if (fine) for (let i = 0; i < 5; i++) claim(M.box([m * (x + 0.088), g + 0.16 + i * 0.155, z], [0.022, 0.09, 0.05], 'Trim', {}), part);
+    if (fine && !(d.trailer && d.trailer !== 'none')) for (let i = 0; i < 5; i++) claim(M.box([m * (x + 0.088), g + 0.16 + i * 0.155, z], [0.022, 0.09, 0.05], 'Trim', {}), part);
   }
   if (d.gear === 'spare' || d.gear === 'both') {
     const at = [d.stack === 'twin' ? 0 : 0.15, y + d.wheelRadius + 0.02, z], part = node('Spare', 'Body', at, { part: 'spare' }), n = M.f.length; wheel([0, 0, 0], 1, part); const s = Math.min(1, 0.27 / d.tyreWidth), turn = ([a, b, c]) => [c, b, -a], seen = new Set();

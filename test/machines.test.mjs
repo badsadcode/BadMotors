@@ -3,7 +3,7 @@ import test from 'node:test';
 import validator from 'gltf-validator';
 import { assert, buildCar, toGLB, TYPES, CONTROLS, sound, rng } from './helpers.mjs';
 import { Mesh } from '../core/mesh.js'; import { limits } from '../core/presets.js'; import { place, pose, cycle, turn } from '../core/joints.js';
-const machines = Object.keys(TYPES).filter((t) => TYPES[t].build === 'machine'), make = (type, more) => buildCar({ type, era: TYPES[type].home, ...more });
+const machines = Object.keys(TYPES).filter((t) => TYPES[t].build === 'machine'), movers = machines.filter((t) => buildCar({ type: t, era: TYPES[t].home, lod: 2 }).joints), make = (type, more) => buildCar({ type, era: TYPES[type].home, ...more });
 const gap = (q, n) => Math.hypot(q[n.name].p[0] - q[n.aim].p[0], q[n.name].p[1] - q[n.aim].p[1]);
 const lowest = (car, name, angles) => { const n = car.nodes.find((q) => q.name === name), at = place(car, angles)[name]; let y = Infinity; for (const g of Object.values(n.prims)) for (let i = 0; i < g.pos.length; i += 3) y = Math.min(y, at.p[1] + turn([g.pos[i + 2], g.pos[i + 1]], at.from + at.own)[1]); return y; };
 
@@ -15,7 +15,7 @@ test('rams reach through every joint\'s whole range, on every size', () => {
   }
 });
 test('barrel and rod point at each other in every pose', () => {
-  for (const type of machines) { const c = make(type), rest = place(c); let busy = false; for (let beat = 0.37; beat < 9; beat += 0.37) { const a = cycle(c, beat); busy ||= Object.values(a).some((v) => v); const now = place(c, a), q = pose(c, a); for (const n of c.nodes) if (n.aim) { const v = turn([rest[n.aim].p[0] - rest[n.name].p[0], rest[n.aim].p[1] - rest[n.name].p[1]], now[n.name].from + q[n.name].turn), w = [now[n.aim].p[0] - now[n.name].p[0], now[n.aim].p[1] - now[n.name].p[1]]; assert.ok(Math.abs(v[0] * w[1] - v[1] * w[0]) < 1e-6 && v[0] * w[0] + v[1] * w[1] > 0, `${type} ${n.name} at ${beat}`); } } assert.ok(busy, `${type} does nothing`); }
+  for (const type of movers) { const c = make(type), rest = place(c); let busy = false; for (let beat = 0.37; beat < 9; beat += 0.37) { const a = cycle(c, beat); busy ||= Object.values(a).some((v) => v); const now = place(c, a), q = pose(c, a); for (const n of c.nodes) if (n.aim) { const v = turn([rest[n.aim].p[0] - rest[n.name].p[0], rest[n.aim].p[1] - rest[n.name].p[1]], now[n.name].from + q[n.name].turn), w = [now[n.aim].p[0] - now[n.name].p[0], now[n.aim].p[1] - now[n.name].p[1]]; assert.ok(Math.abs(v[0] * w[1] - v[1] * w[0]) < 1e-6 && v[0] * w[0] + v[1] * w[1] > 0, `${type} ${n.name} at ${beat}`); } } assert.ok(busy, `${type} does nothing`); }
 });
 test('an excavator is as long as it says, digs without diving through the floor, and exports clean', async () => {
   const c = make('excavator'), L = c.bounds.max[2] - c.bounds.min[2]; assert.ok(Math.abs(L - c.design.length) < 0.1, `${L}`); let low = Infinity, high = 0;
@@ -24,7 +24,7 @@ test('an excavator is as long as it says, digs without diving through the floor,
   const names = c.nodes.map((n) => n.name); assert.deepEqual(['Swing', 'Boom', 'Arm', 'Bucket'].map((n) => c.nodes.find((q) => q.name === n).parent), ['Body', 'Swing', 'Boom', 'Arm']); assert.equal(new Set(names).size, names.length);
 });
 test('at work, no part of any machine dives into the ground or hits its own cab', () => {
-  for (const type of machines) for (const q of [1, 0.8, 1.25]) {
+  for (const type of movers) for (const q of [1, 0.8, 1.25]) {
     const set = q === 1 ? {} : Object.fromEntries(CONTROLS.map(([, k]) => k).filter((k) => k in TYPES[type]).map((k) => [k, TYPES[type][k] * q])), c = make(type, { set, lod: 1 }), L = c.bounds.max[2] - c.bounds.min[2]; if (q === 1) assert.ok(Math.abs(L - c.design.length) < 0.15, `${type} is ${L} long`);
     const beats = c.nodes.find((n) => n.cycle).cycle.length; for (const n of c.nodes) if (n.cycle) { assert.equal(n.cycle.length, beats, `${type} ${n.name}`); assert.equal(n.cycle[0], 0, `${type} ${n.name} starts at rest`); if (n.joint) for (const v of n.cycle) assert.ok(v >= n.joint.min - 0.35 && v <= n.joint.max + 0.35, `${type} ${n.name} is asked for ${v}, far out of reach`); }
     const moving = c.nodes.filter((n) => { for (let p = n; p; p = c.nodes.find((x) => x.name === p.parent)) if (p.joint || p.hang) return true; return false; }), cab = c.nodes.find((n) => n.name === 'Windshield');

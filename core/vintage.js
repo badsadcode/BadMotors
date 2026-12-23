@@ -14,7 +14,7 @@ export const bedWidth = (S, X, d) => (between(d) ? Math.max(0.9, 2 * (track(S, X
 export const bedY = (d) => (between(d) ? d.loadY : Math.max(d.loadY, d.wheelRadius * 2 + 0.2));
 
 /** A closed skin through rings of points. Its own volume tells which way is out. `mat(k)` names the material between point k and k + 1. */
-function loft(M, rings, mat, smooth) {
+export function loft(M, rings, mat, smooth) {
   const ids = rings.map((r) => r.map((p) => M.loose(p))), n = ids[0].length, fs = [];
   for (let i = 0; i + 1 < ids.length; i++) for (let k = 0; k < n; k++) { const j = (k + 1) % n; fs.push(M.face([ids[i][k], ids[i][j], ids[i + 1][j], ids[i + 1][k]], mat(k), {})); }
   fs.push(M.face([...ids[0]].reverse(), mat(0), {}), M.face([...ids.at(-1)], mat(0), {}));
@@ -87,7 +87,8 @@ export function armMirror(k, m, foot, part) {
 /** A round lamp in a painted collar that grows out of the corner of the fender, its top level with the fender's. Returns the lens for car.js. */
 export function hooded(k, m, part) {
   const { S, d, lod, claim } = k, seg = [6, 10, 16][lod.detail], r = Math.min(0.11, Math.max(0.07, (d.noseY - d.bumperTop) * 0.3)), R = r * 1.26, q = S.bandAt(3.5, 5, m).p, y = q[1] + d.shoulderH * 0.5 - R, x = Math.min(Math.abs(q[0]), S.band[4 + 1][4][0] - R * 0.8) * m;
-  const face = S.bandAt(3.5, 4, m).p[2], at = (o) => [x, y, face + o], fine = lod.detail > 1;
+  let inner = 3.5; while (inner > 0.5 && Math.abs(S.bandAt(inner, 4).p[0]) > Math.abs(x) - r * 0.8) inner -= 0.1; // a pointed nose must not swallow the lamp's inner half
+  const face = Math.max(S.bandAt(3.5, 4, m).p[2], S.bandAt(inner, 4, m).p[2] - 0.035), at = (o) => [x, y, face + o], fine = lod.detail > 1;
   claim(tube(k, fine ? [at(-0.24), at(-0.08), at(0.02), at(0.045), at(0.05)] : [at(-0.2), at(0.05)], fine ? [R * 0.8, R, R, R * 0.95, r * 0.98] : [R * 0.85, R], 'Paint', seg, !fine), part); return { p: at(fine ? 0.042 : 0.052), n: [0, 0, 1], r };
 }
 /** Three broad painted slats and a post over a dark opening. */

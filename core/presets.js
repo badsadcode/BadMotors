@@ -18,7 +18,7 @@ const base = {
   // lines
   charY: 0.76, charRise: 0.02, charSharp: true, sill: 0.09, lampBottom: 0.56, lampTop: 0.69, bumperTop: 0.5,
   tailLampBottom: 0.62, tailLampTop: 0.79, rearBumperTop: 0.54, lampInner: 0.6, tailLampInner: 0.5, endLift: 0.03,
-  noseLean: 0.04, noseRound: 0.02, tailLean: 0.05, tailRound: 0.02, noseDip: 0, tailDip: 0,
+  noseLean: 0.04, noseRound: 0.02, tailLean: 0.05, tailRound: 0.02, noseDip: 0, tailDip: 0, fin: 0,
   // wheels
   archGap: 0.04, archLip: 0.035, archSquare: 2.2, flareFront: 0.012, flareRear: 0.012, wheelInset: 0.02, crease: 32,
   // parts
@@ -26,7 +26,7 @@ const base = {
   mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
   hood: 'none', cowl: 'none', scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
   // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
-  wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none',
+  wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none', spear: 'none', skirts: 'none',
   // wasteland.js
   lift: 0, oversize: 1, tyres: 'road', shell: 'complete', armour: 'none', ram: 'none', spikes: 'none', blower: 'none', pipes: 'none', aerials: 'none',
 };
@@ -60,6 +60,8 @@ export const ERAS = {
     set: { bumper: 'blade', lamps: 'pods', lampInner: 0.7, grille: 'slots', grilleBars: 13, rim: 'wire', trim: 'Chrome', mirror: 'round', handle: 'chrome', crease: 44, charSharp: false, flareFront: 0, flareRear: 0, pillarW: 0.05, archSquare: 2.0, cladding: false, hood: 'hinged', cowl: 'none' } },
   '40s': { label: '1940s', add: { rearRun: -0.04, roofDropF: 0.01, roofDropR: 0.02, noseY: 0.04, tailY: -0.04, lampTop: 0.03, width: -0.08, height: 0.05, tumblehome: 0.03, screenRun: -0.2, shoulderIn: 0.045, shoulderH: 0.04, noseLean: 0.01, wheelRadius: 0.015, tyreWidth: -0.035, noseRound: 0.05, tailRound: 0.03, noseCorner: 0.05, tailCorner: 0.05, noseBow: 0.03, hoodDome: 0.02, hoodCrown: 0.015, roofCrown: 0.02, archLip: -0.01, charY: 0.02, charRise: -0.06, railRound: 0.03 },
     set: { bumper: 'blade', lamps: 'round', lampInner: 0.66, grille: 'mesh', grilleBars: 9, rim: 'hubcap', trim: 'Chrome', mirror: 'round', handle: 'chrome', crease: 44, charSharp: false, flareFront: 0, flareRear: 0, pillarW: 0.045, archSquare: 2.0, cladding: false, hood: 'spine', cowl: 'none' } },
+  '50s': { label: '1950s', add: { rearRun: 0.02, roofDropF: 0.012, roofDropR: 0.02, noseY: 0.045, tailY: -0.01, lampTop: 0.035, width: -0.03, height: 0.05, tumblehome: 0.03, screenRun: -0.1, screenBow: 0.05, shoulderIn: 0.035, shoulderH: 0.035, noseLean: -0.01, wheelRadius: 0.012, tyreWidth: -0.032, noseRound: 0.04, tailRound: 0.02, noseCorner: 0.03, tailCorner: 0.02, noseBow: 0.02, hoodDome: 0.018, hoodCrown: 0.012, roofCrown: 0.018, archLip: -0.01, charY: 0.02, charRise: -0.03, railRound: 0.025, noseDip: 0.03 },
+    set: { bumper: 'blade', lamps: 'hooded', lampInner: 0.68, grille: 'big', grilleBars: 6, rim: 'hubcap', trim: 'Chrome', mirror: 'round', handle: 'chrome', crease: 44, charSharp: false, flareFront: 0, flareRear: 0, pillarW: 0.042, archSquare: 2.0, cladding: false, hood: 'spine', cowl: 'slots' } },
   '60s': { label: '1960s', add: { rearRun: -0.08, roofDropF: -0.012, roofDropR: -0.02, noseY: 0.02, tailY: -0.03, lampTop: 0.03, lampBottom: -0.01, width: -0.06, cowlY: -0.01, height: 0.0, tumblehome: 0.02, screenRun: -0.08, shoulderIn: 0.03, shoulderH: 0.03, noseLean: -0.02, wheelRadius: 0.005, tyreWidth: -0.03, noseRound: 0.03, hoodDome: 0.015, archLip: -0.01, charY: 0.02, charRise: -0.05 },
     set: { bumper: 'blade', lamps: 'round', lampInner: 0.62, grille: 'mesh', grilleBars: 7, rim: 'hubcap', trim: 'Chrome', mirror: 'round', handle: 'chrome', crease: 40, flareFront: 0, flareRear: 0, pillarW: 0.035, archSquare: 2.0, cladding: false, hood: 'spine', cowl: 'slots' } },
   '70s': { label: '1970s', add: { noseLean: -0.045, noseY: 0.01, width: -0.04, screenRun: -0.05, roofDropR: -0.025, roofDropF: -0.02, rearRun: -0.12, scallop: 0.004, noseBow: -0.035, tailBow: -0.02, noseCorner: -0.07, tailCorner: -0.06, noseRound: -0.015, shoulderIn: -0.012, tyreWidth: -0.02, tumblehome: 0.02, hoodPeak: 0.004 },
@@ -83,6 +85,7 @@ export const PAINTS = {
   '20s': ['#1b1c1d', '#2a3b33', '#4a1f22', '#23303f', '#6a5a3e', '#3b3f42'],
   '30s': ['#3a1518', '#1f3a38', '#1f2a3d', '#8a7f66', '#191b1d', '#4b5a4a'],
   '40s': ['#2c3a33', '#4a1f22', '#23303f', '#6b6450', '#3a3d3c', '#7d7a66'],
+  '50s': ['#5fa8a6', '#e8dcc0', '#c9584c', '#9cc2a8', '#7fa9c9', '#1a1b1d'],
   '60s': ['#9fb9b0', '#c9b98f', '#7a1f22', '#e4dcc8', '#3f5a73', '#5b6b4d'],
   '70s': ['#b5561f', '#c79a2e', '#5e6a35', '#6d3322', '#d8cfb4', '#2f5a6a'],
   '80s': ['#8f1d1f', '#c9ccce', '#23395a', '#4a4d50', '#d9d4c4', '#5a2c33'],
@@ -107,8 +110,9 @@ export const CONTROLS = [
   ['Wheels', 'shoe', 'Track width', 0.3, 1, 0.01], ['Arm', 'arm', 'Arm length', 1.5, 4, 0.01], ['Arm', 'bucket', 'Bucket width', 0.4, 3.3, 0.01],
   ['Arm', 'blade', 'Blade width', 2, 5, 0.01], ['Arm', 'mast', 'Mast height', 1.5, 3, 0.01],
   ['Air', 'chord', 'Wing chord', 0.8, 3, 0.01], ['Air', 'body', 'Cabin width', 0.8, 2, 0.01], ['Air', 'rotor', 'Rotor diameter', 6, 20, 0.05],
+  ['Tail', 'fin', 'Tail fins', 0, 0.36, 0.005],
 ];
-const RIG = { lift: 1, oversize: 1 }; // the seed leaves these alone
+const RIG = { lift: 1, oversize: 1, fin: 1 }; // the seed leaves these alone
 export const OPTIONS = {
   livery: { auto: 'From the job', plain: 'None', company: 'Company name', stripes: 'Flank stripes', racing: 'Race number', number: 'Fleet number', checks: 'Checker band', blocks: 'High-visibility' },
   lamps: { rect: 'Rectangular', round: 'Single round', pods: 'On pods', hooded: 'Hooded', twin: 'Twin round', popup: 'Pop-up', swept: 'Projector', slim: 'Slim LED' },
@@ -118,11 +122,12 @@ export const OPTIONS = {
   trim: { Chrome: 'Chrome', Trim: 'Black' },
   mirror: { round: 'Round', box: 'Box', pod: 'Pod', none: 'None' },
   top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open' }, hood: { none: 'Smooth', spine: 'Centre spine', raised: 'Raised centre', ribs: 'Twin ribs', pressed: 'Pressed panels', dome: 'Power dome', creases: 'Sharp creases', vents: 'Heat vents', hinged: 'Centre-hinged' }, cowl: { none: 'None', slots: 'Slots', black: 'Black strip' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
-  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail', fender: 'In the fenders' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides', wings: 'Fenders or sills' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons', deflector: 'Wind deflector', harpoon: 'Harpoon gun', loot: 'Everything we own' },
+  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail', fender: 'In the fenders' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides', wings: 'Fenders or sills', flash: 'Rear flash' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons', deflector: 'Wind deflector', harpoon: 'Harpoon gun', loot: 'Everything we own' },
+  spear: { none: 'None', spear: 'Chrome spear' }, skirts: { none: 'None', covers: 'Covered' },
   front: { none: 'Plain', ribs: 'Pressed ribs', panel: 'Black panel', tall: 'Tall grille', guard: 'Bar guard' }, visor: { none: 'None', visor: 'Sun visor' },
   tyres: { road: 'Road', white: 'White walls', mud: 'Mud blocks', tractor: 'Tractor bars' }, shell: { complete: 'Complete', stripped: 'Stripped out' }, armour: { none: 'None', plates: 'Welded plates', cage: 'Outer cage', full: 'Plates and cage' }, ram: { none: 'None', plain: 'Plough', spiked: 'Spiked plough' },
   spikes: { none: 'None', spikes: 'Everywhere' }, blower: { none: 'None', blower: 'Through the hood' }, pipes: { none: 'Under the tail', side: 'Side pipes' }, aerials: { none: 'None', whips: 'Whips with rags' },
-  load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
+  load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher', fifth: 'Truck tractor' }, trailer: { none: 'None', box: 'Box', curtain: 'Curtain sides', flat: 'Flatbed', tank: 'Tank', dump: 'Tipper', low: 'Low loader', cars: 'Car carrier' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
   fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
   current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },
 };
@@ -153,25 +158,26 @@ export function plainDesign({ type, era, seed = 0, set = {}, paint, ...rest }) {
 export function rng(seed) { let a = (seed * 2654435761) >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** recipe {type, era, purpose, seed, set, paint} -> every number and choice the kernel needs. Seed 0 = the pure preset. */
-/** Before the war cars had other bones, not just other clothes: an everyday type then borrows the body of a character. */
-const PREWAR = {
+/** Old cars had other bones, not just other clothes: in these eras an everyday type borrows the body of a character. */
+const BORROW = {
   '20s': { sedan: 'boxsedan', coupe: 'streetcoupe', hatchback: 'boxsedan', city: 'flivver', estate: 'boxsedan', suv: 'boxsedan', offroader: 'flivver', pickup: 'staketruck', van: 'oldvan', fullsize: 'boxsedan' },
   '30s': { sedan: 'streamliner', coupe: 'streetcoupe', hatchback: 'kumpel', city: 'kumpel', estate: 'gangster', suv: 'gangster', offroader: 'farmpickup', pickup: 'farmpickup', van: 'oldvan', fullsize: 'gangster' },
+  '50s': { sedan: 'jukebox', coupe: 'fincruiser', hatchback: 'biedronka', city: 'babelek', pickup: 'roundpickup', van: 'roundvan', fullsize: 'fincruiser' },
 };
 export function design(recipe) {
-  const { era, purpose = 'civilian', seed = 0, set = {} } = recipe, type = PREWAR[era]?.[recipe.type] ?? recipe.type;
+  const { era, purpose = 'civilian', seed = 0, set = {} } = recipe, type = BORROW[era]?.[recipe.type] ?? recipe.type;
   const E = ERAS[era], d = { ...base, ...(TYPES[type].own?.load && truck), ...TYPES[type] };
   const T = TYPES[type], kind = T.kind ?? type; delete d.own; d.kind = kind;
   // an era changes a plain type a lot, a character only a little
   const stiff = (kind === 'offroader' ? 0.3 : kind === 'van' || kind === 'pickup' ? 0.5 : 1) * (T.own ? 0.35 : 1);
   for (const [k, v] of Object.entries(E.add)) d[k] += v * (/Corner|Bow|Lean|Round|Run|Y$|tumble|shoulder/.test(k) ? stiff : T.own ? 0.5 : 1);
   Object.assign(d, E.set);
-  if (T.cladding && !/20s|30s|40|60|70/.test(era)) d.cladding = true;
+  if (T.cladding && !/20s|30s|40|50|60|70/.test(era)) d.cladding = true;
   if ((kind === 'offroader' || kind === 'pickup') && !/modern|2000|90/.test(era)) d.bumper = kind === 'offroader' ? 'steel' : d.bumper;
   if (kind === 'offroader') { d.rim = 'offroad'; d.lamps = 'round'; d.lampWrap = 0; d.hood = 'pressed'; }
   Object.assign(d, T.own); if (T.own && !/slim|swept/.test(d.lamps)) d.lampWrap = 0;
   if (purpose === 'expedition' || purpose === 'rally') { d.clearance += 0.05; d.archGap += 0.015; d.rim = purpose === 'rally' ? 'five' : 'offroad'; for (const k of ['height', 'noseY', 'cowlY', 'beltRearY', 'tailY', 'charY', 'lampTop', 'lampBottom', 'bumperTop', 'tailLampTop', 'tailLampBottom', 'rearBumperTop']) d[k] += 0.04; }
-  if (purpose === 'police' || purpose === 'taxi') d.rim = /40|60|70|80/.test(era) ? 'steel' : d.rim;
+  if (purpose === 'police' || purpose === 'taxi') d.rim = /40|50|60|70|80/.test(era) ? 'steel' : d.rim;
   if (purpose === 'military') { d.matte = true; d.stripes = 'none'; if (d.trim === 'Chrome') d.trim = 'Trim'; if (d.handle === 'chrome') d.handle = 'black'; }
   if (purpose === 'wasteland') { d.aged ??= { condition: 42, dirt: 50 }; d.matte = true; d.stripes = 'none'; for (const k in WASTE) if (d[k] === 'none') d[k] = WASTE[k]; if (/road|white/.test(d.tyres) && !d.load) { d.tyres = 'tractor'; d.lift = 0.3; d.oversize = 1.35; } if (d.stack === 'none') d.stack = 'twin'; }
   if (seed) {
@@ -200,7 +206,11 @@ export function design(recipe) {
   c('screenBase', d.fender ? 0.3 : d.cab || d.forward ? -Math.max(0.2, Math.min(d.frontOverhang - d.noseBow - d.noseCorner - 0.08 - Math.max(0, d.noseLean + d.noseRound - 0.12), d.frontOverhang - d.noseLean - d.noseRound - d.screenBow - 0.03)) : -0.2, d.fender ? 1.7 : 1); // only a cab-over sits ahead of its wheels, and its curved screen stays behind the nose
   if (d.cab) c('cab', Ra + 0.67 - d.screenBase, 3); // doors fit between the wheel and the back wall
   if (T.cab) d.length = Math.max(d.length, d.frontOverhang + d.screenBase + d.cab + Ra * 2 + d.tailBow + 0.25); // and the back wheels behind the cab
-  c('wheelbase', T.cab ? d.screenBase + d.cab + Ra + 0.1 : Ra * 2 + 1.0, d.length - d.frontOverhang - Ra - d.tailBow - 0.13);
+  if (d.cab && d.screenBase < 0) d.rearRun = Math.min(d.rearRun, 0.15); // an upright back wall, room for heads
+  const behind = d.screenBase + d.cab + (d.load === 'fifth' && d.sleeper > 0.3 ? d.sleeper : 0), gap = 2 * d.wheelRadius + 0.14, two = d.axles > 1; // a lorry's middle wheels stay behind the cab, and so does the nose of a trailer
+  const room = !T.cab ? 0 : Math.max(two ? behind + gap + d.wheelRadius + 0.1 : 0, d.load === 'fifth' ? behind + 1.15 + (two ? 0.58 * gap : 0.28) + (d.stack !== 'none' || (d.gear && d.gear !== 'none') ? 0.34 : 0) : 0);
+  if (room) d.length = Math.max(d.length, room + d.frontOverhang + Ra + d.tailBow + 0.14);
+  c('wheelbase', T.cab ? Math.max(room, d.screenBase + d.cab + Ra + 0.1) : Ra * 2 + 1.0, d.length - d.frontOverhang - Ra - d.tailBow - 0.13);
   // never lower than a cabin over the wheel arches allows
   d.height = Math.max(d.height, d.wheelRadius * 2 + d.archGap + 0.5);
   c('cowlY', d.wheelRadius * 2 + d.archGap + 0.1, d.height - 0.32); c('beltRearY', d.wheelRadius * 2 + d.archGap + 0.1, d.height - 0.32);
@@ -211,6 +221,7 @@ export function design(recipe) {
   const zR = d.length / 2 - d.frontOverhang - d.wheelbase; c('rearBase', 0.24 - Ra, d.length / 2 + zR - 0.06); // the pillar needs some width of its own
   d.paint = recipe.paint ?? (purpose === 'military' ? '#4b5036' : purpose === 'wasteland' && !T.aged ? DUSTY[(seed || Object.keys(TYPES).indexOf(type)) % DUSTY.length] : (T.paints ?? PAINTS[era])[seed ? Math.floor(rng(seed + 77)() * 6) : T.paints ? 0 : Object.keys(TYPES).indexOf(type) % 6]);
   if (d.load === 'ladder' && d.topper !== 'beacons') d.topper = 'none'; // a ladder lies there
+  if (d.load || d.fender || d.wings || d.cab) for (const k of ['fin', 'spear', 'skirts']) delete d[k]; else if (d.shortDeck) delete d.fin; else d.fin = Math.min(0.36, Math.max(0, d.fin)); // nowhere to put them
   if (d.load || d.panelVan) d.top = d.top === 'open' ? 'hard' : d.top; // nothing to take off
   if (d.top === 'open' && /taxi|police|rescue|expedition|rally/.test(purpose)) d.top = 'canvas'; // the kit needs a roof to stand on
   d.purpose = purpose; d.type = type; d.era = era;

@@ -5,7 +5,7 @@
  */
 import { Mesh, lerp, clamp } from './mesh.js';
 import { plainDesign } from './presets.js';
-import { finish } from './pack.js';
+import { finish, fitSheet } from './pack.js';
 import { tube, slab, strut, cargo } from './parts.js';
 import { lamp, spread } from './rail.js';
 import { onto } from './bus.js';
@@ -13,17 +13,20 @@ import { turn } from './joints.js';
 import { tractor, backhoe } from './farm.js'; import { tank, carrier } from './armour.js'; import { motorbike } from './bikes.js'; import { plane, helicopter } from './air.js'; import { fighter, airliner, bizjet } from './jets.js'; import { warbird, cropduster, waterbomber } from './props.js'; import { gunship } from './gunship.js'; import { airlifter, heavylift } from './haul.js';
 import { SIDES, X, Y, beam, plate, pin, ram, fit, crawler, cab, scoop, hoop, spoked, helm, tyre } from './rig.js';
 
+import { semitrailer } from './trailers.js'; import { utility, caravan, boat, hauler } from './hitched.js';
+
 export function buildMachine(recipe, lod) {
   const d = plainDesign(recipe), M = new Mesh(), nodes = new Map([['Body', { name: 'Body', parent: null, pivot: [0, 0, 0] }]]);
   const node = (name, parent, pivot, more = {}) => { if (!nodes.has(name)) nodes.set(name, { name, parent, pivot, ...more }); return name; };
   const claim = (faces, part) => { for (const f of faces) if (f) f.part = part; return faces; };
   const k = { M, d, lod, nodes, node, claim, fine: lod.detail > 1, box: (c, s, mat, part = 'Body', o) => claim(M.box(c, s, mat, {}, o), part), slab: (x, y, z, mat, part = 'Body', o) => slab({ M, claim }, x, y, z, mat, part, o), tube: (pts, r, mat, part = 'Body', seg = 8, caps = true) => claim(tube({ M }, pts, r, mat, lod.detail > 1 ? seg : Math.max(4, Math.round(seg * 0.6)), caps), part) };
   const open = SHAPES[d.shape](k);
-  const at = (a) => { let lo = Infinity, hi = -Infinity; for (const f of M.f) if (/^Paint/.test(f.mat)) for (const v of f.v) { lo = Math.min(lo, M.p[v][a]); hi = Math.max(hi, M.p[v][a]); } return [lo, hi]; }, [z0, z1] = at(2); d.sheet = { L: z1 - z0, W: 2 * Math.max(...at(0).map(Math.abs)), H: at(1)[1], mid: (z0 + z1) / 2 }; // the paint template covers what is painted, wherever it sticks out
-  return finish({ M, nodes, d, recipe, colors: { Paint: d.paint, Paint2: d.paint2, Frame: d[d.frame ?? 'paint'] }, openEdges: open, vehicle: { on: k.on ?? 'tracks', gauge: k.gauge, ...(k.wheelbase && { wheelbase: +k.wheelbase.toFixed(3) }), joints: [...nodes.values()].filter((n) => n.joint).map((n) => n.name), mass: k.mass, ...(k.hold && { hold: k.hold }) } });
+  fitSheet(M, d);
+  return finish({ M, nodes, d, recipe, colors: { Paint: d.paint, Paint2: d.paint2, Frame: d[d.frame ?? 'paint'] }, openEdges: open, vehicle: { on: k.on ?? 'tracks', gauge: k.gauge, ...(k.wheelbase && { wheelbase: +k.wheelbase.toFixed(3) }), joints: [...nodes.values()].filter((n) => n.joint).map((n) => n.name), mass: k.mass, ...(k.hold && { hold: k.hold }), ...(k.couple && { coupling: k.couple }) } });
 }
 
 const SHAPES = {
+  semitrailer, utility, caravan, boat, hauler,
   tractor, backhoe, tank, carrier, motorbike, plane, helicopter, fighter, airliner, bizjet, warbird, cropduster, waterbomber, gunship, airlifter, heavylift,
   /** Tracked excavator with a backhoe. Built with the bucket resting on the ground; the length slider stretches the boom. */
   excavator(k) {

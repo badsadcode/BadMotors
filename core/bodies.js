@@ -8,8 +8,10 @@ import { spread } from './rail.js';
 import { SIDES, X, Y, beam, plate, pin, ram, fit } from './rig.js';
 
 const Z = [0, 0, 1];
-/** The truck's toolbox with what the machine pieces expect. A truck in home-made armour has spent its triangles already and gets a plainer body. */
-const plain = (k) => k.lod.detail > 1 && k.d.armour && k.d.armour !== 'none', tools = (k, box, fine) => ({ ...k, fine, box, lod: plain(k) ? { ...k.lod, detail: 1 } : k.lod, slab: (x, y, z, mat, part = 'Body', o) => slab(k, x, y, z, mat, part, o), tube: (pts, r, mat, part = 'Body', seg = 8, caps = true) => k.claim(tube(k, pts, r, mat, fine ? seg : Math.max(4, Math.round(seg * 0.6)), caps), part) });
+/** The truck's toolbox with what the machine pieces expect. A truck in home-made armour or full chrome has spent its triangles already and gets a plainer body. */
+const plain = (k) => k.lod.detail > 1 && ((k.d.armour && k.d.armour !== 'none') || (k.d.dress === 'chrome' && k.d.load !== 'fifth')), 
+  tools = (k, box, fine) => ({ ...k, fine, box, lod: plain(k) ? { ...k.lod, detail: 1 } : k.lod, slab: (x, y, z, mat, part = 'Body', o) => slab(k, x, y, z, mat, part, o), tube: (pts, r, mat, part = 'Body', seg = 8, caps = true) => k.claim(tube(k, pts, r, mat, fine ? seg : Math.max(4, Math.round(seg * 0.6)), caps), part) });
+export { tools };
 
 /** Rear loader. The tailgate carries the hopper and the press and swings up to empty the body; two bins are tipped in from behind. A bin has the same joint as the comb that lifts it, but stands on its own, so the tailgate can go up without it. */
 export function refuse(k0, box, { w, y, L, front, back, fine: f }) {
