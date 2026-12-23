@@ -1,6 +1,6 @@
 /** The folder the app, the command line and AI helpers share: Documents/BadMotors, with a garage of saved recipes and the exports. */
-import { mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, existsSync, renameSync } from 'node:fs'; import { homedir } from 'node:os'; import { join, basename, resolve, sep } from 'node:path';
-import { clean } from '../core/batch.js';
+import { mkdirSync, readFileSync, writeFileSync, readdirSync, statSync, existsSync, renameSync, rmSync } from 'node:fs'; import { homedir } from 'node:os'; import { join, basename, resolve, sep } from 'node:path';
+import { clean } from '../core/batch.js'; import { isArt, gallery } from '../core/art.js';
 const store = process.platform === 'win32' ? process.env.APPDATA ?? join(homedir(), 'AppData/Roaming') : process.platform === 'darwin' ? join(homedir(), 'Library/Application Support') : process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config');
 /** The app knows where Documents really is (it may live in OneDrive) and leaves a note for the others. */
 const NOTE = join(store, 'BadMotors', 'home.json');
@@ -18,6 +18,11 @@ export function garage() {
 }
 export function park(name, recipe) { const n = safe(name); write(join(place('garage'), n + '.json'), JSON.stringify({ name: n, recipe: clean(recipe) }, null, 1)); return n; }
 export const parked = (name) => { const f = join(place('garage'), safe(name) + '.json'); if (!existsSync(f)) throw new Error(`Nothing in the garage is called ${name}.`); return f; };
+
+/** Pictures people painted, by id: a recipe only names one. Everything that runs in Node finds them through here. */
+const frame = (id) => { if (!isArt(id)) throw new Error('That is not a picture of ours.'); return join(home(), 'art', id + '.png'); };
+export const art = { save: (id, data) => { if (!(data instanceof Uint8Array) || data.length > 4e7) throw new Error('That is not a picture.'); place('art'); write(frame(id), data); }, load: (id) => (existsSync(frame(id)) ? new Uint8Array(readFileSync(frame(id))) : null), drop: (id) => rmSync(frame(id), { force: true }) };
+gallery.find = art.load;
 
 /** Where exports go: chosen in the app, used by the others too. */
 const CHOICE = () => join(place(), '.exports.json');

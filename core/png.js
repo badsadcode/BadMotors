@@ -1,4 +1,4 @@
-/** PNG writer without dependencies, so textures go into a GLB the same way in the browser and in Node. 8-bit RGB. */
+/** PNG writer and reader without dependencies, so pictures work the same way in the browser and in Node. Writes 8-bit RGB, or RGBA with `ch` 4. */
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 export const crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
 const LEN = [], DIST = []; // [base, extra bits] per code
@@ -35,13 +35,52 @@ export function deflate(src) {
   if (bits) put(0, 8 - bits); let a = 1, b = 0; for (let k = 0; k < N; k++) { a += src[k]; b += a; if ((k & 2047) === 2047) { a %= 65521; b %= 65521; } } a %= 65521; b %= 65521; for (const x of [b >> 8, b & 255, a >> 8, a & 255]) out[at++] = x; return out.subarray(0, at);
 }
 
-export function png(w, h, rgb) {
-  const row = w * 3, raw = new Uint8Array((row + 1) * h), tmp = [0, 1, 2].map(() => new Uint8Array(row)); // each row takes whichever of three filters leaves the smallest numbers
+export function png(w, h, rgb, ch = 3) {
+  const row = w * ch, raw = new Uint8Array((row + 1) * h), tmp = [0, 1, 2].map(() => new Uint8Array(row)); // each row takes whichever of three filters leaves the smallest numbers
   for (let y = 0; y < h; y++) {
-    const o = y * row; let best = 0, low = Infinity; for (let f = 0; f < 3; f++) { let s = 0; const t = tmp[f]; for (let x = 0; x < row; x++) { const v = rgb[o + x], a = x > 2 ? rgb[o + x - 3] : 0, b = y ? rgb[o + x - row] : 0, q = (v - (f === 0 ? 0 : f === 1 ? a : b)) & 255; t[x] = q; s += q < 128 ? q : 256 - q; } if (s < low) { low = s; best = f; } }
+    const o = y * row; let best = 0, low = Infinity; for (let f = 0; f < 3; f++) { let s = 0; const t = tmp[f]; for (let x = 0; x < row; x++) { const v = rgb[o + x], a = x >= ch ? rgb[o + x - ch] : 0, b = y ? rgb[o + x - row] : 0, q = (v - (f === 0 ? 0 : f === 1 ? a : b)) & 255; t[x] = q; s += q < 128 ? q : 256 - q; } if (s < low) { low = s; best = f; } }
     raw[y * (row + 1)] = best; raw.set(tmp[best], y * (row + 1) + 1);
   }
   const parts = [Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10)], chunk = (name, data) => { const b = new Uint8Array(12 + data.length), v = new DataView(b.buffer); v.setUint32(0, data.length); for (let i = 0; i < 4; i++) b[4 + i] = name.charCodeAt(i); b.set(data, 8); v.setUint32(8 + data.length, crc(b.subarray(4, 8 + data.length))); parts.push(b); };
-  const ih = new Uint8Array(13), v = new DataView(ih.buffer); v.setUint32(0, w); v.setUint32(4, h); ih[8] = 8; ih[9] = 2; chunk('IHDR', ih); chunk('IDAT', deflate(raw)); chunk('IEND', new Uint8Array(0));
+  const ih = new Uint8Array(13), v = new DataView(ih.buffer); v.setUint32(0, w); v.setUint32(4, h); ih[8] = 8; ih[9] = ch === 4 ? 6 : 2; chunk('IHDR', ih); chunk('IDAT', deflate(raw)); chunk('IEND', new Uint8Array(0));
   const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let p = 0; for (const q of parts) { out.set(q, p); p += q.length; } return out;
+}
+
+/** Unpacks a zlib stream. `size` is what must come out: more is an error, not more memory. */
+export function inflate(src, size) {
+  const out = new Uint8Array(size), bad = () => { throw new Error('This PNG is damaged.'); }; let at = 2, acc = 0, bits = 0, p = 0;
+  const get = (n) => { while (bits < n) { if (at >= src.length) bad(); acc |= src[at++] << bits; bits += 8; } const v = acc & ((1 << n) - 1); acc >>>= n; bits -= n; return v; };
+  const table = (L) => { const t = new Int32Array(1 << 15).fill(-1), c = codes(L); L.forEach((l, i) => { if (l) for (let k = c[i]; k < 32768; k += 1 << l) t[k] = (i << 4) | l; }); return t; }; // every 15 bits that can follow, and what they mean
+  const sym = (t) => { while (bits < 15 && at < src.length) { acc |= src[at++] << bits; bits += 8; } const v = t[acc & 32767]; if (v < 0 || (v & 15) > bits) bad(); acc >>>= v & 15; bits -= v & 15; return v >> 4; };
+  for (let last = 0; !last; ) {
+    last = get(1); const kind = get(2); if (kind === 3) bad();
+    if (!kind) { get(bits & 7); const n = get(16); get(16); for (let i = 0; i < n; i++) { if (p >= size) bad(); out[p++] = get(8); } continue; }
+    let LL = new Uint8Array(288).fill(8, 0, 144).fill(9, 144, 256).fill(7, 256, 280).fill(8, 280), DL = new Uint8Array(30).fill(5);
+    if (kind === 2) { const nl = get(5) + 257, nd = get(5) + 1, nc = get(4) + 4, CL = new Uint8Array(19), all = new Uint8Array(nl + nd); for (let i = 0; i < nc; i++) CL[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = get(3); const ct = table(CL);
+      for (let i = 0; i < all.length; ) { const s = sym(ct); if (s < 16) all[i++] = s; else { if (s === 16 && !i) bad(); const v = s === 16 ? all[i - 1] : 0, n = s === 16 ? 3 + get(2) : s === 17 ? 3 + get(3) : 11 + get(7); if (i + n > all.length) bad(); all.fill(v, i, i += n); } } LL = all.slice(0, nl); DL = all.slice(nl); }
+    const lt = table(LL), dt = table(DL);
+    for (;;) { const s = sym(lt); if (s < 256) { if (p >= size) bad(); out[p++] = s; continue; } if (s === 256) break; if (s > 285) bad(); const n = LEN[s - 257][0] + get(LEN[s - 257][1]), k = sym(dt); if (k > 29) bad(); const d = DIST[k][0] + get(DIST[k][1]); if (d > p || p + n > size) bad(); for (let i = 0; i < n; i++, p++) out[p] = out[p - d]; }
+  }
+  if (p < size) bad(); return out;
+}
+
+/** Any PNG a paint program writes -> { w, h, rgba }, eight bits each. Not the interlaced kind, which hardly anything still writes. */
+export function unpng(b) {
+  if (b.length < 45 || [137, 80, 78, 71, 13, 10, 26, 10].some((x, i) => b[i] !== x)) throw new Error('That is not a PNG picture.');
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength), w = v.getUint32(16), h = v.getUint32(20), deep = b[24], type = b[25], ch = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[type]; if (!w || !h || !ch || ![1, 2, 4, 8, 16].includes(deep)) throw new Error('This PNG is damaged.');
+  if (b[28]) throw new Error('This PNG is interlaced. Save it without interlacing, please.'); if (w * h > 7e7) throw new Error(`This picture is too large: ${w} × ${h}.`);
+  const idat = []; let pal = null, clear = null; for (let at = 8; at + 12 <= b.length; ) { const n = v.getUint32(at), k = String.fromCharCode(...b.subarray(at + 4, at + 8)), d = b.subarray(at + 8, at + 8 + n); if (k === 'IDAT') idat.push(d); if (k === 'PLTE') pal = d; if (k === 'tRNS') clear = d; if (k === 'IEND') break; at += 12 + n; }
+  const z = new Uint8Array(idat.reduce((s, d) => s + d.length, 0)); let o = 0; for (const d of idat) { z.set(d, o); o += d.length; }
+  const bpp = Math.max(1, (ch * deep) >> 3), row = Math.ceil((w * ch * deep) / 8), raw = inflate(z, (row + 1) * h), rgba = new Uint8Array(w * h * 4), cv = clear && type !== 3 ? new DataView(clear.buffer, clear.byteOffset, clear.byteLength) : null;
+  let up = new Uint8Array(row); for (let y = 0; y < h; y++) {
+    const f = raw[y * (row + 1)], q = raw.subarray(y * (row + 1) + 1, (y + 1) * (row + 1)); // undo the filter
+    if (f) for (let x = 0; x < row; x++) { const l = x >= bpp ? q[x - bpp] : 0, u = up[x]; let s = l; if (f === 2) s = u; else if (f === 3) s = (l + u) >> 1; else if (f === 4) { const c = x >= bpp ? up[x - bpp] : 0, e = l + u - c, a = Math.abs(e - l), g = Math.abs(e - u), k = Math.abs(e - c); s = a <= g && a <= k ? l : g <= k ? u : c; } q[x] += s; } up = q;
+    const one = (i) => (deep === 8 ? q[i] : deep === 16 ? (q[i * 2] << 8) | q[i * 2 + 1] : (q[(i * deep) >> 3] >> (8 - deep - ((i * deep) & 7))) & ((1 << deep) - 1)), eight = (x) => (deep === 16 ? x >> 8 : deep === 8 ? x : (x * 255) / ((1 << deep) - 1));
+    for (let x = 0, t = y * w * 4; x < w; x++, t += 4) {
+      if (type === 6 && deep === 8) { rgba[t] = q[x * 4]; rgba[t + 1] = q[x * 4 + 1]; rgba[t + 2] = q[x * 4 + 2]; rgba[t + 3] = q[x * 4 + 3]; continue; }
+      const s = one(x * ch); if (type === 3) { rgba[t] = pal?.[s * 3] ?? 0; rgba[t + 1] = pal?.[s * 3 + 1] ?? 0; rgba[t + 2] = pal?.[s * 3 + 2] ?? 0; rgba[t + 3] = clear?.[s] ?? 255; continue; }
+      const g = ch > 2 ? one(x * ch + 1) : s, c = ch > 2 ? one(x * ch + 2) : s; rgba[t] = eight(s); rgba[t + 1] = eight(g); rgba[t + 2] = eight(c); rgba[t + 3] = type >= 4 ? eight(one(x * ch + ch - 1)) : cv && s === cv.getUint16(0) && (ch === 1 || (g === cv.getUint16(2) && c === cv.getUint16(4))) ? 0 : 255;
+    }
+  }
+  return { w, h, rgba };
 }

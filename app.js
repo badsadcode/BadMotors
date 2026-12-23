@@ -1,13 +1,14 @@
 /** The workshop: a recipe goes in, a car comes out. All state is the recipe; everything on screen is derived from it. */
 import { THREE, studio, materials, toScene, track, sea } from './view.js'; import { thumb } from './thumbs.js';
 import { buildCar } from './core/car.js'; import { coats, painted } from './core/skin.js'; import { toGLB } from './core/glb.js'; // the desktop app adds window.badmotors (app/preload.cjs): a real garage folder, a real export folder
-import { pose as poseArm, cycle, depth } from './core/joints.js'; import { clean, plan, make, partsList, squeeze, zip } from './core/batch.js'; import { legible } from './core/lettering.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js'; import { ZONES, keysOf, offers, zoneOf } from './zones.js';
+import { pose as poseArm, cycle, depth } from './core/joints.js'; import { clean, plan, make, partsList, squeeze, zip } from './core/batch.js'; import { legible } from './core/lettering.js'; import { template, fromPicture, paintable, gallery } from './core/art.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js'; import { ZONES, keysOf, offers, zoneOf } from './zones.js';
 const $ = (id) => document.getElementById(id), copy = (x) => JSON.parse(JSON.stringify(x));
 const KEY = 'badmotors.recipe'; const START = { type: 'sedan', era: '70s', purpose: 'civilian', seed: 0, set: {} };
 
 let recipe = START; try { recipe = clean(JSON.parse(localStorage.getItem(KEY))); } catch { /* first visit */ }
 const host = window.badmotors ?? null;
 const recall = (k) => { try { return localStorage.getItem(`${KEY}.${k}`); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(`${KEY}.${k}`, v); } catch { /* private window */ } };
+let live = null, tries = 0; const hung = new Set(), kept = new Set(), lost = new Set(); // your own picture: the file being watched, what is stored, what must stay stored, what couldn't be found
 let zone = 'whole', past = [], future = [], car, scene3, rails, open = 0, openTo = 0, bend = 0, bendTo = 0, work = 0, workTo = 0, beat = 0, ticked = 0, show = { open: false, bend: false, work: false, wire: false, parts: false, lights: false, turn: false };
 
 // ---- stage ----------------------------------------------------------------------------------------------------
@@ -78,13 +79,15 @@ canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom(Math.exp(e.de
  * Textures come from painter.js, a worker, and the vehicle wears its old ones until they arrive. Only the latest wish counts.
  * Without a worker (some places forbid them) the page paints by itself, as slowly as that goes.
  */
-let painter = null, dressed = null, wish = null, painting = false, order = 0, valid = 0; // orders before `valid` were for another vehicle
+let painter = null, dressed = null, wish = null, painting = false, order = 0, valid = 0; const waiting = new Map(), told = new Set(); /* pictures the worker has */ // orders before `valid` were for another vehicle
 try {
   const inline = $('painter')?.textContent; painter = inline ? new Worker(URL.createObjectURL(new Blob([inline], { type: 'text/javascript' }))) : new Worker(new URL('./painter.js', import.meta.url), { type: 'module' });
-  painter.onmessage = ({ data: { id, paint } }) => { painting = false; $('stage').dataset.painter = 'worker'; if (id >= valid) dress(paint); if (wish) send(); };
-  painter.onerror = (e) => { e.preventDefault(); painter = null; painting = false; wish = null; if (car) dress(coats(car)); };
+  painter.onmessage = ({ data: { id, paint, job, result, error } }) => { if (job) { const w = waiting.get(id); waiting.delete(id); error ? w?.no(new Error(error)) : w?.ok(result); return; } painting = false; $('stage').dataset.painter = 'worker'; if (id >= valid) dress(paint); if (wish) send(); };
+  painter.onerror = (e) => { e.preventDefault(); painter = null; painting = false; wish = null; for (const w of waiting.values()) w.no(new Error('The painter stopped. Try again.')); waiting.clear(); if (car) dress(coats(car)); };
 } catch { painter = null; }
-const dress = (paint) => { materials(car, mats, 1, paint); dressed = recipe.type; draw(); }, send = () => { painting = true; painter.postMessage(wish); wish = null; };
+const dress = (paint) => { materials(car, mats, 1, paint); dressed = recipe.type; draw(); }, send = () => { const id = wish.recipe.art; painting = true; painter.postMessage(id && !told.has(id) && gallery.files.has(id) ? { ...wish, art: gallery.files.get(id) } : wish); if (gallery.files.has(id)) told.add(id); wish = null; };
+/** A longer job for the worker: 'template' or 'picture'. */
+const ask = (job, q) => (painter ? new Promise((ok, no) => { const id = `${job}${++order}`; waiting.set(id, { ok, no }); painter.postMessage({ ...q, job, id }); }) : new Promise((r) => setTimeout(r, 30)).then(() => (job === 'template' ? template(buildCar(q.recipe)) : fromPicture(q.bytes, buildCar(q.recipe).design))));
 /** `scale` 0 leaves the paint alone for now. */
 function repaint(scale) {
   if (!painted(car)) { valid = order + 1; wish = null; dress(null); return; }
@@ -94,6 +97,7 @@ function repaint(scale) {
 }
 function build(paint = 1) {
   try { car = buildCar({ ...recipe, lod: +$('lod').value }); } catch (e) { console.error(e); say('This combination could not be built: ' + e.message); return; }
+  if (recipe.art && !gallery.files.has(recipe.art)) fetchArt(recipe.art);
   if (scene3) { S.remove(scene3.root); scene3.root.traverse((o) => { o.geometry?.dispose(); if (o.isLineSegments) o.material.dispose(); }); }
   repaint(paint); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose(); setting();
   const d = car.design; $('name').textContent = `${TYPES[recipe.type].label}${TYPES[recipe.type].build ? '' : ', ' + ERAS[recipe.era].label}`; $('stats').textContent = `${car.stats.tris.toLocaleString('en')} triangles, ${car.stats.nodes} parts, ${long(car).toFixed(2)} × ${d.width.toFixed(2)} × ${tall(car).toFixed(2)} m`; draw();
@@ -109,12 +113,12 @@ let scenery = recall('backdrop'); if (!Object.hasOwn(BACK, scenery ?? '')) scene
 function backdrop() { const id = scenery !== 'auto' ? scenery : TYPES[recipe.type].group === 'Wasteland' || (recipe.purpose === 'wasteland' && !TYPES[recipe.type].build) ? 'desert' : 'workshop', [sky, floor, light, power, env] = BACK[id]; S.background.set(sky); S.fog.color.set(sky); ground.material.color.set(floor); sun.color.set(light); sun.intensity = power; S.environmentIntensity = env; $('stage').dataset.tone = id; }
 const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon', 'LightGreen']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; };
 const wires = () => scene3.root.traverse((o) => { if (o.isMesh && !o.userData.w) { o.userData.w = 1; o.add(new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry), new THREE.LineBasicMaterial({ color: '#000', transparent: true, opacity: 0.4 }))); } });
-let timer, next = 0; const SURFACE = new Set(['condition', 'dirt', 'paint', 'ink', 'text', 'number']);
+let timer, next = 0; const SURFACE = new Set(['condition', 'dirt', 'paint', 'ink', 'text', 'number', 'art']);
 /** While a hand is on a slider: one build per frame at most. Paint is only redone, roughly, when paint is what changes; the full thing follows when the hand rests. */
 const later = (tag) => { next ||= requestAnimationFrame(() => { next = 0; build(SURFACE.has(tag) ? 0.375 : 0); }); clearTimeout(timer); timer = setTimeout(build, 260); }, calm = () => { cancelAnimationFrame(next); next = 0; clearTimeout(timer); };
 let hush; /** A line at the bottom, with one thing to do about it if there is one. */
 const say = (t, label, act) => { $('msg').textContent = t; $('act').hidden = !label; $('act').textContent = label ?? ''; $('act').onclick = () => { $('toast').classList.remove('on'); act?.(); }; $('toast').classList.toggle('on', !!t); clearTimeout(hush); hush = setTimeout(() => $('toast').classList.remove('on'), label ? 9000 : 5000); };
-let noted; const note = () => { clearTimeout(noted); try { localStorage.setItem(KEY, JSON.stringify(recipe)); } catch { /* private window */ } host?.current(recipe); }, store = (soon) => { if (!soon) note(); else { clearTimeout(noted); noted = setTimeout(note, 250); } }; // not on every step of a slider: the app writes a file
+let noted; const note = () => { clearTimeout(noted); try { localStorage.setItem(KEY, JSON.stringify(recipe)); } catch { /* private window */ } hang(recipe.art).then(() => host?.current(recipe)); }, store = (soon) => { if (!soon) note(); else { clearTimeout(noted); noted = setTimeout(note, 250); } }; // not on every step of a slider: the app writes a file
 /** Every change goes through here. While a slider is dragged, only its first step lands in the undo list. */
 const settle = () => { group = null; calm(); note(); build(); sync(); }; // the hand is off the slider
 let group = null; function change(fn, tag = null) { if (!tag || tag !== group) { past.push(copy(recipe)); if (past.length > 200) past.shift(); future = []; } group = tag; recipe = copy(recipe); fn(recipe); store(tag); if (tag) { later(tag); sync(tag); } else { calm(); build(); sync(); } }
@@ -136,8 +140,8 @@ const seen = new IntersectionObserver((es) => { for (const e of es) if (e.isInte
 const card = (name, r, onclick) => { const img = el('img', { alt: '', recipe: r }), b = el('button', { className: 'card', onclick }, img, el('span', { textContent: name })); seen.observe(img); return b; };
 
 const cards = [], chips = []; let shelf = null, stocked = null;
-const put = (o, r) => { for (const k in o) delete o[k]; Object.assign(o, copy(r)); }, homely = (k) => ({ type: k, era: TYPES[k].home ?? '80s', purpose: 'civilian', seed: 0, set: {} });
-for (const [id, t] of Object.entries(TYPES)) { const b = card(t.label, homely(id), () => change((r) => { r.type = id; if (t.home) r.era = t.home; r.set = {}; delete r.paint; })); cards.push([b, id, `${t.label} ${t.group} ${id}`.toLowerCase()]); $('picks').append(b); }
+const put = (o, r) => { live = null; for (const k in o) delete o[k]; Object.assign(o, copy(r)); }, homely = (k) => ({ type: k, era: TYPES[k].home ?? '80s', purpose: 'civilian', seed: 0, set: {} });
+for (const [id, t] of Object.entries(TYPES)) { const b = card(t.label, homely(id), () => change((r) => { r.type = id; if (t.home) r.era = t.home; r.set = {}; delete r.paint; delete r.art; })); cards.push([b, id, `${t.label} ${t.group} ${id}`.toLowerCase()]); $('picks').append(b); }
 const groupChips = ['All', ...new Set(['Wasteland', ...Object.values(TYPES).map((t) => t.group)])].map((g) => { const b = el('button', { textContent: g, onclick: () => { shelf = g; $('find').value = ''; stock(); $('picks').scrollLeft = 0; } }); $('groups').append(b); return [b, g]; });
 /** One group on the shelf, or whatever the search finds in all of them. */
 function stock() { const q = $('find').value.trim().toLowerCase(), words = q.split(/\s+/); let n = 0; for (const [b, id, about] of cards) { b.hidden = q ? !words.every((w) => about.includes(w)) : shelf !== 'All' && TYPES[id].group !== shelf; n += !b.hidden; } for (const [b, g] of groupChips) press(b, !q && g === shelf); $('nothing').hidden = n > 0; }
@@ -199,13 +203,13 @@ function sync(skip) {
   for (const [k, row, range, num] of rows) { if (k in d && k !== skip) { const [lo, hi] = limits(recipe.type, k); range.min = num.min = lo; range.max = num.max = hi; } row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); range.style.setProperty('--at', `${(100 * (range.value - range.min)) / (range.max - range.min)}%`); }
   for (const [k, , s] of selects) if (k in d) s.value = d[k];
   for (const [id, p] of Object.entries(panels)) { const n = keysOf(id).filter((k) => k in recipe.set && k in d).length; p.count.textContent = n || ''; p.count.title = `${n} changed`; p.reset.hidden = !n; p.reset.textContent = `Reset ${n} ${n === 1 ? 'change' : 'changes'}`; }
-  if (!skip) { follow(); sift(); } $('compare').hidden = !Object.keys(recipe.set).length && !mine; seed.value = recipe.seed; if (!running) batchSync(); if (skip !== 'text') text.value = recipe.text ?? ''; if (skip !== 'number') number.value = recipe.number ?? ''; ink.value = recipe.ink ?? '#eae7dc'; noInk.setAttribute('aria-pressed', !recipe.ink); $('lettering').hidden = d.livery === 'plain'; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
+  if (!skip) { follow(); sift(); } $('compare').hidden = !Object.keys(recipe.set).length && !recipe.art && !mine; $('art').hidden = !car || !paintable(car); $('art-off').hidden = !recipe.art; $('art-note').textContent = recipe.art ? 'Rust and dirt go over your picture. Change it, save it and load it again.' : 'Save the template, paint on it in any program that writes PNG, and load it here. Grey parts take no paint. Get the shape right first: the template fits this shape.'; if (recipe.art && live && host) $('art-note').textContent = 'Watching your picture: every time you save it, it goes on by itself.'; seed.value = recipe.seed; if (!running) batchSync(); if (skip !== 'text') text.value = recipe.text ?? ''; if (skip !== 'number') number.value = recipe.number ?? ''; ink.value = recipe.ink ?? '#eae7dc'; noInk.setAttribute('aria-pressed', !recipe.ink); $('lettering').hidden = d.livery === 'plain'; $('undo').disabled = !past.length; $('redo').disabled = !future.length;
   if (skip) return; backdrop();
   const box = el('div', { className: 'set' }); for (const c of new Set(TYPES[recipe.type].paints ?? PAINTS[recipe.era])) { const b = el('button', { className: 'sw', title: c, onclick: () => change((r) => { r.paint = c; }) }); b.style.background = c; b.setAttribute('aria-label', 'Paint ' + c); b.setAttribute('aria-pressed', car?.colors.Paint === c); box.append(b); }
   const own = el('input', { type: 'color', id: 'own', value: car?.colors.Paint ?? '#888888', oninput: () => change((r) => { r.paint = own.value; }, 'paint'), onchange: settle });
   $('paint').replaceChildren(el('fieldset', {}, el('legend', { textContent: 'Paint' }), box, el('label', { className: 'o' }, 'Your own colour', own)));
 }
-$('dice').onclick = () => change((r) => { const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }; r.type = any(TYPES); r.era = TYPES[r.type].home && Math.random() < 0.6 ? TYPES[r.type].home : any(ERAS); r.purpose = Math.random() < 0.7 ? 'civilian' : any(PURPOSES); r.seed = 1 + Math.floor(Math.random() * 9999); r.set = {}; delete r.paint; });
+$('dice').onclick = () => change((r) => { const any = (o) => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; }; r.type = any(TYPES); r.era = TYPES[r.type].home && Math.random() < 0.6 ? TYPES[r.type].home : any(ERAS); r.purpose = Math.random() < 0.7 ? 'civilian' : any(PURPOSES); r.seed = 1 + Math.floor(Math.random() * 9999); r.set = {}; delete r.paint; delete r.art; });
 $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(future, past);
 let mine = null; const peek = (on) => { if (on && !mine) { mine = recipe; const { type, era, purpose, seed: n } = recipe; recipe = { type, era, purpose, seed: n, set: {} }; calm(); build(); $('compare').setAttribute('aria-pressed', true); } else if (!on && mine) { recipe = mine; mine = null; build(); $('compare').setAttribute('aria-pressed', false); } };
 $('compare').onpointerdown = () => peek(true); $('compare').onpointerup = $('compare').onpointerleave = $('compare').onpointercancel = $('compare').onblur = () => peek(false); $('compare').onkeydown = (e) => { if (/^( |Enter)$/.test(e.key)) { e.preventDefault(); peek(true); } }; $('compare').onkeyup = () => peek(false);
@@ -228,7 +232,7 @@ const SHED = KEY.replace('recipe', 'garage'), shed = () => { try { return JSON.p
 const garage = host?.garage ?? { list: async () => shed(), save: async (name, r) => shut([{ name, recipe: r }, ...shed().filter((g) => g.name !== name)]), remove: async (name) => shut(shed().filter((g) => g.name !== name)) };
 let saved = [];
 async function fillGarage() {
-  try { saved = await garage.list(); } catch (e) { say('The garage could not be read: ' + e.message); return; } $('empty').hidden = saved.length > 0; $('t-garage').textContent = saved.length ? `Garage (${saved.length})` : 'Garage';
+  try { saved = await garage.list(); await Promise.all(saved.map((g) => fetchArt(g.recipe.art, true))); } catch (e) { say('The garage could not be read: ' + e.message); return; } $('empty').hidden = saved.length > 0; $('t-garage').textContent = saved.length ? `Garage (${saved.length})` : 'Garage';
   $('parked').replaceChildren(...saved.map(({ name, recipe: r }) => { const bin = el('button', { className: 'bin', textContent: '×', title: 'Remove from the garage', onclick: async () => { try { await garage.remove(name); await fillGarage(); say(`${name} removed.`, 'Put it back', async () => { await garage.save(name, r); fillGarage(); }); } catch (e) { say('It could not be removed: ' + e.message); } } }); bin.setAttribute('aria-label', 'Remove ' + name); return el('div', { className: 'slot' }, card(name, r, () => change((o) => put(o, clean(r)))), bin); }));
 }
 const taken = () => { const n = $('n-name').value.trim(), hit = saved.find((g) => g.name.toLowerCase() === n.toLowerCase()); $('n-ok').disabled = !n; $('n-ok').textContent = hit ? 'Replace' : 'Save'; $('n-note').textContent = hit ? `${hit.name} is in the garage already. Replace puts this one in its place.` : ''; return hit; };
@@ -237,22 +241,47 @@ $('d-name').querySelector('form').onsubmit = async (e) => { e.preventDefault(); 
 
 // ---- in and out -----------------------------------------------------------------------------------------------
 $('lod').onchange = () => build();
-$('recipe').onclick = async () => { const t = JSON.stringify(recipe); try { await navigator.clipboard.writeText(t); say('Recipe copied.'); } catch { $('paste').hidden = false; $('json').value = t; $('json').select(); say('Copy the recipe from the box.'); } };
+$('recipe').onclick = async () => { const t = JSON.stringify(recipe); if (recipe.art) kept.add(recipe.art); try { await navigator.clipboard.writeText(t); say('Recipe copied.'); } catch { $('paste').hidden = false; $('json').value = t; $('json').select(); say('Copy the recipe from the box.'); } };
 $('load').onclick = () => { $('paste').hidden = !$('paste').hidden; if (!$('paste').hidden) $('json').focus(); };
 const take = (r, words) => { change((o) => put(o, r)); say(words); };
 $('apply').onclick = () => { try { take(clean(JSON.parse($('json').value)), 'Built from the recipe.'); $('paste').hidden = true; } catch (e) { say(e instanceof SyntaxError ? 'That is not valid JSON.' : e.message); } };
 /** Every GLB from here carries its recipe, so a file can be opened again. */
 const read = async (file) => { const b = await file.arrayBuffer(), v = new DataView(b); if (b.byteLength > 20 && v.getUint32(0, true) === 0x46546c67) { const r = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, v.getUint32(12, true)))).asset?.extras?.recipe; if (!r) throw new Error('That GLB was not made here, so there is no recipe in it.'); return clean(r); } const j = JSON.parse(new TextDecoder().decode(b)); return clean(j.recipe ?? j); };
 let over = 0; addEventListener('dragenter', (e) => { if (e.dataTransfer?.types.includes('Files')) { over++; $('drop').hidden = false; } }); addEventListener('dragleave', () => { if (--over <= 0) { over = 0; $('drop').hidden = true; } }); addEventListener('dragover', (e) => e.preventDefault());
-addEventListener('drop', async (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; const f = e.dataTransfer.files[0]; if (!f) return; try { take(await read(f), `Opened ${f.name}.`); } catch (x) { say(x instanceof SyntaxError ? `${f.name} is neither a recipe nor a GLB.` : x.message); } });
+addEventListener('drop', async (e) => { e.preventDefault(); over = 0; $('drop').hidden = true; const f = e.dataTransfer.files[0]; if (!f) return; if (/\.png$/i.test(f.name)) { live = null; wear(new Uint8Array(await f.arrayBuffer()), f.name); return; } try { take(await read(f), `Opened ${f.name}.`); } catch (x) { say(x instanceof SyntaxError ? `${f.name} is neither a recipe nor a GLB.` : x.message); } });
 const inFrame = !!self.claude?.use;
 async function save(filename, data) {
-  if (host) { const [p] = await host.save([{ name: filename, data: new Uint8Array(await data.arrayBuffer()) }]); say(`${filename} saved.`, 'Show in folder', () => host.reveal(p)); return; }
+  if (host) { const [p] = await host.save([{ name: filename, data: new Uint8Array(await data.arrayBuffer()) }]); say(`${filename} saved.`, 'Show in folder', () => host.reveal(p)); return p; }
   if (inFrame) { const dl = await claude.use('downloads'); if (!dl) throw new Error('downloads are not available in this view.'); await dl.save({ filename, data }); say(`${filename}, ${size1(data.size)}.`); return; }
   const a = el('a', { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); say(`${filename}, ${size1(data.size)}.`);
 }
 const size1 = (n) => (n > 1e6 ? (n / 1e6).toFixed(1) + ' MB' : (n / 1024).toFixed(0) + ' KB'), stamp = () => { const c = recipe; return `${c.type}_${c.era}_${c.seed}`; };
 $('shoot').onclick = () => { R.render(S, cam); canvas.toBlob(async (b) => { try { await save(`${stamp()}.png`, b); } catch (e) { say('The picture was not saved: ' + e.message); } }, 'image/png'); };
+
+// ---- a picture of your own ----------------------------------------------------------------------------------------
+/** Where pictures live: the app's own folder, or the browser's database. */
+const base = () => new Promise((ok, no) => { const q = indexedDB.open('badmotors', 1); q.onupgradeneeded = () => q.result.createObjectStore('art'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }), inBase = async (mode, f) => { const db = await base(); try { return await new Promise((ok, no) => { const q = f(db.transaction('art', mode).objectStore('art')); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); } finally { db.close(); } };
+const pictures = host?.art ?? { save: (id, data) => inBase('readwrite', (s) => s.put(data, id)), load: (id) => inBase('readonly', (s) => s.get(id)), drop: (id) => inBase('readwrite', (s) => s.delete(id)) };
+/** Puts a picture away, once. */
+async function hang(id) { const data = gallery.files.get(id); if (!data || hung.has(id)) return; hung.add(id); try { await pictures.save(id, data); } catch (e) { hung.delete(id); console.warn(e); say('Your picture could not be stored: ' + e.message); } }
+async function fetchArt(id, quiet) {
+  if (!id || gallery.files.has(id) || lost.has(id)) return; lost.add(id); let data = null; try { data = await pictures.load(id); } catch (e) { console.warn(e); }
+  if (data) { gallery.files.set(id, data); hung.add(id); lost.delete(id); if (!quiet && recipe.art === id) build(); } else if (!quiet && recipe.art === id) say("The picture painted on this one isn't on this computer.");
+}
+/** Puts a painted template on the vehicle. `again` means the same file was saved once more: one step in the undo list for all of it. */
+async function wear(bytes, name, again = false) {
+  const turn = ++tries, mould = live?.recipe ?? copy(recipe), session = live; if (!again) say(`Reading ${name}…`);
+  try {
+    const { id, data, flat } = await ask('picture', { bytes, recipe: { ...mould, lod: 0 } }); if (turn !== tries || session !== live || recipe.type !== mould.type) return; const before = recipe.art; if (id === before) { if (!again) say('That picture is on already.'); return; }
+    const ours = again && before && before === session.art; gallery.files.set(id, data); group = ours ? 'art' : null; change((r) => { r.art = id; }, 'art'); if (session) session.art = id; settle();
+    if (ours && !kept.has(before) && !saved.some((g) => g.recipe.art === before)) { hung.delete(before); pictures.drop(before).catch(() => {}); } // still in memory for undo, but not one file per save
+    say(flat ? `${name} is on. It has no transparency, so its background colour counts as unpainted.` : again ? `${name} updated.` : `${name} is on.`);
+  } catch (e) { say(e.message); }
+}
+$('art-save').onclick = async () => { const b = $('art-save'), r = copy(recipe); b.disabled = true; try { const t = await ask('template', { recipe: { ...r, lod: 0 } }), p = await save(`${stamp()}_template.png`, new Blob([t.data], { type: 'image/png' })); if (p && recipe.type === r.type) { live = { recipe: r }; await host.picture.watch(p); sync(); } } catch (e) { say('The template was not saved: ' + e.message); } b.disabled = false; };
+$('art-load').onclick = async () => { if (!host) { $('art-file').click(); return; } try { const f = await host.picture.open(); if (!f) return; live = { recipe: copy(recipe) }; await wear(f.data, f.name); sync(); } catch (e) { say('It could not be opened: ' + e.message); } };
+$('art-file').onchange = async () => { const f = $('art-file').files[0]; $('art-file').value = ''; if (f) wear(new Uint8Array(await f.arrayBuffer()), f.name); }; $('art-off').onclick = () => { live = null; change((r) => { delete r.art; }); };
+host?.picture.on((f) => { if (live) wear(f.data, f.name, true); });
 
 // ---- export ---------------------------------------------------------------------------------------------------
 const what = $('b-what'), count = $('b-count'), LODBOX = [0, 1, 2].map((l) => $('b-lod' + l)); let running = null;
@@ -268,7 +297,7 @@ $('b-go').onclick = async () => {
   try {
     for (const [i, job] of jobs.entries()) {
       $('b-sum').textContent = `Building ${i + 1} of ${jobs.length}: ${job.name}`; $('b-bar').value = i; await new Promise((r) => setTimeout(r)); if (me.stop) throw new Error('stopped');
-      const { files, entry } = make(job); entries.push(entry); if (host && !one) act = (await host.save(files))[0]; else for (const f of files) { out.push(one ? f : squeeze(f)); await new Promise((r) => setTimeout(r)); }
+      if (job.recipe.art) kept.add(job.recipe.art); const { files, entry } = make(job); entries.push(entry); if (host && !one) act = (await host.save(files))[0]; else for (const f of files) { out.push(one ? f : squeeze(f)); await new Promise((r) => setTimeout(r)); }
     }
     if (one) { const f = out[0]; await save(f.name.split('/').pop().replace('_lod0.glb', '.glb'), new Blob([f.data], { type: 'model/gltf-binary' })); }
     else if (host) { const dir = jobs.length === 1 ? jobs[0].name : `batch_${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`, [p] = await host.save(partsList(entries).map((f) => ({ ...f, name: `${dir}/${f.name}` }))); say(`${jobs.length} vehicle${jobs.length > 1 ? 's' : ''} exported.`, 'Show in folder', () => host.reveal(p)); }

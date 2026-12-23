@@ -1,6 +1,6 @@
 /** Batch export from the command line: `npm run batch -- --help`, or `badmotors batch --help` with the app. */
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'; import { join, dirname } from 'node:path'; import { parseArgs } from 'node:util';
-import { clean, plan, make, partsList } from '../core/batch.js'; import { TYPES, ERAS, PURPOSES } from '../core/presets.js';
+import './home.mjs'; /* finds the pictures painted on vehicles */ import { clean, plan, make, partsList } from '../core/batch.js'; import { TYPES, ERAS, PURPOSES } from '../core/presets.js';
 export const HELP = `Builds many vehicles: one folder each, plus parts.csv and batch.json.
 
   npm run batch -- --types tipper,mixer --seeds 1-5 --lods 0,1,2 --out trucks

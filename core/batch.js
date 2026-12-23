@@ -2,14 +2,14 @@
  * Many vehicles in one go. The page and the command line (tools/batch.mjs) both use this.
  * plan() -> list of jobs, make() -> files of one job, partsList() -> the table that goes with them, zip() -> one archive.
  */
-import { buildCar } from './car.js'; import { toGLB, vehicleData } from './glb.js'; import { deflate, crc } from './png.js'; import { legible } from './lettering.js';
+import { buildCar } from './car.js'; import { toGLB, vehicleData } from './glb.js'; import { deflate, crc } from './png.js'; import { legible } from './lettering.js'; import { isArt } from './art.js';
 import { TYPES, ERAS, PURPOSES, CONTROLS, OPTIONS } from './presets.js';
 
 /** Accept only what we know, so a pasted recipe can't break anything. */
 export function clean(r) {
   if (!r || typeof r !== 'object' || !Object.hasOwn(TYPES, r.type) || !Object.hasOwn(ERAS, r.era)) throw new Error('That is not a BadMotors recipe: it needs a known type and era.');
   const o = { type: r.type, era: r.era, purpose: Object.hasOwn(PURPOSES, r.purpose ?? '') ? r.purpose : 'civilian', seed: Math.max(0, Math.floor(+r.seed || 0)), set: {} };
-  if (/^#[0-9a-f]{6}$/i.test(r.paint)) o.paint = r.paint; for (const [k, n] of [['text', 18], ['number', 6]]) if (typeof r[k] === 'string' && legible(r[k], n)) o[k] = legible(r[k], n); if (/^#[0-9a-f]{6}$/i.test(r.ink)) o.ink = r.ink;
+  if (/^#[0-9a-f]{6}$/i.test(r.paint)) o.paint = r.paint; for (const [k, n] of [['text', 18], ['number', 6]]) if (typeof r[k] === 'string' && legible(r[k], n)) o[k] = legible(r[k], n); if (/^#[0-9a-f]{6}$/i.test(r.ink)) o.ink = r.ink; if (isArt(r.art)) o.art = r.art;
   for (const [, k] of CONTROLS) if (Number.isFinite(r.set?.[k])) o.set[k] = r.set[k];
   for (const k in OPTIONS) if (Object.hasOwn(OPTIONS[k], r.set?.[k] ?? '')) o.set[k] = r.set[k];
   return o;

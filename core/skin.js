@@ -3,7 +3,7 @@
  * rust and dirt are worked out from that. So rust starts at arches, sills and panel edges, and runs across the seams of the layout.
  * Nothing to paint and nothing worn -> no texture at all.
  */
-import { sheet } from './pack.js'; import { markings, schemeOf } from './livery.js'; import { isTowed } from './towing.js';
+import { sheet } from './pack.js'; import { markings, schemeOf } from './livery.js'; import { isTowed } from './towing.js'; import { artOf, hasArt, SIZE } from './art.js';
 const MARKS = ['Paint', 'Paint2'], hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hash = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); x -= X; y -= Y; z -= Z; x *= x * (3 - 2 * x); y *= y * (3 - 2 * y); z *= z * (3 - 2 * z);
@@ -11,12 +11,12 @@ function noise(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.f
 const CHART = ['left', 'right', 'top', 'front', 'rear'], chartOf = (u, v) => (v > 0.685 ? 0 : v > 0.375 ? 1 : v > 0.353 ? 5 : u < 0.73 ? 2 : v < 0.18 ? 3 : 4), KIND = ['side', 'side', 'top', 'front', 'rear', 'hidden'];
 
 /** Is there anything to paint? */
-export const painted = (car) => car.design.condition < 100 || car.design.dirt > 0 || schemeOf(car) !== 'plain';
+export const painted = (car) => car.design.condition < 100 || car.design.dirt > 0 || schemeOf(car) !== 'plain' || hasArt(car);
 
 /** { Paint: { w, h, rgb, orm }, … } or null. orm: red = clear coat, green = roughness, blue = metal. `scale` 0.5 while a slider moves. */
 export function skin(car, scale = 1) {
   if (!painted(car)) return null;
-  const d = car.design, lift = car.lift ?? 0, lod = car.recipe.lod ?? 0, q = scale / 2 ** lod, W = Math.round((Math.max(d.length, car.vehicle ? 0 : sheet(d).L - 0.3) > 8.5 ? 2048 : 1024) * q), H = Math.round(1024 * q), N = W * H, wear = 1 - (d.condition ?? 100) / 100, dirt = (d.dirt ?? 0) / 100;
+  const d = car.design, lift = car.lift ?? 0, lod = car.recipe.lod ?? 0, q = scale / 2 ** lod, own = !!car.recipe.art && artOf(car, SIZE * q), W = Math.round((own || Math.max(d.length, car.vehicle ? 0 : sheet(d).L - 0.3) > 8.5 ? 2048 : 1024) * q), H = Math.round((own ? SIZE : 1024) * q), N = W * H, /* your own picture deserves sharper paint */ wear = 1 - (d.condition ?? 100) / 100, dirt = (d.dirt ?? 0) / 100;
   // ---- where every texel is ---------------------------------------------------------------------------------------------
   const near = new Float32Array(N).fill(-Infinity), front = new Uint8Array(N), whose = new Uint8Array(N), layer = MARKS.map(() => null), parts = car.nodes.map((n) => n.name);
   car.nodes.forEach((n, ni) => { if (/^(Wheel|Axle|Kit_(Cage|Ram|Spikes|Aerials|ScreenGuard|Pipes)|Bogie|Coupler|Seat|Engine|Battery|SteeringW)/.test(n.name)) return; for (const [mat, g] of Object.entries(n.prims)) {
@@ -50,7 +50,7 @@ export function skin(car, scale = 1) {
     return null;
   }
   const box = (name) => { const n = car.nodes.find((x) => x.name === name); if (!n) return null; const min = [9, 9, 99].map(() => Infinity), max = min.map(() => -Infinity); for (const g of Object.values(n.prims)) g.pos.forEach((v, i) => { const k = i % 3, w = v + n.pivot[k] - (k === 1 ? lift : 0); min[k] = Math.min(min[k], w); max[k] = Math.max(max[k], w); }); return { min, max }; };
-  const roof = box('Windshield'), marks = markings({ design: d, recipe: car.recipe, vehicle: car.vehicle, at: box, roofZ: roof ? roof.min[2] : 0 }, find); if (!marks.length && !wear && !dirt) return null;
+  const roof = box('Windshield'), marks = markings({ design: d, recipe: car.recipe, vehicle: car.vehicle, at: box, roofZ: roof ? roof.min[2] : 0 }, find); if (!marks.length && !wear && !dirt && !own) return null;
   // ---- paint --------------------------------------------------------------------------------------------------------------
   const wheels = car.nodes.filter((n) => n.wheel).map((n) => [n.pivot[2], car.lift ? d.wheelRadius : n.pivot[1], car.lift ? d.wheelRadius : n.wheel.radius, Math.sign(n.pivot[0])]), low = d.clearance ?? (car.vehicle?.on === 'water' ? 0 : car.vehicle?.on === 'rail' ? 0.9 : d.height * 0.35), tex = Math.max(LL / W, HH / (0.29 * H)), out = {}, odd = Object.fromEntries((car.odd ?? []).map(([n, c]) => [parts.indexOf(n), hex(c)])), matte = !!d.matte, w1 = Math.max(0, wear - 0.08) / 0.92;
   MARKS.forEach((name, mi) => {
@@ -62,6 +62,7 @@ export function skin(car, scale = 1) {
     for (let i = 0; i < N; i++) {
       if (T.z[i] === -Infinity) continue; done[i] = 1; const x = T.pos[i * 3], y = T.pos[i * 3 + 1], z = T.pos[i * 3 + 2], c = chartOf((i % W + 0.5) / W, (Math.floor(i / W) + 0.5) / H), kind = KIND[c], s = c === 0 ? 1 : -1; let [r, g, b] = odd[T.part[i]] ?? base, ro = R0, me = M0, co = C0;
       if (T.z[i] > near[i] - 0.09 && !towed[T.part[i]]) { const A = kind === 'side' || kind === 'top' ? z : x, B = kind === 'top' ? x : y; for (const m of marks) if (m.chart === kind && A > m.box[0] - 0.02 && A < m.box[1] + 0.02 && B > m.box[2] - 0.02 && B < m.box[3] + 0.02) { const k = clamp(0.5 - m.at(A, B, s) / tex); if (k > 0) { const q = m.ink === 'auto' ? (r * 0.3 + g * 0.59 + b * 0.11 > 125 ? [24, 26, 29] : [234, 231, 220]) : (m.rgb ??= hex(m.ink)); r += (q[0] - r) * k; g += (q[1] - g) * k; b += (q[2] - b) * k; me *= 1 - k * 0.6; } } }
+      if (own && kind !== 'hidden') { const o = (Math.floor((Math.floor(i / W) + 0.5) / H * own.w) * own.w + Math.floor((i % W + 0.5) / W * own.w)) * 4, k = own.rgba[o + 3] / 255; if (k) { r += (own.rgba[o] - r) * k; g += (own.rgba[o + 1] - g) * k; b += (own.rgba[o + 2] - b) * k; me *= 1 - k * 0.6; } }
       if (w1 > 0 || dirt > 0) {
         const flat = kind === 'hidden', n1 = flat ? 0.5 : noise(x * 2.3 + 7, y * 2.3, z * 2.3), n2 = flat ? 0.5 : noise(x * 7 + 3, y * 7, z * 7), n3 = flat ? 0.5 : noise(x * 23, y * 23 + 5, z * 23), n4 = flat ? 0.5 : noise(x * 70, y * 70, z * 70), n = n1 * 0.4 + n2 * 0.33 + n3 * 0.2 + n4 * 0.07; let arch = 0; if (kind === 'side') for (const [wz, wy, wr, ws] of wheels) if (ws === s) arch = Math.max(arch, clamp(1 - (Math.hypot(z - wz, y - wy) - wr - 0.05) / 0.2)); const down = flat ? 0 : clamp(1 - (y - low - 0.02) / 0.3);
         if (w1 > 0) {

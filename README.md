@@ -62,7 +62,8 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/glb.js` | GLB writer: hinges, wheels, mass estimate in `extras`, convex hull |
 | `core/materials.js` | Material slots, shared by preview and export. Repaint a car through `Paint` |
 | `core/livery.js`, `core/lettering.js` | Markings as layers measured in metres, and the alphabet (Polish letters included). Signs look for flat metal by themselves. **Add a livery here** |
-| `core/skin.js`, `core/png.js` | Paint as a texture: markings, fading, rust, dirt, worked out from where each texel is on the vehicle. Plus a small PNG writer |
+| `core/art.js` | Paint a vehicle yourself: draws the template, reads the painted picture back, lays it out for the UVs |
+| `core/skin.js`, `core/png.js` | Paint as a texture: markings, fading, rust, dirt, worked out from where each texel is on the vehicle. Plus a small PNG writer and reader |
 | `core/wear.js` | What age does to parts: lost hubcaps, mirrors and bumpers, dead lamps, odd doors, flat tyres. Each has its own breaking point, picked by the seed |
 | `core/wasteland.js` | Lift, tractor tyres, axles, armour, ram, spikes, blower, side pipes, aerials, roof harpoon and loot |
 | `core/shot.js` | A picture of a vehicle without a graphics card |
@@ -117,6 +118,12 @@ and `batch.json` (that, the recipe and the vehicle data). `npm run batch -- --re
 `condition` 100 is showroom, 0 is barn find; `dirt` is separate. `text`, `number` and `ink` sit next to `seed` in the recipe; `livery` is an option like the others.
 A clean, unmarked vehicle has flat colours and no texture. Otherwise `Paint` and `Paint2` each get a colour map and a map with clear coat (red), roughness (green) and
 metal (blue): 1024 × 1024, or 2048 × 1024 above 8.5 m, halved per LOD. That adds roughly 50 to 700 KB to the GLB. Everything else (chrome, rubber, glass) just changes colour and shine.
+
+**Your own picture.** *Paint → Your own picture → Save template* writes a PNG with all five sides at one scale, so circles stay circles. Clear parts take paint, grey parts don't. Paint on a layer of its own, hide the template,
+save as PNG with the same proportions, and load it. In the app the saved template is watched: save over it and the vehicle changes by itself. Your picture lies over the markings and under rust and dirt, and works on every detail level.
+Get the shape right first: a template fits one shape, though a loaded picture stretches along. A painted vehicle gets 2048 × 2048 textures at LOD0. The recipe holds only an id (`art`); the picture itself is in `Documents/BadMotors/art`,
+or in the browser's own storage. The same from a terminal: `badmotors template` and `badmotors paint`. The template's lines are taken out again if they were left in; where grey was left in, there is no paint.
+
 A flat tyre is shaped into the wheel and marked `flat: true` in its `extras.noor`: such a wheel shouldn't turn.
 
 ## Not done
