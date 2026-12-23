@@ -17,13 +17,14 @@ export const sheer = (low, aft, bow, at = 0.35) => (t) => (t < at ? lerp(low, af
 /**
  * rows   [{ z0, z1, y(t), w(t), mat }…] from the rail down to the keel, where w is 0; `mat` colours the strip below the row
  * decks  [{ to, y(z), mat, camber }…] from the stern forward: each reaches up to z = `to`. A deck level with the rail is flush, a lower one has walls round it
+ * cuts   places along the hull where the rail bends sharply and needs a station
  * cap    width of the rail's top
  * Returns { rail(z), half(z, y), deck(z), line(row, n, out), open }: how high the rail is, how wide the hull is at a point, how high you stand there.
  */
-export function vessel(k, { rows, decks, cap = 0.1, capMat = 'Paint2', wall = 'Paint2', crease = 32 }) {
+export function vessel(k, { rows, decks, cuts = [], cap = 0.1, capMat = 'Paint2', wall = 'Paint2', crease = 32 }) {
   const { M, lod, claim } = k, top = rows[0], n = [8, 13, 22][lod.detail], T = (r, z) => clamp((z - r.z0) / (r.z1 - r.z0), 0, 1), Zt = (r, t) => lerp(r.z0, r.z1, t);
   const rail = (z) => top.y(T(top, z)), half = (z, y) => { const q = rows.map((r) => [r.y(T(r, z)), z > r.z1 || z < r.z0 ? 0 : r.w(T(r, z))]); if (y >= q[0][0]) return q[0][1]; for (let i = 0; i + 1 < q.length; i++) if (y >= q[i + 1][0]) return lerp(q[i + 1][1], q[i][1], (y - q[i + 1][0]) / (q[i][0] - q[i + 1][0] || 1)); return 0; };
-  const edges = decks.slice(0, -1).map((d) => T(top, d.to)), even = Array.from({ length: n + 1 }, (_, i) => lerp(i / n, 0.5 - 0.5 * Math.cos((i / n) * Math.PI), 0.55)), ts = [...even.filter((t) => t === 0 || t === 1 || !edges.some((e) => Math.abs(e - t) < 0.3 / n)), ...edges].sort((a, b) => a - b);
+  const edges = [...decks.slice(0, -1).map((d) => d.to), ...cuts].map((z) => T(top, z)), even = Array.from({ length: n + 1 }, (_, i) => lerp(i / n, 0.5 - 0.5 * Math.cos((i / n) * Math.PI), 0.55)), ts = [...even.filter((t) => t === 0 || t === 1 || !edges.some((e) => Math.abs(e - t) < 0.3 / n)), ...edges].sort((a, b) => a - b);
   const fs = [], put = (pts, mat, out, tag = {}) => { const f = M.face(pts.map((p) => M.vert(p)), mat, tag); if (!f) return; const flip = !!out && dot(M.areaNormal(f), out) < 0; if (flip) f.v.reverse(); fs.push(f); return flip; }, both = (fn) => SIDES.forEach(([m]) => fn(m, ([x, y, z]) => [m * x, y, z]));
   // ---- outside
   const P = ts.map((t) => rows.map((r) => [t === 1 ? 0 : r.w(t), r.y(t), Zt(r, t)])), N = ts.length - 1;

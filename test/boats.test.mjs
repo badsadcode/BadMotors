@@ -6,7 +6,7 @@ const boats = Object.keys(TYPES).filter((t) => TYPES[t].build === 'water'), make
 /** Water pushed aside: the closed hull below y = 0, in cubic metres, from its triangles cut at the surface. */
 function displaced(car) {
   const g = car.nodes.find((n) => n.name === 'Body'); let v = 0; // columns under the water, counted down through every face of the hull
-  const S = 0.1, seen = new Map(); for (const [mat, q] of Object.entries(g.prims)) if (['Paint', 'Paint2', 'Antifoul'].includes(mat)) for (let t = 0; t < q.idx.length; t += 3) {
+  const S = 0.1, seen = new Map(); for (const [mat, q] of Object.entries(g.prims)) if (['Paint', 'Paint2', 'Antifoul', 'Tallow'].includes(mat)) for (let t = 0; t < q.idx.length; t += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((x) => q.pos[q.idx[t + k] * 3 + x])), D = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(D) < 1e-7) continue;
     for (let x = Math.ceil(Math.min(a[0], b[0], c[0]) / S - 0.5); (x + 0.5) * S <= Math.max(a[0], b[0], c[0]); x++) for (let z = Math.ceil(Math.min(a[2], b[2], c[2]) / S - 0.5); (z + 0.5) * S <= Math.max(a[2], b[2], c[2]); z++) { const X = (x + 0.5) * S, Z = (z + 0.5) * S, u = ((b[2] - c[2]) * (X - c[0]) + (c[0] - b[0]) * (Z - c[2])) / D, w = ((c[2] - a[2]) * (X - c[0]) + (a[0] - c[0]) * (Z - c[2])) / D; if (u < 0 || w < 0 || u + w > 1) continue; const y = u * a[1] + w * b[1] + (1 - u - w) * c[1], k = `${x},${z}`; if (y < (seen.get(k) ?? 0)) seen.set(k, y); }
   }
@@ -23,6 +23,10 @@ test('it weighs about what the water it pushes aside weighs', () => {
   for (const type of boats) { const c = make(type), v = displaced(c) * 1025; assert.ok(Math.abs(v / c.vehicle.mass - 1) < 0.08, `${type} weighs ${c.vehicle.mass} kg and floats ${Math.round(v)} kg`); assert.equal(c.vehicle.on, 'water'); assert.equal(c.vehicle.draught, c.design.draught); }
 });
 test('screws stay under water, seats above it, and all that sails keeps one beat', () => {
-  for (const type of boats) { const c = make(type), screws = c.nodes.filter((n) => n.part === 'propeller'); assert.ok(screws.length); for (const n of screws) assert.ok(n.spin && n.run && n.pivot[1] < -0.2, `${type} ${n.name} at ${n.pivot[1]}`); for (const n of c.nodes) if (/^Seat/.test(n.name)) assert.ok(n.pivot[1] > 0.1, `${type} ${n.name}`);
+  for (const type of boats) { const c = make(type), screws = c.nodes.filter((n) => n.part === 'propeller'); assert.ok(screws.length || c.nodes.some((n) => n.part === 'yard'), `${type} has nothing to move it`); for (const n of screws) assert.ok(n.spin && n.run && n.pivot[1] < -0.2, `${type} ${n.name} at ${n.pivot[1]}`); for (const n of c.nodes) if (/^Seat/.test(n.name)) assert.ok(n.pivot[1] > 0.1, `${type} ${n.name}`);
     const turning = c.nodes.filter((n) => n.cycle); assert.ok(turning.length); for (const n of turning) { assert.equal(n.cycle.length, 8, n.name); assert.equal(n.cycle[0], 0); } assert.ok(Object.values(cycle(c, 2.5)).some(Boolean)); }
+});
+test('the pirate ship has twelve guns that run out one side at a time, and sails that clear the deck', () => {
+  const c = make('pirate'), guns = c.nodes.filter((n) => n.part === 'cannon'), at = (beat, m) => { const a = cycle(c, beat); return guns.filter((n) => Math.sign(n.pivot[0]) === m && a[n.name] < -0.1).length; }; assert.equal(guns.length, 12); assert.equal(at(2, 1), 6); assert.equal(at(2, -1), 0); assert.equal(at(5, -1), 6); assert.equal(at(5, 1), 0);
+  for (const n of c.nodes) if (n.part === 'yard') { let low = Infinity; for (const g of Object.values(n.prims)) for (let i = 1; i < g.pos.length; i += 3) low = Math.min(low, g.pos[i] + n.pivot[1]); assert.ok(low > 5.5, `${n.name} hangs down to ${low}`); }
 });

@@ -9,7 +9,7 @@ import { vessel, plan, sheer, pane, guard, port, screw, bumper, bollard, buoy, r
 
 const at = (v) => () => v, HALF = [0, 0.5, 1, 1, 0.5, 0, 0, 0];
 /** What a game needs to float it. `cb`: how much of its box a hull fills under water. */
-function afloat(k, V, cb) { const { d } = k; k.on = 'water'; k.mass = Math.round((d.length * d.width * d.draught * cb * 1025) / 10) * 10; k.draught = +d.draught.toFixed(3); return V.open; }
+export function afloat(k, V, cb) { const { d } = k; k.on = 'water'; k.mass = Math.round((d.length * d.width * d.draught * cb * 1025) / 10) * 10; k.draught = +d.draught.toFixed(3); return V.open; }
 /** A house with cut corners seen from above: [z0, z1], half width, [y0, y1], how much of the corner is cut in front and behind. */
 const house = (k, [z0, z1], w, [y0, y1], [cf, ca], mat, part) => plate(k, [[w - cf, z1], [w, z1 - cf * 1.3], [w, z0 + ca], [w - ca, z0], [-w + ca, z0], [-w, z0 + ca], [-w, z1 - cf * 1.3], [-w + cf, z1]], [y0, y1], mat, part, true);
 /** A pane on a slab-sided wall, its frame round it. */
@@ -23,7 +23,7 @@ function bridge(k, { z0, L, w, y0, H, sill = 0.95, taper = 0.05, lean = 0, bow =
   if (k.lod.open) { k.box([0, y0 + 0.5, z0 - 0.42], [w * 1.7, 0.9, 0.5], 'WoodPale', 'Body', { chamfer: 0.03 }); for (const x of [-0.4, 0, 0.4]) k.box([x * w * 1.3, y0 + 1.0, z0 - 0.4], [0.34, 0.16, 0.2], 'Trim', 'Body', { chamfer: 0.02 }); const st = k.node('SteeringWheel', 'Body', [0, y0 + 0.92, z0 - 0.76], { part: 'steering' }); helm(k, [0, y0 + 0.92, z0 - 0.76], 0.27, 1.45, st); k.tube([[0, y0 + 0.92, z0 - 0.76], [0, y0 + 0.92, z0 - 0.66]], 0.03, 'Mechanical', st, 6); if (L > 1.7) chair(k, 0, y0 + 0.1, z0 - 1.35, 'Seat_Skipper'); }
   return S;
 }
-const lamp = (k, p, name, mat = 'LightHead', r = 0.07) => { const q = k.node(name, 'Body', p, { light: 'head' }); k.tube([[p[0], p[1] - r, p[2]], [p[0], p[1] - r * 0.6, p[2]]], r * 1.15, 'Trim', q, 8); k.tube([[p[0], p[1] - r * 0.6, p[2]], [p[0], p[1] + r, p[2]]], r, mat, q, 8); };
+export const lamp = (k, p, name, mat = 'LightHead', r = 0.07) => { const q = k.node(name, 'Body', p, { light: 'head' }); k.tube([[p[0], p[1] - r, p[2]], [p[0], p[1] - r * 0.6, p[2]]], r * 1.15, 'Trim', q, 8); k.tube([[p[0], p[1] - r * 0.6, p[2]], [p[0], p[1] + r, p[2]]], r, mat, q, 8); };
 const ladder = (k, x, z, [y0, y1], along = false, part = 'Body') => { if (!k.fine) return; const p = (s, y) => (along ? [x, y, z + s] : [x + s, y, z]); for (const s of [-0.2, 0.2]) k.tube([p(s, y0), p(s, y1)], 0.022, 'Rim', part, 4); for (const y of spread(y0, y1, Math.max(3, Math.round((y1 - y0) / 0.32)))) k.tube([p(-0.2, y), p(0.2, y)], 0.016, 'Rim', part, 4); };
 
 /** A small open cruiser: a cuddy in front, a cockpit behind the screen, one big outboard. */
