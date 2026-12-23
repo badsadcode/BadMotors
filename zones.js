@@ -10,6 +10,7 @@ export const ZONES = {
   sides: { label: 'Sides', view: [Math.PI / 2, 0.08, 7.4], title: 'Shape', main: ['charY', 'charRise', 'scallop', 'shoulderIn'], more: ['shoulderH', 'frontTaper', 'rearTaper', 'sillTuck'], options: { trim: 'Trim', stack: 'Exhaust', fuel: 'Fuel tanks', locker: 'Lockers', gear: 'Behind the cab', current: 'Current from', under: 'Under the floor' } },
   rear: { label: 'Rear', view: [2.6, 0.24, 6.6], title: 'Shape', main: ['tailY', 'beltRearY', 'tailLean', 'tailCorner'], more: ['tailLampBottom', 'tailLampTop', 'tailLampInner'], options: { load: 'Truck body', cargo: 'Cargo', wing: 'Spoiler', spare: 'Spare wheel' } },
   arm: { label: 'Arm', view: [1.35, 0.1, 7.6], title: 'Size', main: ['arm', 'bucket', 'blade', 'mast'], more: [], options: {} },
+  air: { label: 'Wings, rotor', view: [0.8, 0.5, 7.6], title: 'Size', main: ['chord', 'rotor', 'body'], more: [], options: {} },
   wheels: { label: 'Wheels', view: [1.2, 0.06, 6.4], title: 'Shape', main: ['wheelRadius', 'tyreWidth', 'lift', 'oversize', 'shoe'], more: ['archGap', 'archSquare', 'flareFront', 'flareRear', 'wheelInset'], options: { rim: 'Rims', tyres: 'Tyres' } },
   paint: { label: 'Paint', view: [0.9, 0.24, 7.6], title: 'Age', main: ['condition', 'dirt'], more: [], options: { livery: 'Markings', duo: 'Second colour', stripes: 'Stripes' } },
   waste: { label: 'Wasteland', view: [0.6, 0.18, 9.4], main: [], more: [], options: { shell: 'Shell', armour: 'Armour', ram: 'Ram', spikes: 'Spikes', blower: 'Blower', pipes: 'Exhaust', aerials: 'Aerials' } },
@@ -19,7 +20,7 @@ export const keysOf = (id) => [...ZONES[id].main, ...ZONES[id].more, ...Object.k
 export const offers = (id, design) => id === 'whole' || id === 'paint' || keysOf(id).some((k) => k in design);
 
 const NAMED = [
-  [/^(Wheel|Steer_|Fork|Roller|Axle|Bogie|Track|Idler|Sprocket|Roll|Yoke)/, 'wheels'], [/^(Boom|Arm|Bucket|Cylinder|Rod|Blade|Ripper|Lift|Mast|Carriage|Hook|Rope|Stay|Hitch|Stick|Scoop)/, 'arm'], [/^Kit/, 'waste'], [/^(Headlight|Grille|Bumper_Front|Hood|Engine|Battery)/, 'front'],
+  [/^(Wheel|Steer_|Fork|Roller|Axle|Bogie|Track|Idler|Sprocket|Roll|Yoke|Spat|Nose_Leg)/, 'wheels'], [/^(Wing|Flap|Aileron|Tail$|Rudder|Elevator|Stabilizer|Propeller|Rotor)/, 'air'], [/^(Boom|Arm|Bucket|Cylinder|Rod|Blade|Ripper|Lift|Mast|Carriage|Hook|Rope|Stay|Hitch|Stick|Scoop)/, 'arm'], [/^Kit/, 'waste'], [/^(Headlight|Grille|Bumper_Front|Hood|Engine|Battery)/, 'front'],
   [/^(Windshield|Window|RearWindow|Seat|Steering|Mirror|Wipers|Desk)/, 'cabin'], [/^(Taillight|Bumper_Rear|Trunk|Dump|Cargo|Bed|Tailgate|Press|Bin|Lid|Comb|Ladder|Turntable|Launcher|Rack)/, 'rear'], [/^(Door|FuelTank)/, 'sides'],
 ];
 /** Which zone was pointed at? Named parts say so themselves; the body goes by where it was hit: `along` runs from 0 at the tail to 1 at the nose, `y` is measured without the lift. */

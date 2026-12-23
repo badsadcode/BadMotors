@@ -11,6 +11,7 @@ export const MATS = {
   LightHead: { color: '#e9f0f2', metalness: 0.1, roughness: 0.08, emissive: '#ffffff', emissiveIntensity: 0.12 },
   LightTail: { color: '#a01212', metalness: 0, roughness: 0.15, emissive: '#ff1a10', emissiveIntensity: 0.12 },
   LightIndicator: { color: '#e07a12', metalness: 0, roughness: 0.15, emissive: '#ff8a10', emissiveIntensity: 0.12 },
+  LightGreen: { color: '#128a3a', metalness: 0, roughness: 0.15, emissive: '#18e060', emissiveIntensity: 0.12 }, // an aircraft's right wing tip
   LightReverse: { color: '#e6e8e6', metalness: 0, roughness: 0.15 }, LightBeacon: { color: '#1c48d8', metalness: 0, roughness: 0.1, emissive: '#2050ff', emissiveIntensity: 0.35 },
   Canvas: { color: '#2b2b2c', metalness: 0, roughness: 0.95 }, Wood: { color: '#6a4527', metalness: 0, roughness: 0.6 },
   WoodPale: { color: '#a5824f', metalness: 0, roughness: 0.75 }, Cargo: { color: '#8a3a24', metalness: 0.1, roughness: 0.6 }, Gravel: { color: '#857f72', metalness: 0, roughness: 1 }, Sand: { color: '#b89a63', metalness: 0, roughness: 1 },

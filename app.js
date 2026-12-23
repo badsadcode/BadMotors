@@ -105,7 +105,7 @@ function setting() { // light, fog and ground follow the size; rail vehicles get
 const BACK = { workshop: ['#aeb2b0', '#868b88', '#fff6e8', 2, 1], desert: ['#d9b98c', '#b98a58', '#ffe2b0', 2.6, 0.85], night: ['#1b2229', '#2b3238', '#a9c0e6', 1.5, 0.6] };
 let scenery = recall('backdrop'); if (!Object.hasOwn(BACK, scenery ?? '')) scenery = 'auto';
 function backdrop() { const id = scenery !== 'auto' ? scenery : TYPES[recipe.type].group === 'Wasteland' || (recipe.purpose === 'wasteland' && !TYPES[recipe.type].build) ? 'desert' : 'workshop', [sky, floor, light, power, env] = BACK[id]; S.background.set(sky); S.fog.color.set(sky); ground.material.color.set(floor); sun.color.set(light); sun.intensity = power; S.environmentIntensity = env; $('stage').dataset.tone = id; }
-const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; };
+const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon', 'LightGreen']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; };
 const wires = () => scene3.root.traverse((o) => { if (o.isMesh && !o.userData.w) { o.userData.w = 1; o.add(new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry), new THREE.LineBasicMaterial({ color: '#000', transparent: true, opacity: 0.4 }))); } });
 let timer, next = 0; const SURFACE = new Set(['condition', 'dirt', 'paint', 'ink', 'text', 'number']);
 /** While a hand is on a slider: one build per frame at most. Paint is only redone, roughly, when paint is what changes; the full thing follows when the hand rests. */

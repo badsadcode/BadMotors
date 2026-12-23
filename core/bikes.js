@@ -5,7 +5,7 @@ import { lamp, spread } from './rail.js';
 import { SIDES, beam, hoop } from './rig.js';
 
 /** A smooth body: oval rings along z, { z, y, w, h } from the middle outwards. `e` 2 is round, more is boxier. */
-function pod(k, st, mat, part, { x = 0, e = 2.4, n = 14, deg = 50 } = {}) {
+export function pod(k, st, mat, part, { x = 0, e = 2.4, n = 14, deg = 50 } = {}) {
   const N = [6, 9, n][k.lod.detail], rings = st.map(({ z, y, w, h }) => Array.from({ length: N }, (_, i) => { const a = ((i + 0.5) / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), q = (Math.abs(c) ** e + Math.abs(s) ** e) ** (-1 / e); return k.M.loose([x + c * q * w, y + s * q * h, z]); })), fs = [];
   const mid = st.reduce((q, s) => [0, q[1] + s.y / st.length, q[2] + s.z / st.length], [0, 0, 0]); for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < N; i++) { const o = (i + 1) % N, c = [x, (st[j].y + st[j + 1].y) / 2, (st[j].z + st[j + 1].z) / 2], f = k.M.face([rings[j][i], rings[j][o], rings[j + 1][o], rings[j + 1][i]], mat, {}); if (!f) continue; const p = k.M.p[rings[j][i]], g = k.M.areaNormal(f); if (g[0] * (p[0] - c[0]) + g[1] * (p[1] - c[1]) < 0) f.v.reverse(); fs.push(f); }
   for (const [r, s] of [[rings[0], Math.sign(st[0].z - st[1].z)], [rings.at(-1), Math.sign(st.at(-1).z - st.at(-2).z)]]) { const f = k.M.face(r.map((v) => k.M.loose(k.M.p[v])), mat, {}); if (f) { if (k.M.areaNormal(f)[2] * s < 0) f.v.reverse(); fs.push(f); } }
