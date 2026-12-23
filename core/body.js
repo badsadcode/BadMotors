@@ -40,14 +40,15 @@ export function buildSkin(d, lod) {
   const mesh = new Mesh();
   const NA = lod.arch, CS = lod.corner;
   const hl = d.length / 2, zF = hl - d.frontOverhang, zR = zF - d.wheelbase;
-  const R = d.wheelRadius, Ra = d.bodyArch ?? R + d.archGap, lip = d.archLip, y0 = d.clearance;
+  const R = d.wheelRadius, Ra = d.bodyArch ?? R + d.archGap, RaR = d.archR ?? Ra, lip = d.archLip, y0 = d.clearance;
 
   // ---- plan view -------------------------------------------------------------------------------------------
-  const halfW = (z) => (d.width / 2) * (1 - (z > 0 ? d.frontTaper : d.rearTaper) * Math.pow(Math.abs(z) / hl, 2.4));
+  const wide = (z) => (d.width / 2) * (1 - (z > 0 ? d.frontTaper : d.rearTaper) * Math.pow(Math.abs(z) / hl, 2.4)), z1 = zF - d.screenBase, z2 = zR + 0.1;
+  const halfW = !d.fender ? wide : (z) => wide(z) * (z > z1 ? lerp(1, d.prow, ((z - z1) / (hl - z1)) ** 1.12) : z < z2 ? lerp(1, d.stern, Math.min(1, (z2 - z) / (z2 + hl)) ** 1.8) : 1); // before the war the hood ran straight in from the cabin to a narrow radiator
   const end = (front) => {
     const s = front ? 1 : -1, over = front ? d.frontOverhang : d.length - d.wheelbase - d.frontOverhang;
     const bow = front ? d.noseBow : d.tailBow, size = front ? d.noseCorner : d.tailCorner;
-    const dz = clamp(size, 0.04, Math.max(0.05, over - bow - Ra - lip - 0.08));
+    const dz = clamp(size, 0.04, Math.max(0.05, over - bow - (front ? Ra : RaR) - lip - 0.08));
     const zs = s * (hl - bow - dz), xs = halfW(zs), xc = xs - clamp(size * (front && d.bodyArch ? 0.55 : 1.15), 0.05, xs * 0.5); // an old radiator shell is flat almost to its edges
     return { s, bow, zs, xs, xc };
   };
@@ -70,7 +71,7 @@ export function buildSkin(d, lod) {
   // ---- side view: the design lines ---------------------------------------------------------------------------
   // the rear pillar can never run past the start of the tail corner, and there is always room for people
   const behind = Math.max(zR - d.rearBase, tail.zs + (d.shortDeck ? 0.03 : 0.12), -hl + d.tailLean + d.tailRound + d.tailBow + (d.shortDeck ? 0.06 : 0.2));
-  const zA = d.cab ? zF - d.screenBase : Math.max(zF - Math.min(d.screenBase, Ra + lip + 0.37), behind + 1.35), zC = d.cab ? zA - d.cab : behind;
+  const zA = d.cab ? zF - d.screenBase : Math.max(zF - (d.fender ? d.screenBase : Math.min(d.screenBase, Ra + lip + 0.37)), behind + 1.35), zC = d.cab ? zA - d.cab : behind;
   const zCc = zC;
   const F = hl - 0.12, Bk = -hl + 0.12;
   const line = {
@@ -102,7 +103,7 @@ export function buildSkin(d, lod) {
     let f = 0;
     for (const [zc, amt] of [[zF, d.flareFront], [zR, d.flareRear]]) {
       const rho = Math.hypot(z - zc, y - R);
-      f = Math.max(f, amt * (1 - smooth(Ra + lip * 0.8, Ra + lip + 0.3, rho)));
+      const r = zc === zF ? Ra : RaR; f = Math.max(f, amt * (1 - smooth(r + lip * 0.8, r + lip + 0.3, rho)));
     }
     return f;
   };
@@ -116,7 +117,7 @@ export function buildSkin(d, lod) {
   idx.noseCorner = 4 + CS / 2; idx.noseEnd = cols.length - 1;
   const arch = (zc) => { const a = cols.length; for (let i = 0; i <= NA; i++) cols.push({ arch: zc, i }); return a; };
   idx.archF = arch(zF); idx.A = cols.length - 1;
-  const doorF = Math.min(zF - Ra - lip - 0.07, zA + 0.1), doorE = zR + Ra + lip + (d.cab ? 0 : 0.06);
+  const doorF = Math.min(zF - Ra - lip - 0.07, zA + 0.1), doorE = zR + RaR + lip + (d.cab ? 0 : 0.06);
   const lastDoor = d.cab ? zC + 0.13 : doorE;
   const zB = d.doors === 0 ? lerp(doorF, lastDoor, 0.5) : d.cab ? lastDoor + 0.07 : clamp(d.pillarB, lastDoor + 0.25, doorF - (d.forward ? 0.24 : 0.72));
   const side = (z, top = z) => cols.push({ z, top }) - 1;
@@ -126,7 +127,7 @@ export function buildSkin(d, lod) {
   const doorTop = Math.max(lastDoor - d.doorLean, zC + 0.09);
   side(lerp(zB, lastDoor, 0.5), lerp(zB, doorTop, 0.5));
   idx.doorE = side(lastDoor, doorTop);
-  if (d.cab) { idx.C = side(zC); side(lerp(zC, zR + Ra + lip, 0.6)); }
+  if (d.cab) { idx.C = side(zC); side(lerp(zC, zR + RaR + lip, 0.6)); }
   idx.archR = arch(zR); const archEnd = cols.length - 1;
   if (idx.C === undefined) idx.C = d.shortDeck ? archEnd : idx.archR + Math.ceil(NA / 2);
   idx.tailEnd = cols.length;
@@ -159,22 +160,22 @@ export function buildSkin(d, lod) {
 
   /** Keep a point at height y clear of the arch opening: nothing above a wheel may lean in before it has passed the lip. */
   const clearOf = (zc, dir, z, y, gap) => {
-    const rad = Ra + lip, q = (y - R) / rad; if (q >= 1) return z;
+    const rad = (zc === zF ? Ra : RaR) + lip, q = (y - R) / rad; if (q >= 1) return z;
     const edge = zc + dir * (rad * (q <= 0 ? 1 : (1 - q ** d.archSquare) ** (1 / d.archSquare)) + gap);
     return dir > 0 ? Math.max(z, edge) : Math.min(z, edge);
   };
   const doorGap = 0.06;
   /** How far a line has moved from its foot to its place at the shoulder, by height alone. Every column shares it, so no two can cross. */
-  const lean = (y, top, from = 0) => { const at = (v) => { const t = clamp((v - R - LEAN_FROM * (Ra + lip)) / Math.max(0.05, top - R - LEAN_FROM * (Ra + lip)), 0, 1); return t ** LEAN_POW; }; const a = at(from); return clamp((at(y) - a) / Math.max(0.02, 1 - a), 0, 1); };
+  const lean = (y, top, from = 0) => { const at = (v) => { const t = clamp((v - R - LEAN_FROM * (RaR + lip)) / Math.max(0.05, top - R - LEAN_FROM * (RaR + lip)), 0, 1); return t ** LEAN_POW; }; const a = at(from); return clamp((at(y) - a) / Math.max(0.02, 1 - a), 0, 1); };
 
   const band = cols.map((c, ci) => {
     if (c.e) {
       const { p, n } = outline(c.e, c.t), y = lines(p[1]);
       const dip = Math.min(c.e === nose ? d.noseDip : d.tailDip, Math.max(0, y[5] - y[4] - 0.012)) * (1 - smooth(0.6, 1.25, c.t)); y[5] -= dip; y[6] -= dip; // lower in the middle: the fenders stand up as brows in front, as fins at the back
-      const ws = n[0] ** 2, fi = faceIn(c.e.s > 0, y);
+      const ws = n[0] ** 2, fi = faceIn(c.e.s > 0, y), nz = d.fender && c.e === tail ? Math.sign(n[1]) * Math.abs(n[1]) ** 0.45 : n[1]; // a tail that leans a lot takes its corners with it
       return y.map((v, r) => {
         const din = ws * (sideIn[r] - flare(p[1], v)) + (1 - ws) * fi[r];
-        return [Math.max(0, p[0] - n[0] * din), v, p[1] - n[1] * din];
+        return [Math.max(0, p[0] - n[0] * din), v, p[1] - nz * din];
       }).map((q) => (c.t === 0 ? [0, q[1], q[2]] : q));
     }
     const zt = topZ(ci), yTop = lines(zt);
@@ -184,9 +185,9 @@ export function buildSkin(d, lod) {
       return sidePt(z, r === 6 ? yTop[6] : lines(z)[r]);
     });
     const endCol = c.i === 0 || c.i === NA, dir = c.i === 0 ? 1 : -1;
-    const y1l = lines(c.arch)[1];
-    const in0 = angleAt(Ra, y0), [z0, yy0] = onArch(c.arch, Ra, y0, c.i, in0), [z1, yy1] = onArch(c.arch, Ra + lip, Math.max(y1l, y0 + 0.02), c.i, in0);
-    const zb = endCol ? c.arch + dir * (Ra + lip + 0.025) : z1;
+    const y1l = lines(c.arch)[1], Rb = c.arch === zF ? Ra : RaR;
+    const in0 = angleAt(Rb, y0), [z0, yy0] = onArch(c.arch, Rb, y0, c.i, in0), [z1, yy1] = onArch(c.arch, Rb + lip, Math.max(y1l, y0 + 0.02), c.i, in0);
+    const zb = endCol ? c.arch + dir * (Rb + lip + 0.025) : z1;
     return Array.from({ length: ROWS }, (_, r) => {
       if (r === 0) return sidePt(z0, yy0);
       if (r === 1) return sidePt(z1, yy1);

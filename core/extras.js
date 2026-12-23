@@ -4,9 +4,9 @@
  *   { M mesh, S skin, X column indices, Z key positions, d design, lod, node, claim, pick, wheel }
  * To add a feature: write a function here, give it an option in presets.js, call it from car.js.
  */
-import { add, sub, mul, dot, cross, norm, lerp, mix, clamp } from './mesh.js';
+import * as prewar from './prewar.js'; import { add, sub, mul, dot, cross, norm, lerp, mix, clamp } from './mesh.js';
 import { tube, cargo } from './parts.js';
-import { bedWidth, bedY, fenders } from './vintage.js';
+import { bedWidth, bedY, between, fenders } from './vintage.js';
 import { refuse, fireLadder, rockets } from './bodies.js'; import { dumpBody, mixerDrum, crane, behindCab, underBed } from './loads.js';
 
 export { tube };
@@ -122,6 +122,7 @@ function tank(k, box, { w, y, L, mid, front, back, fine }) {
 
 /** Bolt-on wings over wheels that stand outside the body. */
 export function wings(k) {
+  if (k.d.fender) { prewar.fenders(Object.assign(k, { bedBetween: k.d.load && between(k.d) ? bedWidth(k.S, k.X, k.d) / 2 - 0.02 : 0 })); return; }
   if (k.d.wings === 'round') { fenders(k); return; }
   const { M, S, X, Z, d, lod, node, claim } = k;
   const R = d.wheelRadius, g = d.archGap, T = 0.028, top = R * 2 + g + 0.03;

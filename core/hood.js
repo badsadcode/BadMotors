@@ -58,7 +58,7 @@ export function hood(k) {
     creases() { sheet(k, read, rise(0.03, end, 0.1, 0.06), (t, r) => { const w = wide(W * lerp(0.36, 0.74, t), r); return both([[0, 0.013], [w - 0.09, 0.01], [w, 0.036], [w + 0.035, SINK]]); }, 'Paint', 12); },
     hinged() { // two halves that fold up from the middle, and louvres down the sides
       sheet(k, read, rise(0.01, 0.985, 0.03), () => both([[0, 0.013], [0.02, SINK]]), 'Paint', 50, true, k.halves ? 'Body' : 'Hood');
-      const X = S.idx;
+      const X = S.idx; if (d.fender) return; // prewar.js has its own
       const back = P[0].at(-1)[2], w = Math.min(0.19, long * 0.17), outer = (fs, n) => { const hid = new Set(fs.filter((f) => dot(k.M.flat(f), n) < -0.7)); k.M.f = k.M.f.filter((f) => !hid.has(f)); return fs.filter((f) => !hid.has(f)); }; // what lies against the flank is never seen
       for (const m of [1, -1]) for (const e of [0, 1]) for (const r of lod.detail > 1 ? [4.22, 4.48, 4.74] : [4.35, 4.65]) {
         const z = back + 0.2 + w * 0.5 + e * (w + 0.05), c = columnAt(S, X.noseEnd, X.A, r, z), q = S.bandAt(c, r, m), fwd = norm(cross([0, 1, 0], q.n)), up = norm(cross(q.n, fwd)), frame = { x: fwd, y: up, z: q.n }, put = (o, y) => q.p.map((v, i) => v + q.n[i] * o + up[i] * y);

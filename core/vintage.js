@@ -7,7 +7,7 @@ import { tube } from './parts.js'; import { curve } from './body.js'; import { c
 
 const flip = (p, m) => [p[0] * m, p[1], p[2]];
 /** How far out the wheels stand, the same in front and at the back: just clear of the narrow body between them. */
-export const track = (S, X, d) => { let x = 0.4; for (const c of S.band.slice(0, X.A)) for (const p of c) if (Math.hypot(p[2] - S.z.F, p[1] - d.wheelRadius) < d.wheelRadius + 0.03) x = Math.max(x, p[0]); return x + d.tyreWidth + 0.03 - d.wheelInset; };
+export const track = (S, X, d) => { let x = d.fender ? 0.2 : 0.4; for (const c of S.band.slice(0, X.A)) for (const p of c) if (Math.hypot(p[2] - S.z.F, p[1] - d.wheelRadius) < d.wheelRadius + 0.03) x = Math.max(x, p[0]); return d.fender ? Math.max(x + d.tyreWidth + 0.16, d.width / 2 + 0.025) - d.wheelInset : x + d.tyreWidth + 0.03 - d.wheelInset; };
 /** A box with sides stands between the back wheels; everything else is a wide deck above them. */
 export const between = (d) => /planks|canvas|express/.test(d.load ?? '');
 export const bedWidth = (S, X, d) => (between(d) ? Math.max(0.9, 2 * (track(S, X, d) - d.tyreWidth - 0.05)) : 2 * track(S, X, d) + 0.04);

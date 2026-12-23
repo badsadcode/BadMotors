@@ -15,7 +15,8 @@ export function tube({ M }, pts, r, mat, seg = 6, caps = true) {
   });
   const out = [];
   for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < seg; k++) { const j = (k + 1) % seg; out.push(M.face([rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]], mat, {})); }
-  if (dot(M.areaNormal(out[0]), sub(M.p[out[0].v[0]], pts[0])) < 0) out.forEach((f) => f.v.reverse());
+  let outward = 0; out.forEach((f, i) => { if (f) outward += dot(M.areaNormal(f), sub(M.p[f.v[0]], pts[Math.floor(i / seg)])); }); // judged by all faces: one alone may be a sliver
+  if (outward < 0) out.forEach((f) => f?.v.reverse());
   if (caps) for (const [ring, dir] of [[rings[0], sub(pts[0], pts[1])], [rings.at(-1), sub(pts.at(-1), pts.at(-2))]]) { const f = M.face([...ring], mat, {}); if (f && dot(M.areaNormal(f), dir) < 0) f.v.reverse(); out.push(f); }
   const fs = out.filter(Boolean); M.shade(fs, 65); return fs;
 }

@@ -3,7 +3,7 @@
  * game engine draws them. A direction leaks when it shows daylight, or the back of a face, without glass in between.
  */
 import { sub, norm, cross, dot, lerp, len } from '../core/mesh.js';
-import { buildSkin } from '../core/body.js'; import { LODS } from '../core/car.js';
+import { buildSkin } from '../core/body.js'; import { lodOf } from '../core/car.js';
 
 const FACES = [[[1, 0, 0], [0, 0, -1], [0, 1, 0]], [[-1, 0, 0], [0, 0, 1], [0, 1, 0]], [[0, 1, 0], [1, 0, 0], [0, 0, -1]], [[0, -1, 0], [1, 0, 0], [0, 0, 1]], [[0, 0, 1], [1, 0, 0], [0, 1, 0]], [[0, 0, -1], [-1, 0, 0], [0, 1, 0]]];
 
@@ -64,7 +64,7 @@ export function look(tris, eye, N = 256, wrong = (t, front) => !t || !front) {
 
 /** Is the point inside the closed body? Wild sliders can squash a car until a seat no longer fits in it. */
 export function inside(car, p) {
-  const { mesh } = buildSkin(car.design, LODS[0]); let w = 0;
+  const { mesh } = buildSkin(car.design, lodOf(car.design, 0)); let w = 0;
   for (const f of mesh.f) for (let k = 1; k + 1 < f.v.length; k++) {
     const [a, b, c] = [f.v[0], f.v[k], f.v[k + 1]].map((v) => sub(mesh.p[v], p)), [x, y, z] = [len(a), len(b), len(c)];
     w += 2 * Math.atan2(dot(a, cross(b, c)), x * y * z + dot(a, b) * z + dot(b, c) * x + dot(c, a) * y);

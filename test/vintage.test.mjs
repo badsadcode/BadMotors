@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { assert, buildCar, eras, sound, rng } from './helpers.mjs'; import { OPTIONS, design, limits } from '../core/presets.js'; import { buildSkin } from '../core/body.js'; import { LODS } from '../core/car.js';
+import { assert, buildCar, eras, sound, rng } from './helpers.mjs'; import { OPTIONS, PURPOSES, TYPES, design, limits } from '../core/presets.js'; import { buildSkin } from '../core/body.js'; import { LODS } from '../core/car.js';
 
 const at = (over = {}) => buildCar({ type: 'powerhauler', era: '40s', purpose: 'civilian', seed: 0, set: {}, ...over }), box = (c, name, below = 9) => { const n = c.nodes.find((q) => q.name === name), lo = [9, 9, 9], hi = [-9, -9, -9]; for (const g of Object.values(n.prims)) for (let i = 0; i < g.pos.length; i++) { if (g.pos[i - (i % 3) + 1] + n.pivot[1] > below) continue; const v = g.pos[i] + n.pivot[i % 3]; lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); } return { lo, hi }; };
 test('the old truck keeps its wheels under its fenders and its bed between them', () => {
@@ -39,4 +39,20 @@ test('hooded lamps and painted slats suit other vehicles too', () => {
 });
 test('a curved screen never bulges out ahead of a short nose', () => {
   const r = rng(9); for (let i = 0; i < 160; i++) { const type = ['cranetruck', 'containertruck', 'dumper', 'bochenek'][i % 4], set = { frontOverhang: 0.55 + r() * 0.6, noseLean: r() * 0.25, noseRound: r() * 0.15, screenBase: -0.9 + r() * 0.6 }; sound(buildCar({ type, era: eras[i % eras.length], lod: 2, set }), type + JSON.stringify(set)); }
+});
+const PREWAR = ['flivver', 'boxsedan', 'oldvan', 'staketruck', 'speedster', 'streetcoupe', 'gangster', 'kumpel', 'grandroadster', 'streamliner', 'farmpickup'];
+test('cars from before the war survive their sliders, with the wheels under the fenders and the nose between them', () => {
+  const r = rng(23); PREWAR.forEach((type, t) => { for (let i = 0; i < 9; i++) {
+    const set = {}; if (i) for (const k of ['length', 'width', 'wheelbase', 'wheelRadius', 'tyreWidth', 'clearance', 'screenBase', 'noseY', 'height', 'frontOverhang']) { const [lo, hi] = limits(type, k); set[k] = lo + (hi - lo) * (0.15 + r() * 0.7); }
+    const c = buildCar({ type, era: i % 3 ? TYPES[type].home : eras[(t + i) % eras.length], purpose: 'civilian', seed: i, set, lod: i % 3 }), id = `${type} ${i} ${JSON.stringify(set)}`; sound(c, id);
+    for (const w of ['FL', 'RL']) { const f = box(c, 'Fender_' + w), q = box(c, 'Wheel_' + w); assert.ok(f.hi[0] >= q.hi[0] - 0.05 && f.hi[1] > q.hi[1] && q.lo[1] > -0.03, `${id} ${w}`); }
+    assert.ok(box(c, 'Headlight_L').hi[0] < box(c, 'Fender_FL').hi[0] + 0.03, id + ' lamp');
+  } });
+});
+test('they take every job, and every wheel, bumper and spare', () => {
+  Object.keys(PURPOSES).forEach((purpose, j) => PREWAR.forEach((type, t) => { const pick = (k, q) => Object.keys(OPTIONS[k])[(j + t * q) % Object.keys(OPTIONS[k]).length], set = j % 2 ? { rim: pick('rim', 1), bumper: pick('bumper', 3), spare: pick('spare', 1), tyres: pick('tyres', 1) } : {}; sound(buildCar({ type, era: TYPES[type].home, purpose, seed: j, set, lod: (j + t) % 3 }), `${type} ${purpose} ${JSON.stringify(set)}`); }));
+});
+test('an everyday type borrows a body from before the war, and keeps its own name', () => {
+  for (const type of ['sedan', 'coupe', 'city', 'van', 'pickup', 'fullsize']) for (const era of ['20s', '30s']) { const c = buildCar({ type, era }); assert.ok(c.nodes.some((n) => n.name === 'Step_L') && c.nodes.some((n) => n.name === 'Fender_FL'), `${type} ${era}`); }
+  assert.ok(!buildCar({ type: 'sedan', era: '40s' }).nodes.some((n) => n.name === 'Step_L'));
 });

@@ -1,6 +1,6 @@
 # BadMotors
 
-Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 44 characters (muscle car, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane, garbage truck, fire engine…) × 7 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 3 buses (one bends in the middle, one runs on wires), 8 building and farm machines (excavator, bulldozer, wheel loader, steamroller, crawler crane, forklift, backhoe loader, tractor), a battle tank, an eight-wheeled carrier, a motorbike with or without a sidecar, 12 aircraft (light aircraft, airliner, business jet, crop duster, water bomber, jet fighter, propeller fighter, cargo plane, and a utility, rescue, attack and heavy-lift helicopter) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
+Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 55 characters (muscle car, gangster sedan, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane, garbage truck, fire engine…) × 9 eras (1920s to modern) × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 3 buses (one bends in the middle, one runs on wires), 8 building and farm machines (excavator, bulldozer, wheel loader, steamroller, crawler crane, forklift, backhoe loader, tractor), a battle tank, an eight-wheeled carrier, a motorbike with or without a sidecar, 12 aircraft (light aircraft, airliner, business jet, crop duster, water bomber, jet fighter, propeller fighter, cargo plane, and a utility, rescue, attack and heavy-lift helicopter) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
 
 ```bash
 npm install
@@ -48,6 +48,7 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/models.js` | Characters: cars with a face of their own, built on a plain type's bones. **Add a new car here**: usually one entry, no code |
 | `core/hood.js` | What is pressed into a hood: spine, raised centre, ribs, dome, creases, vents, and the grille below the screen |
 | `core/vintage.js` | Old-timers: rounded fenders that stand free, running boards, headlamps on pods, a winch. Any type can have them (`wings: 'round'`, `lamps: 'pods'`) |
+| `core/prewar.js` | Cars of the 1920s and 1930s: long fenders, running boards, lamps on a bar, wooden and wire wheels, spares in the fenders |
 | `core/extras.js` | Construction only some cars have: bolt-on wings, open tub and roll bar, chassis with a cargo bed, box or tank, scoops, louvres, spoilers |
 | `core/loads.js`, `core/parts.js` | Truck gear (tipping body, drum, crane, fuel tanks, stacks, lockers) and what anything can carry (gravel, sand, coal, logs, crates, barrels, hay, containers) |
 | `core/fleet.js` | Rail vehicles, buses, machines and carts as data. **Add one here**, with a drawing in the next four files |
