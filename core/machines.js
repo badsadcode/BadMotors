@@ -13,7 +13,7 @@ import { turn } from './joints.js';
 import { tractor, backhoe } from './farm.js'; import { tank, carrier } from './armour.js'; import { motorbike } from './bikes.js'; import { plane, helicopter } from './air.js'; import { fighter, airliner, bizjet } from './jets.js'; import { warbird, cropduster, waterbomber } from './props.js'; import { gunship } from './gunship.js'; import { airlifter, heavylift } from './haul.js';
 import { SIDES, X, Y, beam, plate, pin, ram, fit, crawler, cab, scoop, hoop, spoked, helm, tyre } from './rig.js';
 
-import { semitrailer } from './trailers.js'; import { motorboat, cutter, tug } from './boats.js'; import { pirate } from './galleon.js'; import { ferry } from './ferry.js'; import { submarine } from './submarine.js'; import { utility, caravan, boat, hauler } from './hitched.js';
+import { semitrailer } from './trailers.js'; import { motorboat, cutter, tug } from './boats.js'; import { pirate } from './galleon.js'; import { ferry } from './ferry.js'; import { submarine } from './submarine.js'; import { containership } from './container.js'; import { utility, caravan, boat, hauler } from './hitched.js';
 
 export function buildMachine(recipe, lod) {
   const d = plainDesign(recipe), M = new Mesh(), nodes = new Map([['Body', { name: 'Body', parent: null, pivot: [0, 0, 0] }]]);
@@ -26,7 +26,7 @@ export function buildMachine(recipe, lod) {
 }
 
 const SHAPES = {
-  motorboat, cutter, tug, pirate, ferry, submarine, semitrailer, utility, caravan, boat, hauler,
+  motorboat, cutter, tug, pirate, ferry, submarine, containership, semitrailer, utility, caravan, boat, hauler,
   tractor, backhoe, tank, carrier, motorbike, plane, helicopter, fighter, airliner, bizjet, warbird, cropduster, waterbomber, gunship, airlifter, heavylift,
   /** Tracked excavator with a backhoe. Built with the bucket resting on the ground; the length slider stretches the boom. */
   excavator(k) {

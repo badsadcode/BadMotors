@@ -24,7 +24,7 @@ test('it weighs about what the water it pushes aside weighs', () => {
 });
 test('screws stay under water, seats above it, and all that sails keeps one beat', () => {
   for (const type of boats) { const c = make(type), screws = c.nodes.filter((n) => n.part === 'propeller'); assert.ok(screws.length || c.nodes.some((n) => n.part === 'yard'), `${type} has nothing to move it`); for (const n of screws) assert.ok(n.spin && n.run && n.pivot[1] < -0.2, `${type} ${n.name} at ${n.pivot[1]}`); for (const n of c.nodes) if (/^Seat/.test(n.name)) assert.ok(n.pivot[1] > 0.1, `${type} ${n.name}`);
-    const turning = c.nodes.filter((n) => n.cycle); assert.ok(turning.length); for (const n of turning) { assert.equal(n.cycle.length, c.vehicle.dive ? 16 : 8, n.name); assert.equal(n.cycle[0], 0); } assert.ok(Object.values(cycle(c, 2.5)).some(Boolean)); }
+    const turning = c.nodes.filter((n) => n.cycle); assert.ok(turning.length); for (const n of turning) { assert.equal(n.cycle.length, c.vehicle.dive || /^(Crane|Jib|Hook)_[AB]$/.test(n.name) ? 16 : 8, n.name); assert.equal(n.cycle[0], 0); } assert.ok(Object.values(cycle(c, 2.5)).some(Boolean)); }
 });
 test('the pirate ship has twelve guns that run out one side at a time, and sails that clear the deck', () => {
   const c = make('pirate'), guns = c.nodes.filter((n) => n.part === 'cannon'), at = (beat, m) => { const a = cycle(c, beat); return guns.filter((n) => Math.sign(n.pivot[0]) === m && a[n.name] < -0.1).length; }; assert.equal(guns.length, 12); assert.equal(at(2, 1), 6); assert.equal(at(2, -1), 0); assert.equal(at(5, -1), 6); assert.equal(at(5, 1), 0);
@@ -42,4 +42,16 @@ test('at periscope depth nothing solid looks out of the water but the masts', ()
     const topOf = (n) => { let y = -Infinity; for (const g of Object.values(n.prims)) for (let i = 1; i < g.pos.length; i += 3) y = Math.max(y, g.pos[i] + n.pivot[1]); return y; }, by = Object.fromEntries(c.nodes.map((n) => [n.name, n]));
     const scope = topOf(by.Periscope_Head) + a.Periscope - D; assert.ok(scope > 0.4 && scope < 1.3, `the periscope is ${scope.toFixed(2)} above the water`);
     const g = by.Body.prims.Paint; let sail = -Infinity; for (let i = 1; i < g.pos.length; i += 3) sail = Math.max(sail, g.pos[i]); assert.ok(sail < D - 1, `her sail reaches ${sail}, she dives ${D}`); }
+});
+test('the container ship lands boxes on the quay without knocking into her own stacks, on every size', () => {
+  const T = TYPES.containership; for (const l of [0.8, 1, 1.25]) for (const w of [0.8, 1, 1.25]) for (const h of [0.8, 1, 1.25]) {
+    const c = make('containership', { set: { length: T.length * l, width: T.width * w, height: T.height * h } }), by = Object.fromEntries(c.nodes.map((n) => [n.name, n])), id = `${l}/${w}/${h}`; let high = 0, side = 0;
+    for (const n of c.nodes) if (/^Bay_/.test(n.name)) for (const g of Object.values(n.prims)) for (let i = 0; i < g.pos.length; i += 3) { side = Math.max(side, Math.abs(g.pos[i] + n.pivot[0])); high = Math.max(high, g.pos[i + 1] + n.pivot[1]); }
+    assert.ok(side <= c.design.width / 2 + 0.01, `${id}: the boxes stick out over the side`); assert.ok(by.Bay_5, `${id}: too few bays`);
+    for (const s of ['A', 'B']) { const post = by[`Crane_${s}`].pivot, F = by[`Jib_${s}`].pivot, tip = by[`Hoist_${s}`].pivot, load = by[`Load_${s}`].pivot, other = by[`Crane_${s === 'A' ? 'B' : 'A'}`].pivot; let low = Infinity; // load: the middle of the box's top
+      for (let b = 0; b < 16; b += 0.125) { const a = cycle(c, b), turn = a[`Crane_${s}`], up = -a[`Jib_${s}`], R = tip[2] - F[2], reach = F[2] - post[2] + R * Math.cos(up), y = load[1] + R * Math.sin(up) + a[`Hook_${s}`] - 2.59; low = Math.min(low, y);
+        const rim = [-1.22, 1.22].flatMap((x) => [-6.1, -3, 0, 3, 6.1].map((z) => [x * Math.cos(turn) + (reach + z) * Math.sin(turn), post[2] - x * Math.sin(turn) + (reach + z) * Math.cos(turn)]));
+        for (const [x, z] of rim) { if (turn > 0.001 && y < high + 0.1) assert.ok(x > c.design.width / 2 + 0.3, `${id}: box ${s} hits a stack at beat ${b}`); assert.ok(Math.hypot(x - other[0], z - other[2]) > 1.6, `${id}: box ${s} hits the other crane at beat ${b}`); } }
+      assert.ok(low > 1.5 && low < 4, `${id}: box ${s} comes down to ${low}`); }
+  }
 });

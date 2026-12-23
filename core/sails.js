@@ -15,9 +15,9 @@ export function sheet({ M, claim }, rows, t, mat, part, crease = 50) {
 }
 const grid = (S, m, n) => Array.from({ length: n + 1 }, (_, j) => Array.from({ length: m + 1 }, (_, i) => S((i / m) * 2 - 1, j / n)));
 /** One-sided cloth laid on another, facing `out`: paint that needs no texture. */
-export function decal({ M, claim }, rows, out, mat, part) {
+export function decal({ M, claim }, rows, out, mat, part, crease = 60) {
   const id = rows.map((r) => r.map((p) => M.loose(p))), fs = []; for (let j = 0; j + 1 < rows.length; j++) for (let i = 0; i + 1 < rows[0].length; i++) { const f = M.face([id[j][i], id[j][i + 1], id[j + 1][i + 1], id[j + 1][i]], mat, {}); if (!f) continue; if (dot(M.areaNormal(f), out) < 0) f.v.reverse(); fs.push(f); }
-  M.shade(fs, 60); return claim(fs, part);
+  M.shade(fs, crease); return claim(fs, part);
 }
 /** The grid of a sail for this level of detail. */
 export const cloth = (k, S, part, mat = 'Sailcloth', [m, n] = [[4, 3], [5, 3], [6, 5]][k.lod.detail]) => sheet(k, grid(S, m, n), 0.03, mat, part);

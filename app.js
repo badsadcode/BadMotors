@@ -29,7 +29,7 @@ function frame() {
   if (goal) { let left = 0; for (const k in goal) { const d = goal[k] - orbit[k]; orbit[k] += d * 0.16; left += Math.abs(d); } if (left < 0.01) goal = null; draw(); }
   if (open !== openTo) { open = still.matches || Math.abs(openTo - open) < 0.02 ? openTo : open + (openTo - open) * 0.16; pose(); draw(); }
   if (work !== workTo || workTo) { // digging: one beat a second or so, and back to rest when it stops
-    const t = performance.now(), dt = Math.min(0.05, (t - ticked) / 1000); ticked = t; if (still.matches) { work = workTo; beat = car.vehicle?.dive ? 8 : 5; } else { work = Math.abs(workTo - work) < 0.01 ? workTo : work + (workTo - work) * 0.08; if (workTo) beat += dt * 0.9; }
+    const t = performance.now(), dt = Math.min(0.05, (t - ticked) / 1000); ticked = t; if (still.matches) { work = workTo; beat = car.vehicle?.dive ? 8 : car.vehicle?.on === 'water' ? 6 : 5; } else { work = Math.abs(workTo - work) < 0.01 ? workTo : work + (workTo - work) * 0.08; if (workTo) beat += dt * 0.9; }
     pose(); if (!still.matches || work !== workTo) draw();
   }
   if (bend !== bendTo) { bend = still.matches || Math.abs(bendTo - bend) < 0.01 ? bendTo : bend + (bendTo - bend) * 0.1; pose(); draw(); }
@@ -101,7 +101,7 @@ function build(paint = 1) {
 function setting() { // light, fog and ground follow the size; rail vehicles get a bit of track
   R.shadowMap.needsUpdate = true;
   if (rails) { S.remove(rails); rails.traverse((o) => { o.geometry?.dispose(); o.material?.normalMap?.dispose(); o.material?.dispose(); }); rails = null; } const s = Math.max(0.35, size(car)), e = 4 * s, far = Math.max(1, s), rail = car.vehicle?.on === 'rail';
-  const wet = car.vehicle?.on === 'water'; if (rail) S.add(rails = track(car)); if (wet) S.add(rails = sea(40 * far, car.vehicle.dive ? 0.6 : 0.8)); backdrop(); ground.position.y = rail ? -0.3 : wet ? car.bounds.min[1] * 1.5 - 0.3 - (car.vehicle.dive ?? 0) : 0; ground.scale.setScalar(far); S.fog.near = 14 * far; S.fog.far = 34 * far; cam.near = Math.min(0.1, 0.08 * s); cam.far = 80 * far; cam.updateProjectionMatrix();
+  const wet = car.vehicle?.on === 'water'; if (rail) S.add(rails = track(car)); if (wet) S.add(rails = sea(40 * far, car.vehicle.dive ? 0.6 : 0.8)); backdrop(); ground.position.y = rail ? -0.3 : wet ? car.bounds.min[1] * 1.5 - 0.3 - (car.vehicle.dive ?? 0) : 0; ground.scale.setScalar(far); S.fog.near = 14 * far; S.fog.far = 34 * far; cam.near = Math.min(0.1, 0.08 * s) * Math.max(1, s / 6); cam.far = 80 * far; cam.updateProjectionMatrix();
   sun.position.set(4, 7, 3).multiplyScalar(far); Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, far: 30 * far }); sun.shadow.camera.updateProjectionMatrix();
 }
 const BACK = { workshop: ['#aeb2b0', '#868b88', '#fff6e8', 2, 1], desert: ['#d9b98c', '#b98a58', '#ffe2b0', 2.6, 0.85], night: ['#1b2229', '#2b3238', '#a9c0e6', 1.5, 0.6] };
