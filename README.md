@@ -1,6 +1,6 @@
 # BadMotors
 
-Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 38 characters (muscle car, Maluch, state limousine, army trucks, tippers, mixer, crane…) × 6 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
+Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 41 characters (muscle car, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane…) × 7 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), a city bus and 6 carts. (Working title. Possibly BadChopShop's second engine.)
 
 ```bash
 npm install
@@ -47,10 +47,11 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/presets.js` | Types (bones), eras (clothes), slider ranges, and the limits that keep a car possible. **Tune looks here** |
 | `core/models.js` | Characters: cars with a face of their own, built on a plain type's bones. **Add a new car here**: usually one entry, no code |
 | `core/hood.js` | What is pressed into a hood: spine, raised centre, ribs, dome, creases, vents, and the grille below the screen |
+| `core/vintage.js` | Old-timers: rounded fenders that stand free, running boards, headlamps on pods, a winch. Any type can have them (`wings: 'round'`, `lamps: 'pods'`) |
 | `core/extras.js` | Construction only some cars have: bolt-on wings, open tub and roll bar, chassis with a cargo bed, box or tank, scoops, louvres, spoilers |
 | `core/loads.js`, `core/parts.js` | Truck gear (tipping body, drum, crane, fuel tanks, stacks, lockers) and what anything can carry (gravel, sand, coal, logs, crates, barrels, hay, containers) |
-| `core/fleet.js` | Rail vehicles and carts as data. **Add one here**, with a drawing in the next two files |
-| `core/rail.js`, `core/carts.js` | How they're built. `core/shell.js` makes the bodies: one skin from a cross-section and a row of bays, windows and doors cut out, lined with its own inside |
+| `core/fleet.js` | Rail vehicles, buses and carts as data. **Add one here**, with a drawing in the next three files |
+| `core/rail.js`, `core/bus.js`, `core/carts.js` | How they're built. `core/shell.js` makes the bodies: one skin from a cross-section and a row of bays, windows and doors cut out, lined with its own inside |
 | `core/pack.js` | Mesh to nodes, buffers, UVs and hull, for every vehicle |
 | `core/mesh.js` | Welded mesh, creased normals, inset, cut, sweep, lathe |
 | `core/glb.js` | GLB writer: hinges, wheels, mass estimate in `extras`, convex hull |
@@ -71,7 +72,7 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 
 Metres, +Y up, nose +Z, origin on the ground. Part names follow Baltic Drive's `VEHICLE_ASSETS.md`: `Body`, `Door_FL`, `Hood`,
 `Trunk`, `Wheel_FL`, `Windshield`, `Window_FL`, `Engine`, `Battery`, `Seat_FL`… Doors and lids pivot on their hinge
-(`extras.noor.axis`, `max`; positive opens). Six-wheelers add a middle axle, `Wheel_ML` and `Wheel_MR`; `Wheel_RL`/`Wheel_RR` stay the last one. The recipe is stored in the file, so every car can be rebuilt.
+(`extras.noor.axis`, `max`; positive opens). A centre-hinged hood is two parts, `Hood` (left) and `Hood_R`. Six-wheelers add a middle axle, `Wheel_ML` and `Wheel_MR`; `Wheel_RL`/`Wheel_RR` stay the last one. The recipe is stored in the file, so every car can be rebuilt.
 
 Sliding doors have `opens: 'slide'` in `extras.noor` (`axis`, `max` in metres), parts that turn all the way round have `marker: 'spin'` (`axis`): wheelsets, bogies, the mixer's drum, the crane.
 Rail vehicles stand on standard gauge with y = 0 at the top of the rail, so wheel flanges reach 3 cm below it. `Bogie_F`/`Bogie_R` turn into curves, `Axle_1`… roll,
@@ -101,4 +102,4 @@ Tried in Godot (Baltic Drive), not in NoorEngine. With extreme sliders a very sh
 tailgate is a separate part but has no hinge. No buses, road trailers for lorries, excavators or loaders,
 armoured vehicles, motorbikes or crash damage (dents), and nothing properly round (Beetle, 1950s bubbles): the skin likes a shoulder line. Truck beds are
 fixed boxes, so the closed cab is the only part with a lining. Mass figures are guesses from size.
-Rail vehicles and carts have no era or job, and age only in their paint and materials: no parts go missing. Containers, wood and canvas take no lettering. Pulled-off moulded bumpers aren't possible: they're part of the skin. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.
+Rail vehicles, buses and carts have no era or job, and age only in their paint and materials: no parts go missing. Containers, wood and canvas take no lettering. Pulled-off moulded bumpers aren't possible: they're part of the skin. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.

@@ -40,7 +40,7 @@ export function buildSkin(d, lod) {
   const mesh = new Mesh();
   const NA = lod.arch, CS = lod.corner;
   const hl = d.length / 2, zF = hl - d.frontOverhang, zR = zF - d.wheelbase;
-  const R = d.wheelRadius, Ra = R + d.archGap, lip = d.archLip, y0 = d.clearance;
+  const R = d.wheelRadius, Ra = d.bodyArch ?? R + d.archGap, lip = d.archLip, y0 = d.clearance;
 
   // ---- plan view -------------------------------------------------------------------------------------------
   const halfW = (z) => (d.width / 2) * (1 - (z > 0 ? d.frontTaper : d.rearTaper) * Math.pow(Math.abs(z) / hl, 2.4));
@@ -48,7 +48,7 @@ export function buildSkin(d, lod) {
     const s = front ? 1 : -1, over = front ? d.frontOverhang : d.length - d.wheelbase - d.frontOverhang;
     const bow = front ? d.noseBow : d.tailBow, size = front ? d.noseCorner : d.tailCorner;
     const dz = clamp(size, 0.04, Math.max(0.05, over - bow - Ra - lip - 0.08));
-    const zs = s * (hl - bow - dz), xs = halfW(zs), xc = xs - clamp(size * 1.15, 0.05, xs * 0.5);
+    const zs = s * (hl - bow - dz), xs = halfW(zs), xc = xs - clamp(size * (front && d.bodyArch ? 0.55 : 1.15), 0.05, xs * 0.5); // an old radiator shell is flat almost to its edges
     return { s, bow, zs, xs, xc };
   };
   const nose = end(true), tail = end(false);
@@ -118,7 +118,7 @@ export function buildSkin(d, lod) {
   idx.archF = arch(zF); idx.A = cols.length - 1;
   const doorF = Math.min(zF - Ra - lip - 0.07, zA + 0.1), doorE = zR + Ra + lip + (d.cab ? 0 : 0.06);
   const lastDoor = d.cab ? zC + 0.13 : doorE;
-  const zB = d.doors === 0 ? lerp(doorF, lastDoor, 0.5) : d.cab ? lastDoor + 0.07 : clamp(d.pillarB, lastDoor + 0.25, doorF - 0.72);
+  const zB = d.doors === 0 ? lerp(doorF, lastDoor, 0.5) : d.cab ? lastDoor + 0.07 : clamp(d.pillarB, lastDoor + 0.25, doorF - (d.forward ? 0.24 : 0.72));
   const side = (z, top = z) => cols.push({ z, top }) - 1;
   idx.doorF = side(doorF, Math.min(doorF + 0.02, zA - 0.05));
   side(lerp(doorF, zB, 0.5));
@@ -170,6 +170,7 @@ export function buildSkin(d, lod) {
   const band = cols.map((c, ci) => {
     if (c.e) {
       const { p, n } = outline(c.e, c.t), y = lines(p[1]);
+      const dip = Math.min(c.e === nose ? d.noseDip : d.tailDip, Math.max(0, y[5] - y[4] - 0.012)) * (1 - smooth(0.6, 1.25, c.t)); y[5] -= dip; y[6] -= dip; // lower in the middle: the fenders stand up as brows in front, as fins at the back
       const ws = n[0] ** 2, fi = faceIn(c.e.s > 0, y);
       return y.map((v, r) => {
         const din = ws * (sideIn[r] - flare(p[1], v)) + (1 - ws) * fi[r];

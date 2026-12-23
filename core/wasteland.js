@@ -41,6 +41,16 @@ export function lugs({ M, lod, claim }, hub, m, part, R, W) {
   }
 }
 
+/** Mud tyres: thick blocks from the middle out over the shoulder, left and right in turn. */
+export function blocks({ M, lod, claim }, hub, m, part, R, W) {
+  if (!lod.detail) return; const n = lod.detail > 1 ? 12 : 6, w = W / 2, r0 = R * 0.915, t = Math.PI / n * 0.56, at = (x, a, r) => add(hub, [x, Math.cos(a) * r, Math.sin(a) * r]);
+  for (const s of [1, -1]) for (let i = 0; i < n; i++) {
+    const a = ((i + (s > 0 ? 0 : 0.5)) / n) * Math.PI * 2, ring = (x, q, top, c = 0) => [at(x, a + c - t * q, r0), at(x, a + c + t * q, r0), at(x, a + c + t * q * 0.84, top), at(x, a + c - t * q * 0.84, top)];
+    const A = ring(-s * w * 0.14, 0.8, R), B = ring(s * w * 0.84, 1.05, R - 0.004, 0.05), e = [-1, 1].map((q) => at(s * w * 1.035, a + 0.06 + q * t * 0.95, R * 0.8));
+    claim(M.solid([A, [A[2], A[3], B[3], B[2]], [A[0], A[3], B[3], B[0]], [A[1], A[2], B[2], B[1]], [B[2], B[3], e[0], e[1]], [B[0], B[3], e[0]], [B[1], B[2], e[1]]], 'Rubber', {}), part);
+  }
+}
+
 /** What's gone: glass, hood, lamps, mirrors, back bumper. Far away the holes are just dark. */
 export function strip({ M, d, lod }) {
   const moulded = d.bumper === 'body' || d.bumper === 'plastic', gone = new Set(lod.open ? ['Hood', 'Mirror_L', 'Mirror_R'] : ['Mirror_L', 'Mirror_R']); if (!moulded) { gone.add('Bumper_Rear'); if (d.ram !== 'none') gone.add('Bumper_Front'); }

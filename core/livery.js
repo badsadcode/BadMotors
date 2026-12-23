@@ -13,7 +13,7 @@ function sign(chart, text, a0, b0, h, ink, side) {
   return { chart, side, box: [a0 - w / 2, a0 + w / 2, b0 - h / 2, b0 + h / 2], ink, at: (a, b, s) => t.at(((a - a0) * dir(s) + w / 2) / h, (b - b0 + h / 2) / h) * h };
 }
 
-const TRIO = { '60s': ['#e9e3d2', '#b3321f'], '70s': ['#e9d9a8', '#d98a1f', '#8c3a1c'], '80s': ['#1d1f22', '#c4252a', '#d98a1f'], '90s': ['#2fa3a0', '#d8406a', '#e4c23a'], '2000s': ['#c9ccce', '#1d1f22'], modern: ['#1d1f22', '#d5d8d9'] };
+const TRIO = { '40s': ['#e2d6b4', '#7a2a1c'], '60s': ['#e9e3d2', '#b3321f'], '70s': ['#e9d9a8', '#d98a1f', '#8c3a1c'], '80s': ['#1d1f22', '#c4252a', '#d98a1f'], '90s': ['#2fa3a0', '#d8406a', '#e4c23a'], '2000s': ['#c9ccce', '#1d1f22'], modern: ['#1d1f22', '#d5d8d9'] };
 
 /** What 'From the job' means for this vehicle. */
 export function schemeOf({ design: d, vehicle }) {
@@ -38,7 +38,7 @@ export function markings(car, find) {
   if (kind === 'checks') { if (belt) checks(isCar ? belt.y - 0.06 : belt.y); const s = text || (isCar ? 'TAXI' : ''); if (s) place(s, isCar ? 0.2 : 0.4, { clear: belt && [belt.y - 0.22, belt.y + 0.1] }); if (number) add(sign('top', number, 0, 0, 0.5, ink)); }
   if (kind === 'blocks' && belt) { const h = isCar ? 0.15 : 0.3, s = h * 1.7, c = d.ink ?? '#1c4fa0'; add(line(belt.y - h * 2, belt.y, '#e8e337'), { chart: 'side', box: [-L, L, belt.y - h * 2.6, belt.y + h * 0.6], ink: c, at: (a, b) => { const q = b - belt.rise * (a / L) - (belt.y - h), u = a / s, k = Math.floor(u) + (q > 0 ? 1 : 0), e = Math.min(u - Math.floor(u), 1 - u + Math.floor(u)) * s; return Math.max(Math.abs(q) - h, (k & 1 ? -1 : 1) * Math.min(e, Math.abs(q))); } }); }
   if (kind === 'police') {
-    const big = d.kind === 'fullsize' && /60|70/.test(d.era); if (!big && /90|2000|modern/.test(d.era)) add(line(belt.y - 0.27, belt.y - 0.21, d.ink ?? '#2c5fb0'));
+    const big = d.kind === 'fullsize' && /40|60|70/.test(d.era); if (!big && /90|2000|modern/.test(d.era)) add(line(belt.y - 0.27, belt.y - 0.21, d.ink ?? '#2c5fb0'));
     if (door) { const w = (door[1] - door[0]) * 0.8, s = text || 'POLICE', t = lettering(s), h = Math.min(0.17, w / t.w); add(sign('side', s, (door[0] + door[1]) / 2 - 0.02, Math.min(belt.y - 0.02, d.cowlY - 0.24), h, ink)); }
     add(sign('top', number || digits(2), car.roofZ - 0.3, 0, 0.42, ink));
   }

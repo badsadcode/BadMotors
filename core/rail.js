@@ -77,7 +77,7 @@ function under(k, y, w, room) {
 }
 
 // ---- things on the outside -------------------------------------------------------------------------------------------------
-function lamp(k, p, r, s, name, mat = 'LightHead', ring = 'Chrome') { const part = k.node(name, 'Body', p, { light: mat === 'LightTail' ? 'tail' : 'head' }); k.tube([[p[0], p[1], p[2] - s * 0.06], [p[0], p[1], p[2] + s * 0.03]], r * 1.18, ring, part, 12); k.tube([[p[0], p[1], p[2] + s * 0.025], [p[0], p[1], p[2] + s * 0.042], [p[0], p[1], p[2] + s * 0.055]], [r, r, r * 0.6], mat, part, 12); }
+export function lamp(k, p, r, s, name, mat = 'LightHead', ring = 'Chrome') { const part = k.node(name, 'Body', p, { light: mat === 'LightTail' ? 'tail' : 'head' }); k.tube([[p[0], p[1], p[2] - s * 0.06], [p[0], p[1], p[2] + s * 0.03]], r * 1.18, ring, part, 12); k.tube([[p[0], p[1], p[2] + s * 0.025], [p[0], p[1], p[2] + s * 0.042], [p[0], p[1], p[2] + s * 0.055]], [r, r, r * 0.6], mat, part, 12); }
 function face(k, z, y, x, r = 0.1, tail = true) { for (const [s, e] of ENDS) for (const [m, id] of SIDES) { lamp(k, [m * x, y, s * z], r, s, `Headlight_${e}${id}`); if (tail && k.lod.detail) lamp(k, [m * (x + r * 2.3), y, s * z], r * 0.55, s, `Taillight_${e}${id}`, 'LightTail', 'Trim'); } }
 // rails, ladders and steps vanish at the far LOD: without their posts they'd float
 function handrail(k, pts, posts, y0, mat = 'Paint2') { if (!k.lod.detail) return; k.tube(pts, 0.02, mat, 'Body', 5); if (k.lod.detail) for (const p of posts) k.tube([[p[0], y0, p[2]], p], 0.018, mat, 'Body', 5); }
@@ -101,7 +101,7 @@ function desk(k, y, hw, z, s, id = '') { if (!k.lod.open) return; const part = k
 
 /** Usual half-section: sill, waist, windows, cantrail, round roof. */
 const section = (hw, y0, belt, top, cant, H, stripe = 0) => [[hw - 0.03, y0], [hw, y0 + (belt - y0) * 0.45], [hw, belt - stripe], ...(stripe ? [[hw, belt - 0.001]] : []), [hw - 0.03, top], [hw - 0.06, cant], [hw * 0.87, lerp(cant, H, 0.55)], [hw * 0.52, lerp(cant, H, 0.88)], [0, H]];
-const spread = (a, b, n) => Array.from({ length: n }, (_, i) => lerp(a, b, (i + 0.5) / n));
+export const spread = (a, b, n) => Array.from({ length: n }, (_, i) => lerp(a, b, (i + 0.5) / n));
 
 const SHAPES = {
   tram(k) {

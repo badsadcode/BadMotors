@@ -80,9 +80,18 @@ npm run sheet -- tools/out/x.png "q:crawler:60s r:maluchx:70s s:fuelrig:70s" 3
 - **Leave Baltic Drive alone here;** it gets its own session. Its branch `badmotors-car-test` is on GitHub at `75ebda9`, two commits ahead of the `main` it left, not merged. It holds three cars from an older BadMotors (`41b21e2`), a car bench and a fix for tyres sitting under the road.
 - Electron was chosen over a C#/Avalonia rewrite because it runs this same engine unchanged.
 
+## Going on: old cars
+
+Tom likes 1920s, 30s, 50s and 60s cars. The first is Power Hauler '49 (`powerhauler`, invented name), with the 1940s as a new era. He wanted pictures of it before anything else is built, then sent photos of the real thing: high on big mud tyres, black fenders like shelves, short nose, open winch, split bumper, also as a flatbed. The truck follows those photos; no brand lettering.
+With `wings: 'round'` the wheels stand beside the body, not in it (`bodyArch` in presets.js, `track` in vintage.js), so the nose can end just ahead of the front axle.
+Then came two from the East, also after photos: `kartonik` (small two-door with hooded lamps and little fins) and `bochenek` (loaf-shaped 4×4 van). `noseDip` and `tailDip` lower the middle of nose and tail, so the fenders stand up. `forward: true` puts the screen ahead of the front axle and lets the door reach over the wheel; its hinge is then at the screen pillar. New characters go at the end of `MODELS`: some paints depend on the order.
+Then the city bus (`citybus` in fleet.js, drawn in `core/bus.js`): the tram's body builder on road wheels. New in `shell.js` for it: `arch` cuts a wheel opening with a closed well into a bay, `join` makes one pane of two bays, `hinged: 'pair'` parts two leaves in the middle and swings them out, and a nose may lean back further than its first bay is long. The recipe's `number` (one to four digits) is also the line on its signs. No engine inside, and era and job don't apply.
+Queue from Tom, in this order: other public transport, garbage trucks, then planes and helicopters (those need a body builder of their own).
+Proposed, not started: 1930s (sedan, hot rod), 1920s (runabout, delivery van), 1950s (finned cruiser, round family car, pickup).
+
 ## Open ideas, none approved
 
-Interiors coloured by era, a train builder, buses, semi-trailers, excavators and loaders, motorbikes, a shorter list of sliders up front, properly round cars. Known gaps are under "Not done" in the README.
+Interiors coloured by era, a train builder, semi-trailers, excavators and loaders, motorbikes, a shorter list of sliders up front, properly round cars. Known gaps are under "Not done" in the README.
 
 ## Elsewhere
 

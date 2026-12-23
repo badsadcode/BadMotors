@@ -6,6 +6,7 @@
  */
 import { add, sub, mul, dot, cross, norm, lerp, mix, clamp } from './mesh.js';
 import { tube, cargo } from './parts.js';
+import { bedWidth, bedY, fenders } from './vintage.js';
 import { dumpBody, mixerDrum, crane, behindCab, underBed } from './loads.js';
 
 export { tube };
@@ -29,41 +30,52 @@ export function cabOnly({ M, S, X, claim }) {
 export function cargoBed(k) {
   const { M, S, X, Z, d, lod, node, claim } = k;
   const front = Math.min(...S.band[X.C].map((p) => p[2]), S.deck[0][0][2]) - 0.07 - (d.stack !== 'none' || d.gear !== 'none' ? 0.34 : 0), back = Z.tail + 0.02, L = front - back, mid = (front + back) / 2;
-  const w = d.loadW ?? d.width, y = d.loadY, h = d.loadH, T = 0.05, fine = lod.detail > 1;
+  const old = d.wings === 'round', w = old ? bedWidth(S, X, d, lod) : d.loadW ?? d.width, y = old ? bedY(d) : d.loadY, h = d.loadH, T = 0.05, fine = lod.detail > 1;
   const box = (c, s, mat, part = 'Body', o) => claim(M.box(c, s, mat, {}, o), part);
   const railY = Math.max(d.clearance + 0.12, y - 0.2);
   for (const m of [1, -1]) box([m * 0.4, railY, (front + 0.5 + back) / 2], [0.09, 0.18, L + 0.5], 'Underbody');
-  for (const z of d.axles > 1 ? [Z.R, middleAxle(d, Z)] : [Z.R]) { box([0, d.wheelRadius, z], [w - 0.6, 0.12, 0.12], 'Underbody'); if (fine) box([0, d.wheelRadius, z], [0.32, 0.3, 0.34], 'Underbody', 'Body', { chamfer: 0.09 }); }
+  for (const z of d.axles > 1 ? [Z.R, middleAxle(d, Z)] : [Z.R]) { box([0, d.wheelRadius, z], [old ? w + 0.1 : w - 0.6, 0.12, 0.12], 'Underbody'); if (fine) box([0, d.wheelRadius, z], [0.32, 0.3, 0.34], 'Underbody', 'Body', { chamfer: 0.09 }); }
   const at = { w, y, h, L, mid, front, back, fine, railY }; if (lod.detail) { underBed(k, at); behindCab(k, at); }
-  const own = { dump: dumpBody, mixer: mixerDrum, crane }[d.load], sided = d.load === 'planks' || d.load === 'canvas';
+  const own = { dump: dumpBody, mixer: mixerDrum, crane }[d.load], sided = /planks|canvas|express/.test(d.load);
   if (own) own(k, box, at);
   const bed = own ? null : node('Bed', 'Body', [0, y, mid], { part: 'bed' }), gate = !sided ? null : node('Trunk', 'Body', [0, y, back + T / 2], { hinge: { axis: [1, 0, 0], max: -2.6 }, part: 'trunk' });
   if (bed) { box([0, y - 0.03, mid], [w, 0.09, L], 'Wood', bed); for (const m of [1, -1]) box([m * (w / 2 - 0.02), y - 0.05, mid], [0.06, 0.13, L + 0.01], 'Trim', bed); }
   if (own) { /* built above */ } else if (d.load === 'box') boxBody(box, d, node, { w, y, L, mid, front, back, fine });
   else if (d.load === 'tank') tank({ M, d, lod, node, claim }, box, { w, y, L, mid, front, back, fine });
   else if (sided) sides();
-  else { box([0, y + 0.45, front - 0.03], [w - 0.1, 0.9, 0.05], 'Paint', bed); if (fine) for (const m of [1, -1]) for (let i = 1; i < 5; i++) box([m * (w / 2 + 0.012), y - 0.04, lerp(front, back, i / 5)], [0.03, 0.1, 0.1], 'Mechanical', bed); } // a flat deck with a headboard
+  else if (old) { // a rack of steel bars, braced against the deck
+    const top = Math.min(d.height - 0.12, y + 1.05), hw = Math.min(w / 2 - 0.1, 0.72), z = front - 0.04, bar = (a, b, r = 0.028) => claim(tube(k, [a, b], r, 'Trim', 4), bed);
+    for (const m of [1, -1]) { bar([m * hw, y, z], [m * hw, top, z]); bar([m * hw, top - 0.06, z], [m * hw, y + 0.02, z - 0.95], 0.032); } bar([-hw - 0.03, top, z], [hw + 0.03, top, z], 0.034);
+    if (lod.detail) for (const q of [0.35, 0.68]) bar([-hw, lerp(y, top, q), z], [hw, lerp(y, top, q), z], 0.02);
+  } else { box([0, y + 0.45, front - 0.03], [w - 0.1, 0.9, 0.05], 'Paint', bed); if (fine) for (const m of [1, -1]) for (let i = 1; i < 5; i++) box([m * (w / 2 + 0.012), y - 0.04, lerp(front, back, i / 5)], [0.03, 0.1, 0.1], 'Mechanical', bed); } // a flat deck with a headboard
   if (sided || d.load === 'flat') cargo(k, d.cargo, { w: w - (sided ? T * 2 + 0.02 : 0.02), L: L - (sided ? T * 2 + 0.02 : 0.14), y: y + 0.016, mid: mid - (sided ? 0 : 0.05), h: sided ? h : 0 }, 'Body');
   // lamps, plate and mud flaps hang under the tail
   for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
     const part = node(`Taillight_${s}`, 'Body', [0, 0, 0], { light: 'tail' }), x = m * (w / 2 - 0.24);
+    if (old && lod.detail) { // one small round lamp a side, on a stalk
+      const c = (z) => [m * (w / 2 - 0.1), y - 0.17, z]; claim(tube(k, [c(back + 0.06), c(back + 0.01), c(back - 0.035)], [0.022, 0.05, 0.056], 'Paint', fine ? 9 : 6), part); claim(tube(k, [c(back - 0.03), c(back - 0.045), c(back - 0.055)], [0.046, 0.044, 0.026], 'LightTail', fine ? 9 : 6), part); continue;
+    }
     box([x, y - 0.16, back + 0.03], [0.3, 0.13, 0.05], 'Trim', part); box([x + m * 0.05, y - 0.16, back], [0.15, 0.09, 0.03], 'LightTail', part); box([x - m * 0.08, y - 0.16, back], [0.08, 0.09, 0.03], 'LightIndicator', part);
-    if (lod.detail) box([m * (w / 2 - 0.1 - d.tyreWidth / 2), y - 0.32, Z.R - d.wheelRadius - 0.1], [d.tyreWidth + 0.06, 0.5, 0.015], 'Rubber');
+    if (lod.detail && !old) box([m * (w / 2 - 0.1 - d.tyreWidth / 2), y - 0.32, Z.R - d.wheelRadius - 0.1], [d.tyreWidth + 0.06, 0.5, 0.015], 'Rubber');
   }
   const bump = node('Bumper_Rear', 'Body', [0, 0, 0]); box([0, railY - 0.02, back + 0.02], [w * 0.55, 0.14, 0.07], 'Trim', bump);
   if (fine) box([0, y - 0.13, back - 0.005], [0.44, 0.11, 0.012], 'Plate');
 
   function sides() { // plank walls that fold down at the back
-    const boards = fine ? 3 : 1, step = h / boards, gap = fine ? 0.012 : 0;
+    const steel = d.load === 'express', post = steel ? 'Paint' : 'Trim', boards = fine && !steel ? 3 : 1, step = h / boards, gap = fine ? 0.012 : 0;
     for (let i = 0; i < boards; i++) {
       const cy = y + 0.015 + step * (i + 0.5), bh = step - gap;
       for (const m of [1, -1]) box([m * (w / 2 - T / 2), cy, mid], [T, bh, L - 0.02], 'Paint', bed);
       box([0, cy, front - T / 2], [w - T * 2, bh, T], 'Paint', bed); box([0, cy, back + T / 2], [w - T * 2 - 0.02, bh, T], 'Paint', gate);
     }
     if (fine) {
-      const n = Math.max(3, Math.round(L / 0.95));
-      for (const m of [1, -1]) for (let i = 0; i <= n; i++) box([m * (w / 2 + 0.012), y + h / 2 - 0.03, lerp(front - 0.05, back + 0.05, i / n)], [0.035, h + 0.1, 0.06], 'Trim', bed);
-      for (const x of [-0.32, 0.32]) box([x * w, y + h / 2, back - 0.008], [0.05, h + 0.02, 0.025], 'Trim', gate);
+      const n = Math.max(3, Math.round(L / (steel ? 0.5 : 0.95)));
+      for (const m of [1, -1]) for (let i = 0; i <= n; i++) { const z = lerp(front - 0.05, back + 0.05, i / n); if (steel) box([m * (w / 2 + 0.028), y + h - 0.1, z], [0.06, 0.2, 0.09], post, bed); else box([m * (w / 2 + 0.012), y + h / 2 - 0.03, z], [0.035, h + 0.1, 0.06], post, bed); } // stake pockets, or posts
+      if (steel) { for (const m of [1, -1]) claim(M.sweep([front, back].map((z) => ({ p: [m * w / 2, y + h, z], n: [m, 0, 0] })), [[-T, 0], [0.005, 0.004], [0.075, 0.03], [0.075, 0.046], [0.0, 0.024], [-T, 0.02]], 'Paint', {}, 0), bed); claim(tube(k, [[-w / 2 + 0.06, y + h + 0.005, back + T / 2], [w / 2 - 0.06, y + h + 0.005, back + T / 2]], 0.026, 'Paint', 6), gate); }
+      if (steel) { // a stamped frame on the gate, steel strips along the planks of the floor
+        const gw = w - T * 2 - 0.16, bar = (c, s) => box(c, s, 'Paint', gate, { chamfer: 0.006 }); for (const q of [0.12, 0.8]) bar([0, y + h * q, back - 0.004], [gw, 0.035, 0.022]); for (const x of [-1, 0, 1]) bar([x * (gw / 2 - 0.0175), y + h * 0.46, back - 0.004], [0.035, h * 0.68, 0.022]);
+        if (d.cargo === 'none') for (let i = 1; i < 6; i++) box([lerp(-w / 2 + T, w / 2 - T, i / 6), y + 0.018, mid], [0.028, 0.008, L - T * 2], 'Mechanical', bed);
+      } else for (const x of [-0.32, 0.32]) box([x * w, y + h / 2, back - 0.008], [0.05, h + 0.02, 0.025], 'Trim', gate);
     }
     if (d.load === 'canvas') { // a tent over hoops, inside and out
       const top = Math.max(d.height + 0.22, y + h + 1.0), y0 = y + h - 0.1, hw = w / 2 + 0.012, arch = [[hw, y0], [hw, lerp(y0, top, 0.62)], [hw * 0.9, lerp(y0, top, 0.86)], [hw * 0.55, top - 0.03], [0, top]], prof = [...arch, ...arch.slice(0, -1).reverse().map(([x, q]) => [-x, q])];
@@ -109,7 +121,9 @@ function tank(k, box, { w, y, L, mid, front, back, fine }) {
 }
 
 /** Bolt-on wings over wheels that stand outside the body. */
-export function wings({ M, S, X, Z, d, lod, node, claim }) {
+export function wings(k) {
+  if (k.d.wings === 'round') { fenders(k); return; }
+  const { M, S, X, Z, d, lod, node, claim } = k;
   const R = d.wheelRadius, g = d.archGap, T = 0.028, top = R * 2 + g + 0.03;
   for (const [ax, zc] of d.load ? [['F', Z.F]] : [['F', Z.F], ['R', Z.R]]) for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
     const arch = ax === 'F' ? X.archF : X.archR, face = S.band[arch + Math.round(lod.arch / 2)][0][0], xo = face - d.wheelInset + 0.02;
@@ -206,7 +220,7 @@ export function truckFace(k, sink) {
   if (d.visor === 'visor') { const w = edge.at(-1)[0]; claim(M.sweep(both(edge.slice(0, -1)).map((p) => ({ p, n: [0, 0, 1], s: 1 - 0.25 * Math.abs(p[0] / w) ** 3 })), [[-0.05, 0.012], [0.02, 0.036], [0.3, -0.05], [0.29, -0.068], [0.02, 0.014], [-0.05, -0.01]], 'Trim', {}, 30), node('Visor', 'Body', [0, 0, 0], { part: 'visor' })); }
   if (lod.detail > 1) { // wipers, parked
     const at = (line, x) => { let i = 0; while (i < line.length - 2 && line[i + 1][0] < Math.abs(x)) i++; const t = clamp((Math.abs(x) - line[i][0]) / (line[i + 1][0] - line[i][0]), 0, 1), p = mix(line[i], line[i + 1], t); return [x, p[1], p[2]]; };
-    const on = (x, v) => { const p = mix(at(foot, x), at(edge, x), v); return add(p, [0, 0, 0.03 + d.screenCurve * 4 * v * (1 - v)]); }, w = foot.at(-1)[0], part = node('Wipers', 'Body', [0, 0, 0], { part: 'wiper' });
+    const old = d.wings === 'round', on = (x, u) => { const v = old ? 0.84 - u * 1.3 : u, p = mix(at(foot, x), at(edge, x), v); return add(p, [0, 0, 0.03 + d.screenCurve * 4 * v * (1 - v)]); }, w = foot.at(-1)[0], part = node('Wipers', 'Body', [0, 0, 0], { part: 'wiper' });
     for (const x of [0.52, -0.16]) { claim(tube(k, [on(x * w, 0.03), on((x - 0.2) * w, 0.17)], 0.009, 'Trim', 4), part); claim(tube(k, [on((x + 0.02) * w, 0.1), on((x - 0.42) * w, 0.23)], 0.008, 'Rubber', 4), part); }
   }
 }
@@ -245,6 +259,6 @@ export function spare({ M, S, X, d, wheel, node, claim, lod }, part) {
 /** Small army habits: a post down the middle of a flat windscreen, a ring on the roof. */
 export function bodyDetails(k) {
   const { S, d, lod, claim } = k; if (!lod.detail) return;
-  if (d.splitScreen) claim(tube(k, [S.hood[0].at(-1), S.roof[0][0]].map((p, i) => add(p, [0, i ? 0.0 : 0.01, 0.012])), 0.024, d.top === 'canvas' ? 'Trim' : 'Paint', 4), 'Body');
+  if (d.splitScreen) claim(tube(k, [S.hood[0].at(-1), d.softGlass ? mix(S.hood[0].at(-1), S.roof[0][0], 0.73) : S.roof[0][0]].map((p, i) => add(p, [0, i ? 0.0 : 0.01, 0.012])), d.softGlass ? 0.015 : 0.024, d.top === 'canvas' || d.softGlass ? 'Trim' : 'Paint', 4), 'Body');
   if (d.roofRing) { const z = lerp(S.z.RF, S.z.RR, 0.5), n = lod.detail > 1 ? 16 : 8, y = S.roofY(z); claim(tube(k, Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.sin(a) * 0.4, y + 0.012, z + Math.cos(a) * 0.4]; }), 0.022, 'Trim', 4, false), 'Body'); }
 }

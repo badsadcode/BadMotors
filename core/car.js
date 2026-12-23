@@ -5,19 +5,19 @@
 import { hood } from './hood.js'; import { add, sub, mul, dot, cross, norm, lerp, mix, clamp, len } from './mesh.js';
 import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
-import * as more from './extras.js'; import * as waste from './wasteland.js'; import { finish } from './pack.js';
-import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js';
+import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import { finish } from './pack.js';
+import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js';
 
 export const LODS = {
   0: { arch: 10, corner: 2, wheel: 18, open: true, detail: 2 },
   1: { arch: 6, corner: 2, wheel: 12, open: false, detail: 1 },
   2: { arch: 4, corner: 2, wheel: 8, open: false, detail: 0 },
 };
-const RIM = { '60s': 0.6, '70s': 0.61, '80s': 0.63, '90s': 0.65, '2000s': 0.7, modern: 0.75 };
+const RIM = { '40s': 0.58, '60s': 0.6, '70s': 0.61, '80s': 0.63, '90s': 0.65, '2000s': 0.7, modern: 0.75 };
 const SIDES = [[1, 'L'], [-1, 'R']], FREE = /civilian|wasteland/; // jobs that leave the roof free
 
 export function buildCar(recipe) {
-  const other = { rail: buildRail, cart: buildCart }[TYPES[recipe.type].build]; if (other) return other(recipe, LODS[recipe.lod ?? 0]); // no car's skin on these
+  const other = { rail: buildRail, cart: buildCart, bus: buildBus }[TYPES[recipe.type].build]; if (other) return other(recipe, LODS[recipe.lod ?? 0]); // no car's skin on these
   const d = design(recipe), lod = LODS[recipe.lod ?? 0], opt = { interior: true, engine: true, ...recipe.include };
   const S = buildSkin(d, lod), M = S.mesh, X = S.idx, last = S.last, nF = S.nF, Z = S.z;
   const nodes = new Map([['Body', { name: 'Body', parent: null, pivot: [0, 0, 0] }]]);
@@ -34,19 +34,34 @@ export function buildCar(recipe) {
   const window = (cells, frame, part, frameMat = 'Paint', solid = false) => {
     if (!cells.length || solid) return;
     if (lod.detail) M.inset(cells, frame, 0, frameMat).forEach((f) => S.skin.push(f));
-    if (lod.detail) M.inset(cells, 0.012, lod.detail > 1 ? 0.007 : 0, d.trim === 'Chrome' ? 'Chrome' : 'Trim', 'Trim').forEach((f) => S.skin.push(f));
+    if (lod.detail) M.inset(cells, d.softGlass ? 0.021 : 0.012, lod.detail > 1 ? 0.007 : 0, d.trim === 'Chrome' && !d.softGlass ? 'Chrome' : 'Trim', 'Trim').forEach((f) => S.skin.push(f));
     for (const f of cells) { f.mat = 'Glass'; f.part = part; }
+    if (d.softGlass && lod.detail) softCorners(cells, part);
   };
+  /** Rounds a pane off: a small piece of paint with a curved edge over each corner, and the rubber following it. */
+  const softCorners = (cells, part) => {
+    const next = new Map(M.rim(cells).map((e) => [e.a, e.b])), loop = [], first = next.keys().next().value; let v = first; do { loop.push(M.p[v]); v = next.get(v); } while (v !== undefined && v !== first); if (v !== first) return;
+    const n = loop.length, N = norm(cells.reduce((s, f) => add(s, M.areaNormal(f)), [0, 0, 0])), seg = lod.detail > 1 ? 4 : 2, lift = lod.detail > 1 ? 0.0095 : 0.003, r = d.softGlass;
+    const walk = (i, dir) => { let left = r, p = loop[i]; for (let q = 1; q < n; q++) { const b = loop[(i + dir * q + n * q) % n], l = len(sub(b, p)); if (l >= left) return mix(p, b, left / l); left -= l; p = b; } return p; };
+    for (let i = 0; i < n; i++) {
+      const c = loop[i], a = norm(sub(loop[(i + n - 1) % n], c)), b = norm(sub(loop[(i + 1) % n], c)); if (dot(a, b) < -0.72) continue;
+      const p0 = walk(i, -1), p1 = walk(i, 1), u = norm(sub(p0, c)), w = norm(sub(p1, c)), out = 0.0225, up = mul(N, lift), C = add(add(c, up), mul(add(u, w), -out)), A = add(add(p0, up), mul(w, -out)), B = add(add(p1, up), mul(u, -out)), inn = mul(norm(add(u, w)), 0.022);
+      const arc = Array.from({ length: seg + 1 }, (_, q) => { const t = q / seg; return add(add(mul(A, (1 - t) ** 2), mul(C, 2 * t * (1 - t))), mul(B, t * t)); }), hub = M.loose(C), e = arc.map((p) => M.loose(p)), g = arc.map((p) => M.loose(add(p, inn)));
+      const put = (vs, mat) => { const f = M.face(vs, mat, { chart: 'side' }); if (f) { if (dot(M.areaNormal(f), N) < 0) f.v.reverse(); f.part = glassHost(part); } }; for (let q = 0; q < seg; q++) { put([hub, e[q], e[q + 1]], 'Paint'); put([e[q], g[q], g[q + 1], e[q + 1]], 'Trim'); }
+    }
+  };
+  const glassHost = (part) => (/^Window_F/.test(part) ? 'Door_' + part.slice(7) : 'Body');
   for (const f of pick((p, i, j) => p === 'side' && j === 0)) f.mat = isVan ? 'Paint' : d.trim;
   for (const f of pick((p, i, j) => p === 'screen' && j === 0)) f.mat = 'Trim';
   const gapTop = S.topZ(X.doorE) - S.topZ(X.C), quarter = S.topZ(X.A) - S.topZ(X.doorF) > 0.27;
-  const doorSpans = [['F', X.doorF, X.B]]; if (!coupe && !isVan) doorSpans.push(['R', X.B, X.doorE]);
+  const front = d.forward ? X.A : X.doorF; // where you sit on the front axle, the door reaches forward over the wheel
+  const doorSpans = [['F', front, X.B]]; if (!coupe && !isVan) doorSpans.push(['R', X.B, X.doorE]);
   for (const [m, s] of SIDES) {
     const glassCells = (a, b) => pick((p, i, j, sd) => p === 'side' && sd === m && i >= col(a) && i < col(b) && (j === 1 || j === 2));
-    window(glassCells(X.doorF, X.B), d.pillarW * 0.62, `Window_F${s}`);
+    window(glassCells(front, X.B), d.pillarW * 0.62, `Window_F${s}`);
     if (isVan && d.glazed) { window(glassCells(X.B, X.doorE), d.pillarW * 1.5, `Window_R${s}`); window(glassCells(X.doorE, X.C), d.pillarW * 1.5, `Window_C${s}`); node(`Window_R${s}`, 'Body', [0, 0, 0]); }
-    if (!isVan && !isPickup) window(glassCells(X.B, coupe && hatch ? X.C : X.doorE), d.pillarW * 0.62, coupe ? `Window_Q${s}` : `Window_R${s}`, 'Paint', !!d.intakes);
-    if (quarter) window(glassCells(X.A, X.doorF), d.pillarW * 0.6, `Window_Q${s}`);
+    if (!isVan && !isPickup) window(glassCells(X.B, coupe && (hatch || d.longQuarter) ? X.C : X.doorE), d.pillarW * 0.62, coupe ? `Window_Q${s}` : `Window_R${s}`, 'Paint', !!d.intakes);
+    if (quarter && !d.forward) window(glassCells(X.A, X.doorF), d.pillarW * 0.6, `Window_Q${s}`);
     if (d.sixLight ? gapTop > 0.3 : hatch && !isVan && !coupe && gapTop > 0.42) window(glassCells(X.doorE, X.C), d.pillarW * 0.95, `Window_C${s}`, 'Paint', d.blind);
     for (const w of [`Window_C${s}`]) node(w, 'Body', [0, 0, 0]);
     node(`Window_Q${s}`, 'Body', [0, 0, 0]);
@@ -74,24 +89,30 @@ export function buildCar(recipe) {
     return cells;
   };
   const roundish = lod.detail > 0 && (d.lamps === 'round' || d.lamps === 'twin'); // far away a flat lamp will do
-  const disc = (at, r, mat, part, out = 0.012, ring = 'Chrome') => {
+  const disc = (at, r, mat, part, out = 0.012, ring = 'Chrome', bowl = false) => {
     // a shallow lens facing along the surface normal, flattened towards straight ahead
     const n = norm([at.n[0] * 0.35, at.n[1] * 0.3, at.n[2]]), x = norm(cross([0, 1, 0], n)), y = cross(n, x), seg = lod.detail > 1 ? 14 : lod.detail ? 8 : 6;
     const ringAt = (rr, o) => Array.from({ length: seg }, (_, i) => { const a = (i / seg) * Math.PI * 2; return M.loose(add(at.p, add(mul(n, o), add(mul(x, Math.cos(a) * rr), mul(y, Math.sin(a) * rr))))); });
     const rs = [ringAt(r, -0.03), ringAt(r, out), ringAt(r * 0.86, out)], c = M.loose(add(at.p, mul(n, out + r * 0.12))), fs = [];
     for (let i = 0; i < seg; i++) { const j = (i + 1) % seg;
-      fs.push(M.face([rs[0][i], rs[0][j], rs[1][j], rs[1][i]], ring, {}), M.face([rs[1][i], rs[1][j], rs[2][j], rs[2][i]], ring, {}), M.face([rs[2][i], rs[2][j], c], mat, {})); }
-    M.shade(fs.filter((_, i) => i % 3 === 2), 60); claim(fs, part);
+      fs.push(M.face([rs[0][i], rs[0][j], rs[1][j], rs[1][i]], ring, {}), M.face([rs[1][i], rs[1][j], rs[2][j], rs[2][i]], ring, {})); if (!bowl) fs.push(M.face([rs[2][i], rs[2][j], c], mat, {})); }
+    if (!bowl) M.shade(fs.filter((_, i) => i % 3 === 2), 60);
+    else { // a mirror sinking in from the rim, the lit bulb's glow in the middle of it
+      const deep = ringAt(r * 0.5, out - r * 0.2), heart = M.loose(add(at.p, mul(n, out - r * 0.08))), dish = [], glow = [];
+      for (let i = 0; i < seg; i++) { const j = (i + 1) % seg; dish.push(M.face([rs[2][i], rs[2][j], deep[j], deep[i]], 'Chrome', {})); glow.push(M.face([deep[i], deep[j], heart], mat, {})); }
+      M.shade(dish, 60); M.shade(glow, 60); fs.push(...dish, ...glow);
+    }
+    claim(fs, part);
   };
   for (const [m, s] of SIDES) {
     const part = node(`Headlight_${s}`, 'Body', [0, 0, 0], { light: 'head' });
     const cells = pick((p, i, j, sd) => p === 'band' && sd === m && i >= 2 && i < wrapF && j === 3);
-    const hidden = d.lamps === 'popup' && lod.detail > 0; // lids in the paint, small lamps in the bumper
+    const pods = d.lamps === 'pods' || d.lamps === 'hooded', hidden = pods || (d.lamps === 'popup' && lod.detail > 0); // lids in the paint, small lamps in the bumper
     const base = hidden ? 'Paint' : roundish ? (d.lamps === 'round' ? (d.kind === 'offroader' && d.grille !== 'slots' ? 'Trim' : 'Paint') : 'Trim') : d.lamps === 'slim' ? 'Trim' : 'LightHead';
-    sink(cells, hidden || (roundish && d.lamps === 'round') ? 0.004 : 0.009, hidden ? 0.002 : 0.014, hidden ? 'Trim' : d.lamps === 'round' ? base : rimMat, base, part);
-    if (hidden) for (const [c, mat, w] of [[2.75, 'LightHead', 0.17], [3.75, 'LightIndicator', 0.12]]) { const q = S.bandAt(c, 2.35, m); claim(M.box(add(q.p, mul(q.n, 0.002)), [w, 0.042, 0.02], mat, {}, { chamfer: 0.008, frame: frameAt(q) }), part); }
+    if (pods) { claim(cells, 'Body'); const q = (d.lamps === 'hooded' ? vintage.hooded : vintage.pod)(k, m, part); disc(q, q.r, 'LightHead', part, 0.006, 'Chrome', lod.detail > 1); } else if (d.lampRing && roundish) claim(cells, 'Body'); else sink(cells, hidden || (roundish && d.lamps === 'round') ? 0.004 : 0.009, hidden ? 0.002 : 0.014, hidden ? 'Trim' : d.lamps === 'round' ? base : rimMat, base, part);
+    if (hidden && !pods) for (const [c, mat, w] of [[2.75, 'LightHead', 0.17], [3.75, 'LightIndicator', 0.12]]) { const q = S.bandAt(c, 2.35, m); claim(M.box(add(q.p, mul(q.n, 0.002)), [w, 0.042, 0.02], mat, {}, { chamfer: 0.008, frame: frameAt(q) }), part); }
     const h = d.lampTop - d.lampBottom, w = len(sub(S.bandAt(4, 3.5).p, S.bandAt(2, 3.5).p));
-    if (roundish && d.lamps === 'round') disc(S.bandAt(3, 3.5, m), Math.min(h * 0.56, w * 0.48, 0.1), 'LightHead', part, 0.02);
+    if (roundish && d.lamps === 'round') disc(S.bandAt(3, 3.5, m), Math.min(h * 0.56, w * 0.48, 0.1), 'LightHead', part, 0.02, d.lampRing ?? 'Chrome');
     if (roundish && d.lamps === 'twin') for (const c of [2.5, 3.5]) disc(S.bandAt(c, 3.5, m), Math.min(h * 0.44, w * 0.235), 'LightHead', part, 0.004);
     if (d.lamps === 'swept' && lod.detail) for (const c of [2.7, 3.55]) disc(S.bandAt(c, 3.5, m), Math.min(h * 0.33, w * 0.17), 'LightHead', part, 0.001, 'Trim');
     if (d.lamps === 'slim') {
@@ -106,9 +127,9 @@ export function buildCar(recipe) {
     const tall = d.tails === 'tall', from = tall ? (isPickup || isVan ? X.tailCorner : X.tailCorner) : wrapR, to = tall ? last - 3 : last - 2;
     const tc = pick((p, i, j, sd) => p === 'band' && sd === m && i >= from && i < to && (j === 3 || (tall && j === 4)));
     for (const f of tc) f.mat = 'LightTail';
-    if (tall) for (const f of tc) { if (f.tag.j === 3 && f.tag.i >= last - 4) f.mat = /60|70/.test(d.era) ? 'LightTail' : 'LightReverse'; if (f.tag.j === 4 && f.tag.i < last - 4 && !/60/.test(d.era)) f.mat = 'LightIndicator'; }
-    else for (const f of tc) { if (f.tag.i === last - 3 && !/60|modern/.test(d.era)) f.mat = /70/.test(d.era) ? 'LightIndicator' : 'LightReverse'; }
-    sink(tc, 0.009, 0.008, d.era === '60s' || d.era === '70s' ? 'Chrome' : 'Trim', null, tp);
+    if (tall) for (const f of tc) { if (f.tag.j === 3 && f.tag.i >= last - 4) f.mat = /40|60|70/.test(d.era) ? 'LightTail' : 'LightReverse'; if (f.tag.j === 4 && f.tag.i < last - 4 && !/40|60/.test(d.era)) f.mat = 'LightIndicator'; }
+    else for (const f of tc) { if (f.tag.i === last - 3 && !/40|60|modern/.test(d.era)) f.mat = /70/.test(d.era) ? 'LightIndicator' : 'LightReverse'; }
+    sink(tc, 0.009, 0.008, /40|60|70/.test(d.era) ? 'Chrome' : 'Trim', null, tp);
   }
   const barsAcross = (r0, r1, n, c1, mat, part, depth) => {
     if (lod.detail < 2) return;
@@ -121,12 +142,12 @@ export function buildCar(recipe) {
   node('Grille', 'Body', [0, 0, 0]);
   if (d.grille !== 'none') {
     const slots = d.grille === 'slots', big = d.grille === 'big' || slots, rows = big ? [2, 3] : [3], split = d.grille === 'split'; if (d.front === 'tall') rows.push(4);
-    sink(pick((p, i, j) => p === 'band' && i < 2 && rows.includes(j)), 0.012, 0.028, rimMat, 'Trim', 'Grille');
+    sink(pick((p, i, j) => p === 'band' && i < 2 && rows.includes(j)), 0.012, 0.028, d.grille === 'slats' ? 'Paint' : rimMat, 'Trim', 'Grille');
     const nb = Math.round(d.grilleBars * (big ? 1.6 : 1));
     if (split) { const a = S.bandAt(0, 2.1).p, b = S.bandAt(0, 4.9).p, at = mix(a, b, 0.5); claim(M.box([0, at[1], at[2] + 0.005], [0.27, b[1] - a[1], 0.13], 'Paint', {}, { taper: 0.6, chamfer: 0.02, frame: { x: [1, 0, 0], y: norm(sub(b, a)), z: norm(cross([1, 0, 0], sub(b, a))) } }), 'Grille'); } // a beak between two mouths
-    if (split && d.shell === 'stripped') { /* somebody has the bars on his own car now */ } else if (slots) { if (lod.detail) for (let i = 0; i <= d.grilleBars; i++) { // body-coloured posts, dark slots between them
-      const c = lerp(-1.93, 1.93, i / d.grilleBars), m = Math.sign(c) || 1, a = S.bandAt(Math.abs(c), 2.12, m).p, b = S.bandAt(Math.abs(c), 3.88, m).p; claim(M.box(add(mix(a, b, 0.5), [0, 0, -0.016]), [(S.bandAt(2, 3).p[0] * 2 / d.grilleBars) * 0.48, b[1] - a[1], 0.03], /offroader|pickup/.test(d.kind) ? 'Paint' : d.trim, {}, { frame: { x: [1, 0, 0], y: norm(sub(b, a)), z: norm(cross([1, 0, 0], sub(b, a))) } }), 'Grille');
-    } } else barsAcross(big ? 2 : 3, d.front === 'tall' ? 5 : 4, d.front === 'tall' ? Math.round(nb * 1.7) : nb, 2, d.grille === 'mesh' || d.bumper === 'plastic' || big ? 'Plastic' : 'Chrome', 'Grille', 0.026);
+    if (split && d.shell === 'stripped') { /* somebody has the bars on his own car now */ } else if (slots) { const old = d.wings === 'round'; if (lod.detail) for (let i = 0; i <= d.grilleBars; i++) { // body-coloured posts, dark slots between them
+      const c = lerp(-1.93, 1.93, i / d.grilleBars), m = Math.sign(c) || 1, a = S.bandAt(Math.abs(c), 2.12, m).p, b = S.bandAt(Math.abs(c), d.front === 'tall' ? 4.88 : 3.88, m).p; const bar = M.box(add(mix(a, b, 0.5), [0, 0, -0.016]), [(S.bandAt(2, 3).p[0] * 2 / d.grilleBars) * (old ? 0.26 : 0.48), b[1] - a[1], 0.03], old ? 'Trim' : /offroader|pickup/.test(d.kind) ? 'Paint' : d.trim, {}, { frame: { x: [1, 0, 0], y: norm(sub(b, a)), z: norm(cross([1, 0, 0], sub(b, a))) } }), hid = new Set(old ? bar.filter((f) => { const n = M.flat(f); return n[2] < -0.7 || n[1] < -0.7; }) : []); if (hid.size) M.f = M.f.filter((f) => !hid.has(f)); claim(bar.filter((f) => !hid.has(f)), 'Grille'); // nobody sees the back of a bar
+    } } else if (d.grille === 'slats') vintage.slats(k); else barsAcross(big ? 2 : 3, d.front === 'tall' ? 5 : 4, d.front === 'tall' ? Math.round(nb * 1.7) : nb, 2, d.grille === 'mesh' || d.bumper === 'plastic' || big ? 'Plastic' : 'Chrome', 'Grille', 0.026);
   }
 
   if (loaded) more.truckFace(k, sink);
@@ -144,6 +165,8 @@ export function buildCar(recipe) {
   for (const [part, inEnd, dir] of ends) {
     if (loaded && dir < 0) continue;
     node(part, 'Body', [0, 0, 0]);
+    if (d.winch && dir > 0) for (const f of pick((p, i, j) => p === 'band' && i < X.noseEnd && j < 2)) f.mat = 'Underbody'; // the frame shows here
+    if (d.winch && dir > 0 && d.ram === 'none') { vintage.winch(k, part); continue; }
     if (wrapBumper) {
       if (dir > 0) { sink(pick((p, i, j) => p === 'band' && i < (d.bumper === 'body' ? 3 : 2) && j === 1), 0.03, 0.03, d.bumper === 'body' ? 'Paint' : 'Plastic', 'Trim', part); if (d.bumper === 'body') barsAcross(1.15, 1.85, 2, 2.8, 'Plastic', part, 0.028); }
       const region = S.skin.filter((f) => f.tag.patch === 'band' && inEnd(f.tag.i) && f.tag.j <= 1);
@@ -159,12 +182,13 @@ export function buildCar(recipe) {
       if (d.bumper === 'plastic' && lod.detail > 1) bumperSweep(part, dir, 1.55, [[0.018, -0.014], [0.03, -0.01], [0.03, 0.01], [0.018, 0.014]], 'Trim', 0.6);
     } else {
       const beam = d.bumper === 'steel';
-      bumperSweep(part, dir, 1.72, beam ? [[0.0, -0.07], [0.075, -0.07], [0.09, -0.055], [0.09, 0.055], [0.075, 0.07], [0.0, 0.07]] : [[-0.01, -0.05], [0.03, -0.052], [0.052, -0.03], [0.057, 0], [0.052, 0.028], [0.034, 0.045], [-0.01, 0.042]], beam ? 'Trim' : 'Chrome', beam ? 0.0 : 0.55);
-      if (!beam && d.era !== '60s' && lod.detail > 1) bumperSweep(part, dir, 1.72, [[0.045, -0.013], [0.064, -0.011], [0.064, 0.011], [0.045, 0.013]], 'Rubber', 0.45);
-      if (!beam && d.era === '60s' && lod.detail > 1) for (const m of [1, -1]) { const q = S.bandAt(dir > 0 ? 1.6 : last - 1.6, 1.72, m); claim(M.box(add(q.p, mul(q.n, 0.045)), [0.035, 0.15, 0.06], 'Chrome', {}, { chamfer: 0.012, taper: 0.8, frame: { x: [q.n[2], 0, -q.n[0]], y: [0, 1, 0], z: q.n } }), part); }
+      bumperSweep(part, dir, 1.72, beam ? [[0.0, -0.07], [0.075, -0.07], [0.09, -0.055], [0.09, 0.055], [0.075, 0.07], [0.0, 0.07]] : [[-0.01, -0.05], [0.03, -0.052], [0.052, -0.03], [0.057, 0], [0.052, 0.028], [0.034, 0.045], [-0.01, 0.042]], beam ? 'Trim' : d.bumperPaint ? 'Paint' : 'Chrome', beam ? 0.0 : 0.55);
+      if (!beam && d.bumperPaint && lod.detail) for (const m of [1, -1]) bumperSweep(part, dir, 1.72, [[-0.01, -0.058], [0.036, -0.06], [0.064, -0.034], [0.064, 0.036], [0.036, 0.054], [-0.01, 0.05]], 'Trim', 0.6, m); // rubber ends
+      if (!beam && !d.bumperPaint && !/40|60/.test(d.era) && lod.detail > 1) bumperSweep(part, dir, 1.72, [[0.045, -0.013], [0.064, -0.011], [0.064, 0.011], [0.045, 0.013]], 'Rubber', 0.45);
+      if (!beam && !d.bumperPaint && /40|60/.test(d.era) && lod.detail > 1) for (const m of [1, -1]) { const q = S.bandAt(dir > 0 ? 1.6 : last - 1.6, 1.72, m); claim(M.box(add(q.p, mul(q.n, 0.045)), [0.035, 0.15, 0.06], 'Chrome', {}, { chamfer: 0.012, taper: 0.8, frame: { x: [q.n[2], 0, -q.n[0]], y: [0, 1, 0], z: q.n } }), part); }
     }
   }
-  function bumperSweep(part, dir, r, profile, mat, reach) {
+  function bumperSweep(part, dir, r, profile, mat, reach, only = 0) { // only = 1 or -1: just the end on that side
     if (!lod.detail) profile = [[-0.01, -0.05], [0.055, -0.04], [0.055, 0.035], [-0.01, 0.045]];
     const half = [], end = dir > 0 ? X.noseEnd : X.tailEnd;
     const c0 = dir > 0 ? 0 : last, step = dir > 0 ? 1 : -1;
@@ -173,7 +197,8 @@ export function buildCar(recipe) {
     const y = S.bandAt(c0, r).p[1];
     const at = (c, m) => { let lo = 0, hi = 4; for (let k = 0; k < 18; k++) { const h = (lo + hi) / 2; if (S.bandAt(c, h).p[1] < y) lo = h; else hi = h; } const q = S.bandAt(c, lo, m); return { p: [q.p[0], y, q.p[2]], n: norm([q.n[0], 0, q.n[2]]) }; };
     const R = half.slice(1).reverse().map((c) => at(c, -1)), L = half.map((c) => at(c, 1));
-    claim(M.sweep([...R, ...L], profile, mat, {}, 38), part);
+    const wrap = half.findIndex((c) => (dir > 0 ? c >= 4 : c <= last - 4));
+    claim(M.sweep(only > 0 ? L.slice(wrap) : only < 0 ? half.slice(wrap).map((c) => at(c, -1)) : [...R, ...L], profile, mat, {}, 38), part);
   }
 
   // ---- doors and lids ---------------------------------------------------------------------------------------------
@@ -185,7 +210,8 @@ export function buildCar(recipe) {
   for (const [m, s] of SIDES) for (const [id, a, b] of doorSpans) {
     const part = `Door_${id}${s}`;
     const region = S.skin.filter((f) => f.tag.side === m && ((f.tag.patch === 'band' && f.tag.i >= a && f.tag.i < b && f.tag.j >= 1) || (f.tag.patch === 'side' && f.tag.i >= col(a) && f.tag.i < col(b) && f.tag.j <= 2)));
-    const hingeP = S.band[a][3]; node(part, 'Body', [hingeP[0] * m - 0.03 * m, hingeP[1], hingeP[2] - 0.01], { hinge: { axis: [0, 1, 0], max: -m * 1.15 }, part: 'door' });
+    const hingeP = a === X.A ? S.house[0][0] : S.band[a][3]; // always at the door's foremost edge, or it would swing into the car
+    node(part, 'Body', [hingeP[0] * m - 0.03 * m, hingeP[1], hingeP[2] - 0.01], { hinge: { axis: [0, 1, 0], max: -m * 1.15 }, part: 'door' });
     region.forEach((f) => { if (!f.part) f.part = part; });
     if (lod.detail) cutPanel(region, part); node(`Window_${id}${s}`, part, [0, 0, 0]);
     doorParts[part] = [a, b, m];
@@ -194,8 +220,16 @@ export function buildCar(recipe) {
 
   const hoodRegion = pick((p, i) => p === 'hood' && i < nF - 1), hz = S.hood[0].at(-1);
   node('Hood', 'Body', [0, hz[1] - 0.02, hz[2] - 0.0], { hinge: { axis: [1, 0, 0], max: -0.95 }, part: 'hood' });
-  claim(hoodRegion, 'Hood'); inner.push(['Hood', hoodRegion]);
-  const hoodCut = lod.detail ? cutPanel(hoodRegion, 'Hood', LID) : null;
+  k.halves = d.hood === 'hinged' && lod.open && d.scoop === 'none' && d.blower === 'none' && d.shell !== 'stripped'; // folds up from the middle; the spine between the halves stays
+  let hoodCut = null;
+  if (k.halves) {
+    const top = S.hood[0], line = norm(sub(top[0], top.at(-1))), jamb = [];
+    for (const [m, part] of [[1, 'Hood'], [-1, 'Hood_R']]) {
+      const half = hoodRegion.filter((f) => f.tag.side === m), at = { hinge: { axis: line, max: m * 1.1 }, part: 'hood' }; node(part, 'Body', top.at(-1), at); Object.assign(nodes.get(part), { pivot: top.at(-1), ...at });
+      claim(half, part); inner.push([part, half]); jamb.push(...cutPanel(half, part, LID).jamb);
+    }
+    hoodCut = { jamb: jamb.filter((f) => f.v.some((v) => Math.abs(M.p[v][0]) > 0.02)) };
+  } else { claim(hoodRegion, 'Hood'); inner.push(['Hood', hoodRegion]); if (lod.detail) hoodCut = cutPanel(hoodRegion, 'Hood', LID); }
 
   const lampTo = d.tails === 'tall' ? last - 3 : last - 2;
   let trunkCut = null;
@@ -261,8 +295,8 @@ export function buildCar(recipe) {
   function buildInterior() {
     const fy = S.floorY + 0.06, w = d.width / 2 - 0.13;
     // dashboard follows the foot of the screen, from door to door
-    const dz = S.topZ(X.doorF) - 0.1;
-    claim(M.box([0, d.cowlY - 0.075, dz], [S.house[col(X.doorF)][1][0] * 2 - 0.06, 0.19, 0.34], 'Interior', {}, { chamfer: 0.04 }), 'Body');
+    const dz = S.topZ(front) - (d.forward ? 0.3 : 0.1);
+    claim(M.box([0, d.cowlY - 0.075, dz], [S.house[col(front)][1][0] * 2 - (d.forward ? 0.12 : 0.06), 0.19, 0.34], 'Interior', {}, { chamfer: 0.04 }), 'Body');
     const seatH = fy + (d.height > 1.6 ? 0.3 : 0.2), zs = Math.min(dz - 0.72, S.topZ(X.B) + 0.42), bx = w * 0.5;
     const seat = (x, z, wd, name, back = 0.56) => {
       const tilt = 0.24, fr = { x: [1, 0, 0], y: norm([0, 1, -tilt]), z: norm([0, tilt, 1]) }, hTop = Math.min(back, d.height - seatH - 0.28);
@@ -288,8 +322,9 @@ export function buildCar(recipe) {
   // ---- bolt-ons -----------------------------------------------------------------------------------------------------
   if (lod.detail) for (const [m, s] of SIDES) {
     const part = nodes.has(`Door_F${s}`) ? `Door_F${s}` : 'Body';
-    if (d.mirror !== 'none') {
-      const b = S.house[col(X.doorF)][1], pod = d.mirror === 'pod', big = isVan ? 1.5 : 1;
+    if (d.mirror === 'round' && d.wings === 'round') { const q = S.bandAt(X.doorF + 0.25, 5.2, m).p; vintage.armMirror(k, m, q, node(`Mirror_${s}`, part, nodes.get(part).pivot, { part: 'mirror' })); }
+    else if (d.mirror !== 'none') {
+      const b = S.house[col(front)][1], pod = d.mirror === 'pod', big = isVan ? 1.5 : 1;
       const o = [b[0] * m + m * (pod ? 0.1 : 0.115), b[1] + 0.07 * big, b[2] - 0.05], name = node(`Mirror_${s}`, part, nodes.get(part).pivot, { part: 'mirror' });
       const mat = pod ? 'Paint' : d.trim, sz = d.mirror === 'round' ? [0.12, 0.12, 0.03] : pod ? [0.19, 0.125 * big, 0.085] : [0.17, 0.1 * big, 0.055];
       claim(M.box(o, sz, mat, {}, { chamfer: d.mirror === 'round' ? 0.037 : 0.03, taper: 0.72 }), name);
@@ -308,9 +343,10 @@ export function buildCar(recipe) {
       if (coupe && !isPickup && !d.intakes) for (const m of [1, -1]) strip(X.B + 0.04, X.doorE - 0.02, m, 'Body');
     }
     if (d.bumper === 'blade') for (const m of [1, -1]) { const q = S.bandAt(3.1, 2.45, m); claim(M.box(add(q.p, mul(q.n, 0.006)), [0.11, 0.045, 0.03], 'LightIndicator', {}, { chamfer: 0.01, taper: 0.85, frame: frameAt(q) }), `Headlight_${m > 0 ? 'L' : 'R'}`); }
+    if (d.blinkers) for (const m of [1, -1]) disc(S.bandAt(3.15, 2.5, m), 0.042, 'LightIndicator', `Headlight_${m > 0 ? 'L' : 'R'}`, 0.014, 'Trim');
     const plate = (c, r, part, out) => { const q = S.bandAt(c, r), w = 0.44; claim(M.box(add(q.p, mul(q.n, out)), [w, 0.11, 0.012], 'Plate', {}, { frame: frameAt(q) }), part); };
     const proud = d.bumper === 'blade' ? 0.068 : d.bumper === 'steel' ? 0.1 : d.bumper === 'plastic' ? 0.04 : 0.008;
-    plate(0, wrapBumper ? 1.62 : 1.2, 'Bumper_Front', wrapBumper ? proud : 0.03);
+    if (!d.winch || d.ram !== 'none') plate(0, wrapBumper ? 1.62 : 1.2, 'Bumper_Front', wrapBumper ? proud : 0.03);
     if (!loaded) plate(last, wrapBumper && d.bumper === 'body' && !hatch ? 1.55 : hatch || isPickup ? 2.75 : 3.4, hatch && !isVan || isPickup ? 'Trunk' : wrapBumper && d.bumper === 'body' && !hatch ? 'Bumper_Rear' : isVan ? 'Door_BR' : 'Trunk', 0.008);
     if (!loaded) for (let k = 0; k < d.exhaust; k++) { const x = d.width * 0.27 * (k ? -1 : 1); claim(M.box([-x, S.floorY + 0.03, Z.tail + 0.09], [0.06, 0.06, 0.2], 'Mechanical', {}, { chamfer: 0.018 }), 'Body'); }
   }
@@ -320,14 +356,14 @@ export function buildCar(recipe) {
   const hubs = {};
   for (const [ax, zc] of axles) for (const [m, s] of SIDES) {
     const c = ax === 'F' ? X.archF : X.archR, face = S.band[c + Math.round(lod.arch / 2)][0][0];
-    const out = loaded && ax !== 'F' ? d.loadW ? d.loadW / 2 - 0.08 : face - 0.05 : face - d.wheelInset, { x, y, R, W } = waste.rig(d, S, zc, { x: out - d.tyreWidth / 2, y: d.wheelRadius, R: d.wheelRadius, W: d.tyreWidth }), hub = [m * x, y, zc], part = node(`Wheel_${ax}${s}`, 'Body', hub, { part: 'wheel', wheel: { radius: R, width: W, side: m > 0 ? 'left' : 'right', axle: { F: 0, R: 1, M: 1 }[ax], steer: ax === 'F' ? 0.6 : 0 } });
-    wheel(hub, m, part, R, W); if (d.tyres === 'tractor') waste.lugs(k, hub, m, part, R, W); waste.hubSpike(k, hub, m, part, W); hubs[ax] = { x, y, z: zc, W };
+    const out = d.wings === 'round' ? vintage.track(S, X, d) : loaded && ax !== 'F' ? d.loadW ? d.loadW / 2 - 0.08 : face - 0.05 : face - d.wheelInset, { x, y, R, W } = waste.rig(d, S, zc, { x: out - d.tyreWidth / 2, y: d.wheelRadius, R: d.wheelRadius, W: d.tyreWidth }), hub = [m * x, y, zc], part = node(`Wheel_${ax}${s}`, 'Body', hub, { part: 'wheel', wheel: { radius: R, width: W, side: m > 0 ? 'left' : 'right', axle: { F: 0, R: 1, M: 1 }[ax], steer: ax === 'F' ? 0.6 : 0 } });
+    wheel(hub, m, part, R, W); if (d.tyres === 'tractor') waste.lugs(k, hub, m, part, R, W); if (d.tyres === 'mud') waste.blocks(k, hub, m, part, R, W); waste.hubSpike(k, hub, m, part, W); hubs[ax] = { x, y, z: zc, W };
   }
   waste.axles(k, hubs);
-  if (d.wings) more.wings(k);
+  if (d.wings) more.wings(k); if (d.wings === 'round') { vintage.frontAxle(k); vintage.trinkets(k); }
   if (d.top === 'open') more.openRails(k, doorSpans, 'Trunk');
   if (d.spare === 'tail' && lod.detail && !loaded && !isVan) more.spare(k, 'Trunk');
-  if (d.splitScreen || d.roofRing) more.bodyDetails(k);
+  if (d.splitScreen || d.roofRing) more.bodyDetails(k); if (lod.detail > 1 && (d.gutter || d.fenderTrim)) vintage.mouldings(k);
   if (d.hood && lod.detail && nodes.has('Hood')) hood(k);
   if (d.scoop !== 'none' && lod.detail && !isVan) more.scoop(k);
   if (d.louvres && lod.detail > 1 && !hatch && !isPickup) more.louvres(k, 'Trunk');
@@ -335,17 +371,18 @@ export function buildCar(recipe) {
 
   function wheel(hub, m, part, full = d.wheelRadius, W = d.tyreWidth) {
     const look = /hubcap|cover/.test(d.rim) && hit.caps.includes(part.slice(6)) ? 'steel' : d.rim; // the cap came off long ago
-    const R = d.tyres === 'tractor' && lod.detail ? full * 0.915 : full, w = W / 2, r = R * (look === 'offroad' ? 0.56 : RIM[d.era]), seg = lod.wheel, L = (prof, mat, deg) => claim(M.lathe(hub, prof.map(([x, q]) => [x * m, q]), seg, mat, {}, deg), part);
+    const R = /tractor|mud/.test(d.tyres) && lod.detail ? full * 0.92 : full, w = W / 2, r = R * (look === 'offroad' ? 0.56 : look === 'painted' ? 0.6 : look === 'ringed' ? 0.54 : RIM[d.era]), seg = d.wings === 'round' && lod.detail > 1 && d.tyres !== 'mud' ? 22 : lod.wheel, L = (prof, mat, deg) => claim(M.lathe(hub, prof.map(([x, q]) => [x * m, q]), seg, mat, {}, deg), part);
     const fix = (fs) => { if (m < 0) fs.forEach((f) => { f.v.reverse(); f.n?.reverse(); }); return fs; };
     const off = look === 'offroad';
     fix(L(lod.detail ? [[w - 0.016, r], [w, lerp(r, R, 0.42)], [w - 0.008, R - 0.03], [w - 0.032, R], [-w + 0.032, R], [-w + 0.008, R - 0.03], [-w + 0.016, r]] : [[w - 0.01, r], [w - 0.02, R], [-w + 0.02, R], [-w + 0.01, r]], 'Rubber', off ? 20 : 42).map((f) => { f.v.reverse(); f.n?.reverse(); return f; }));
     const spoked = ['five', 'ten', 'blade'].includes(look) && lod.detail > 0;
     if (!spoked) {
       const cap = look === 'hubcap', cover = look === 'cover';
-      const mats = cap ? ['Chrome', 'Paint2', 'Trim', 'Chrome', 'Chrome'] : cover ? ['Rim'] : ['Rim', 'Rim', 'Rim', 'Rim', 'Chrome'];
-      const prof = cover ? [[w - 0.014, r], [w - 0.006, r * 0.94], [w - 0.012, r * 0.55], [w - 0.022, r * 0.3], [w - 0.016, 0]] : cap ? [[w - 0.012, r], [w - 0.016, r * 0.92], [w - 0.035, r * 0.76], [w - 0.03, r * 0.7], [w - 0.002, r * 0.4], [w + 0.008, 0]] : [[w - 0.012, r], [w - 0.018, r * 0.9], [w - 0.055, r * 0.82], [w - 0.03, r * 0.6], [w - 0.034, r * 0.3], [w - 0.012, r * 0.24], [w - 0.008, 0]];
+      const mats = look === 'ringed' ? ['Rim', 'Rim', 'Trim', 'Trim', 'Trim', 'Trim'] : look === 'painted' ? ['Paint', 'Paint', 'Paint', 'Paint', 'Chrome'] : cap ? ['Chrome', 'Paint2', 'Trim', 'Chrome', 'Chrome'] : cover ? ['Rim'] : ['Rim', 'Rim', 'Rim', 'Rim', 'Chrome'];
+      const prof = cover ? [[w - 0.014, r], [w - 0.006, r * 0.94], [w - 0.012, r * 0.55], [w - 0.022, r * 0.3], [w - 0.016, 0]] : cap ? [[w - 0.012, r], [w - 0.016, r * 0.92], [w - 0.035, r * 0.76], [w - 0.03, r * 0.7], [w - 0.002, r * 0.4], [w + 0.008, 0]] : look === 'ringed' ? [[w - 0.012, r], [w - 0.018, r * 0.9], [w - 0.06, r * 0.82], [w - 0.035, r * 0.5], [w - 0.03, 0]] : [[w - 0.012, r], [w - 0.018, r * 0.9], [w - 0.055, r * 0.82], [w - 0.03, r * 0.6], [w - 0.034, r * 0.3], [w - 0.012, r * 0.24], [w - 0.008, 0]];
       fix(L(prof, (k) => mats[Math.min(k, mats.length - 1)], 30));
-      if (lod.detail > 1 && !cap) { const n = cover ? 8 : 10; for (let i = 0; i < n; i++) slot(((i + 0.5) / n) * Math.PI * 2, cover ? r * 0.76 : r * 0.71, cover ? 0.034 : 0.028, cover ? 0.075 : 0.032, cover ? w - 0.0065 : w - 0.041); }
+      if (look === 'ringed' && lod.detail > 1) claim(more.tube(k, [w - 0.03, w + 0.012, w + 0.03, w + 0.05].map((x) => add(hub, [x * m, 0, 0])), [r * 0.3, r * 0.27, r * 0.17, r * 0.15], 'Trim', 10), part);
+      if (lod.detail > 1 && !cap && look !== 'ringed') { const n = cover ? 8 : 10; for (let i = 0; i < n; i++) slot(((i + 0.5) / n) * Math.PI * 2, cover ? r * 0.76 : r * 0.71, cover ? 0.034 : 0.028, cover ? 0.075 : 0.032, cover ? w - 0.0065 : w - 0.041); }
     } else {
       const n = { five: 5, ten: 10, blade: 5 }[look], depth = w * 0.75;
       fix(L([[w - 0.012, r], [w - 0.016, r * 0.93], [w - depth, r * 0.88], [w - depth - 0.01, 0]], (k) => (k < 1 ? 'Rim' : 'Trim'), 30));
@@ -370,22 +407,23 @@ export function buildCar(recipe) {
   if (d.stripes === 'twin') { colors.Paint2 = d.stripe ?? (bright ? '#17181a' : '#eceae2'); for (const f of M.f) if (f.mat === 'Paint' && ((['hood', 'roof', 'deck'].includes(f.tag.patch) && f.tag.i === 1) || (['screen', 'rear'].includes(f.tag.patch) && f.tag.i === 1) || (f.tag.patch === 'band' && f.tag.j === 5 && (f.tag.i === 1 || f.tag.i === last - 2)))) f.mat = 'Paint2'; }
   const DUO = { // which skin takes the second colour
     belt: (t) => ['roof', 'side', 'rear', 'screen'].includes(t.patch) || (t.patch === 'band' && t.j === 5), cove: (t) => t.patch === 'band' && t.i >= X.A && t.i < X.tailEnd && t.j <= 4 && t.j > 0,
-    doors: (t, f) => t.patch === 'roof' || t.patch === 'side' || (t.patch === 'band' && /^Door_F/.test(f.part ?? '')), wood: (t) => t.patch === 'band' && t.i >= X.archF && t.i < X.tailEnd && (t.j === 2 || t.j === 3) };
-  if (DUO[d.duo] && !/police|taxi|rescue|rally/.test(d.purpose)) { const mat = d.duo === 'wood' ? 'Wood' : 'Paint2'; if (mat === 'Paint2') colors.Paint2 = d.paint2 ?? '#e9e3d2'; for (const f of M.f) if (f.mat === 'Paint' && DUO[d.duo](f.tag, f)) f.mat = mat; }
+    doors: (t, f) => t.patch === 'roof' || t.patch === 'side' || (t.patch === 'band' && /^Door_F/.test(f.part ?? '')), wood: (t) => t.patch === 'band' && t.i >= X.archF && t.i < X.tailEnd && (t.j === 2 || t.j === 3),
+    wings: (t, f) => (d.wings === 'round' ? /^(Fender|Step|Headlight|Bumper)/.test(f.part ?? '') && t.patch !== 'band' : /^(Fender|Step)/.test(f.part ?? '') || (t.patch === 'band' && t.j === 0)) };
+  if (DUO[d.duo] && !/police|taxi|rescue|rally/.test(d.purpose) && !(d.duo === 'wings' && d.purpose === 'military')) { const mat = d.duo === 'wood' ? 'Wood' : 'Paint2'; if (mat === 'Paint2') colors.Paint2 = d.paint2 ?? (d.duo === 'wings' ? '#08090a' : '#e9e3d2'); for (const f of M.f) if (f.mat === 'Paint' && DUO[d.duo](f.tag, f)) f.mat = mat; }
   const zr = lerp(Z.RF, Z.RR, 0.38), top = S.roofY(zr), rw = S.roofX(zr);
   const kit = (name) => node(name, 'Body', [0, 0, 0], { part: 'kit' });
   const twoTone = (test) => { for (const f of M.f) if (f.mat === 'Paint' && test(f)) f.mat = 'Paint2'; };
   const isDoor = (f) => /^Door_[FR]/.test(f.part ?? '');
-  if (d.purpose === 'taxi') { colors.Paint = recipe.paint ?? { '60s': '#22292b', '70s': '#d9a514', '80s': '#e0ce9d', '90s': '#e8b80f', '2000s': '#e8b80f', modern: '#f0c419' }[d.era]; const k = kit('Kit_TaxiSign'); claim(M.box([0, top + 0.075, zr], [0.42, 0.13, 0.15], 'Paint2', {}, { chamfer: 0.03 }), k); claim(M.box([0, top + 0.008, zr], [0.46, 0.03, 0.18], 'Trim', {}), k); }
+  if (d.purpose === 'taxi') { colors.Paint = recipe.paint ?? { '40s': '#1d2322', '60s': '#22292b', '70s': '#d9a514', '80s': '#e0ce9d', '90s': '#e8b80f', '2000s': '#e8b80f', modern: '#f0c419' }[d.era]; const k = kit('Kit_TaxiSign'); claim(M.box([0, top + 0.075, zr], [0.42, 0.13, 0.15], 'Paint2', {}, { chamfer: 0.03 }), k); claim(M.box([0, top + 0.008, zr], [0.46, 0.03, 0.18], 'Trim', {}), k); }
   if (d.purpose === 'police') {
-    colors.Paint = recipe.paint ?? { '60s': '#1c2730', '70s': '#23405c', '80s': '#17191b', '90s': '#1d2c50', '2000s': '#17191b', modern: '#1b2a45' }[d.era]; const k = kit('Kit_Lightbar'), big = d.kind === 'fullsize' && /60|70/.test(d.era);
+    colors.Paint = recipe.paint ?? { '40s': '#15191c', '60s': '#1c2730', '70s': '#23405c', '80s': '#17191b', '90s': '#1d2c50', '2000s': '#17191b', modern: '#1b2a45' }[d.era]; const k = kit('Kit_Lightbar'), big = d.kind === 'fullsize' && /40|60|70/.test(d.era);
     if (big) { colors.Paint = recipe.paint ?? '#1b2925'; colors.LightBeacon = '#c4161a'; twoTone((f) => f.tag.patch === 'roof' || f.tag.patch === 'side'); } // white top, dark flanks
     else twoTone((f) => isDoor(f) && (f.tag.patch === 'band' || f.tag.chart === 'other'));
     if (big) { // one tall beacon and four small lamps on a cross bar
       claim(M.box([0, top + 0.075, zr], [rw * 1.7, 0.025, 0.05], 'Trim', {}), k); for (const m of [1, -1]) claim(M.box([m * rw * 0.68, top + 0.035, zr], [0.03, 0.08, 0.05], 'Trim', {}), k);
       claim(M.box([0, top + 0.12, zr], [0.21, 0.08, 0.21], 'Chrome', {}, { chamfer: 0.03 }), k); claim(M.box([0, top + 0.235, zr], [0.18, 0.16, 0.18], 'LightBeacon', {}, { chamfer: 0.045 }), k);
       for (const x of [-0.75, -0.42, 0.42, 0.75]) disc({ p: [x * rw, top + 0.14, zr + 0.035], n: [0, 0, 1] }, 0.055, 'LightTail', k, 0.03, 'Chrome');
-    } else if (/60|70/.test(d.era)) { claim(M.box([0, top + 0.02, zr], [0.24, 0.05, 0.24], 'Trim', {}, { chamfer: 0.02 }), k); claim(M.box([0, top + 0.105, zr], [0.15, 0.13, 0.15], 'LightBeacon', {}, { chamfer: 0.035 }), k); }
+    } else if (/40|60|70/.test(d.era)) { claim(M.box([0, top + 0.02, zr], [0.24, 0.05, 0.24], 'Trim', {}, { chamfer: 0.02 }), k); claim(M.box([0, top + 0.105, zr], [0.15, 0.13, 0.15], 'LightBeacon', {}, { chamfer: 0.035 }), k); }
     else { claim(M.box([0, top + 0.04, zr], [rw * 1.72, 0.035, 0.2], 'Trim', {}), k); for (const [m, mat] of [[1, 'LightTail'], [-1, 'LightBeacon']]) claim(M.box([m * rw * 0.47, top + 0.1, zr], [rw * 0.72, 0.085, 0.2], mat, {}, { chamfer: 0.025 }), k); claim(M.box([0, top + 0.1, zr], [rw * 0.2, 0.07, 0.18], 'Chrome', {}, { chamfer: 0.015 }), k); }
     if (lod.detail) pushBar(0.5, !big);
   }
@@ -400,7 +438,7 @@ export function buildCar(recipe) {
     if (lod.detail) pushBar(0.62);
   }
   if (d.purpose === 'rally') {
-    const k = kit('Kit_Rally'); twoTone((f) => f.part === 'Hood' && f.tag.patch === 'hood' && f.tag.i === 0 || f.tag.patch === 'roof' && f.tag.i === 0 || f.part === 'Trunk' && f.tag.i === (f.tag.patch === 'band' ? last - 1 : 0));
+    const k = kit('Kit_Rally'); twoTone((f) => /^Hood/.test(f.part) && f.tag.patch === 'hood' && f.tag.i === 0 || f.tag.patch === 'roof' && f.tag.i === 0 || f.part === 'Trunk' && f.tag.i === (f.tag.patch === 'band' ? last - 1 : 0));
     const q = S.bandAt(0, 2.7); for (const x of [-0.42, -0.15, 0.15, 0.42]) { const b = S.bandAt(Math.abs(x) / 0.42 * 1.7, 2.9, Math.sign(x)); disc({ p: add(b.p, [0, 0.0, 0.1]), n: [0, 0, 1] }, 0.088, 'LightHead', k, 0.03, 'Trim'); }
     claim(M.box([0, q.p[1] - 0.09, Z.nose + 0.04], [1.1, 0.03, 0.05], 'Trim', {}), k); if (!isVan) claim(M.box([0, S.roofY(Z.RF - 0.25) + 0.03, Z.RF - 0.3], [0.36, 0.09, 0.3], 'Paint', {}, { chamfer: 0.03, taper: 0.85 }), k);
     for (const [zc] of [[Z.F], [Z.R]]) for (const m of [1, -1]) claim(M.box([m * (d.width / 2 - 0.13), d.clearance - 0.03, zc - d.wheelRadius - d.archGap - 0.04], [0.22, 0.26, 0.012], 'Rubber', {}), k);

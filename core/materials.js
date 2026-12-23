@@ -17,6 +17,7 @@ export const MATS = {
   Scrap: { color: '#6d5240', metalness: 0.45, roughness: 0.78 }, // bare plate and pipe, long since brown
   Roof: { color: '#54585a', metalness: 0.1, roughness: 0.75 }, Coal: { color: '#131314', metalness: 0.1, roughness: 0.7 }, Hay: { color: '#b3984a', metalness: 0, roughness: 1 },
   Lining: { color: '#a79f8b', metalness: 0, roughness: 0.8 }, // walls of trams and coaches
+  Seat: { color: '#6b3a2a', metalness: 0, roughness: 0.7 }, // brown leatherette, the only colour there was
   LensDead: { color: '#1b1c1c', metalness: 0, roughness: 0.6 }, Plate: { color: '#e9e6da', metalness: 0, roughness: 0.6 },
 };
 

@@ -3,7 +3,7 @@
  * Everything is a thin sheet laid over the hood's own grid (S.hood), its edges sunk a little into the metal, so nothing can gape
  * and a hood of any shape will do. `v` runs from 0 at the nose to 1 at the screen, `x` is metres from the middle.
  */
-import { lerp, mix } from './mesh.js';
+import { lerp, mix, norm, cross, dot } from './mesh.js';
 
 const SINK = -0.003;
 
@@ -17,7 +17,7 @@ function reader(P) {
  * One sheet. `stations` = [[v, height 0..1]], front to back; `section(t, row)` = [[x, metres above the hood]], left to right, t = 0..1 along the sheet.
  * Rows of the hood's grid in between are added by themselves, so the sheet bends where the hood bends.
  */
-function sheet({ M, S, lod, d, claim }, read, stations, section, mat = 'Paint', smooth = 24, striped = true) {
+function sheet({ M, S, lod, d, claim }, read, stations, section, mat = 'Paint', smooth = 24, striped = true, part = 'Hood') {
   const [v0, v1] = [stations[0][0], stations.at(-1)[0]], n = S.hood[0].length - 1, all = [...stations];
   for (let j = 1; j < n; j++) { const v = j / n, k = stations.findIndex((s) => s[0] > v); if (k < 1 || stations.some((s) => Math.abs(s[0] - v) < 0.025)) continue; const [a, b] = [stations[k - 1], stations[k]]; all.push([v, lerp(a[1], b[1], (v - a[0]) / (b[0] - a[0]))]); }
   all.sort((a, b) => a[0] - b[0]);
@@ -34,9 +34,11 @@ function sheet({ M, S, lod, d, claim }, read, stations, section, mat = 'Paint', 
   if (out.reduce((s, f) => s + M.areaNormal(f)[1], 0) < 0) out.forEach((f) => f.v.reverse());
   // the four corners are rounded off, or each would flash as a small bright triangle
   const round = new Set(), last = ids.length - 1; for (const [e, i] of [[0, 1], [last, last - 1]]) for (const [o, n] of [[0, 1], [ids[0].length - 1, ids[0].length - 2]]) for (const [a, b] of [[ids[e][n], ids[i][n]], [ids[i][o], ids[i][n]]]) round.add(a + '_' + b).add(b + '_' + a);
-  M.shade(out, smooth, undefined, (a, b) => round.has(a + '_' + b)); claim(out, 'Hood');
+  M.shade(out, smooth, undefined, (a, b) => round.has(a + '_' + b)); claim(out, part);
 }
 
+/** Which column of the band passes z at row r. They lean, so every row has its own answer. */
+export function columnAt(S, from, to, r, z) { let a = from, b = to; for (let i = 0; i < 20; i++) { const c = (a + b) / 2; if (S.bandAt(c, r).p[2] > z) a = c; else b = c; } return (a + b) / 2; }
 const both = (half) => [...half.slice(1).reverse().map(([x, y]) => [-x, y]), ...half]; // half a section, from the middle out
 
 export function hood(k) {
@@ -54,6 +56,15 @@ export function hood(k) {
     pressed() { for (const x of [-0.6, -0.2, 0.2, 0.6]) sheet(k, read, rise(0.14, end - 0.03, 0.05), flank(x * W, W * 0.085, 0.021, 0.016)); },
     dome() { sheet(k, read, rise(0.1, end, 0.24, 0.1), (t, r) => { const w = wide(W * lerp(0.2, 0.36, t), r); return both([[0, 0.042], [w * 0.7, 0.038], [w, 0.028], [w + 0.045, SINK]]); }, 'Paint', 32); },
     creases() { sheet(k, read, rise(0.03, end, 0.1, 0.06), (t, r) => { const w = wide(W * lerp(0.36, 0.74, t), r); return both([[0, 0.013], [w - 0.09, 0.01], [w, 0.036], [w + 0.035, SINK]]); }, 'Paint', 12); },
+    hinged() { // two halves that fold up from the middle, and louvres down the sides
+      sheet(k, read, rise(0.01, 0.985, 0.03), () => both([[0, 0.013], [0.02, SINK]]), 'Paint', 50, true, k.halves ? 'Body' : 'Hood');
+      const X = S.idx;
+      const back = P[0].at(-1)[2], w = Math.min(0.19, long * 0.17), outer = (fs, n) => { const hid = new Set(fs.filter((f) => dot(k.M.flat(f), n) < -0.7)); k.M.f = k.M.f.filter((f) => !hid.has(f)); return fs.filter((f) => !hid.has(f)); }; // what lies against the flank is never seen
+      for (const m of [1, -1]) for (const e of [0, 1]) for (const r of lod.detail > 1 ? [4.22, 4.48, 4.74] : [4.35, 4.65]) {
+        const z = back + 0.2 + w * 0.5 + e * (w + 0.05), c = columnAt(S, X.noseEnd, X.A, r, z), q = S.bandAt(c, r, m), fwd = norm(cross([0, 1, 0], q.n)), up = norm(cross(q.n, fwd)), frame = { x: fwd, y: up, z: q.n }, put = (o, y) => q.p.map((v, i) => v + q.n[i] * o + up[i] * y);
+        if (lod.detail > 1) k.claim(outer(k.M.box(put(0.003, -0.013), [w * 0.94, 0.012, 0.012], 'Trim', {}, { frame }), q.n), 'Body'); k.claim(outer(k.M.box(put(0.006, 0.004), [w, 0.03, 0.026], 'Paint', {}, { taper: 0.86, frame }), q.n), 'Body');
+      }
+    },
     vents() {
       sheet(k, read, rise(0.05, end, 0.1, 0.06), (t) => { const w = W * lerp(0.1, 0.2, t); return both([[0, 0.02], [w, 0.016], [w + 0.03, SINK]]); });
       const half = W * 0.17, a = 0.36, b = 0.74, n = lod.detail > 1 ? 5 : 3, step = (b - a) / n;
