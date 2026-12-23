@@ -1,6 +1,6 @@
 import test from 'node:test'; import { inflateSync } from 'node:zlib'; import validator from 'gltf-validator';
 import { assert, buildCar, toGLB, TYPES, types, others, sound, rng, share } from './helpers.mjs';
-import { png } from '../core/png.js'; import { skin } from '../core/skin.js'; import { lettering, legible } from '../core/lettering.js'; import { damage } from '../core/wear.js';
+import { png } from '../core/png.js'; import { skin } from '../core/skin.js'; import { lettering, legible } from '../core/lettering.js'; import { markings } from '../core/livery.js'; import { damage } from '../core/wear.js';
 const at = (type, more) => ({ type, era: TYPES[type].home ?? '70s', ...more }), INK = [255, 0, 255], isInk = (t, i) => t.rgb[i * 3] > 200 && t.rgb[i * 3 + 1] < 90 && t.rgb[i * 3 + 2] > 200;
 
 test('our PNG files unpack to the same pixels', () => {
@@ -32,4 +32,8 @@ test('damage only ever adds up', () => { for (let seed = 0; seed < 60; seed++) {
 test('wrecks are whole, stand on the ground and export clean', async () => {
   for (const [i, type] of share([...types, ...others].map((t, i) => [i, t]))) { const c = buildCar(at(type, { seed: i, lod: i % 3, text: 'Wrak', set: { condition: 0, dirt: 60 } })); sound(c, type); const low = c.bounds.min[1] + (c.design.draught ?? 0); assert.ok(low > -0.05 && low < (TYPES[type].build ? (i % 3 === 2 ? 0.045 : 0.04) : 0.02), `${type} stands at ${low}`);
     const { issues } = await validator.validateBytes(toGLB(c)); assert.equal(issues.numErrors + issues.numWarnings, 0, `${type}: ${JSON.stringify(issues.messages[0])}`); }
+});
+test('Polish accents are painted, not cut off', () => {
+  const tall = (text) => { const c = buildCar(at('van')), all = markings({ design: { ...c.design, livery: 'company', text }, recipe: { ...c.recipe, text }, at: () => null, roofZ: 0 }, () => ({ a: 0, b: 1, w: 3, h: 0.5 })).filter((q) => q.chart === 'side'); assert.ok(all.length); return Math.max(...all.map((q) => q.box[3] - q.box[2])); };
+  for (const [a, b] of [['Ś', 'S'], ['Ę', 'E'], ['Ż', 'Z']]) assert.ok(tall(a) > tall(b) * 1.3, `${a} ${tall(a)} ${tall(b)}`);
 });

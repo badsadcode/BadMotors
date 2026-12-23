@@ -19,20 +19,21 @@ export const sheer = (low, aft, bow, at = 0.35) => (t) => (t < at ? lerp(low, af
  * decks  [{ to, y(z), mat, camber }…] from the stern forward: each reaches up to z = `to`. A deck level with the rail is flush, a lower one has walls round it
  * cuts   places along the hull where the rail bends sharply and needs a station
  * cap    width of the rail's top
+ * If the top row is still wide at t = 1, the bow is cut off square like the stern, for a ramp.
  * Returns { rail(z), half(z, y), deck(z), line(row, n, out), open }: how high the rail is, how wide the hull is at a point, how high you stand there.
  */
 export function vessel(k, { rows, decks, cuts = [], cap = 0.1, capMat = 'Paint2', wall = 'Paint2', crease = 32 }) {
   const { M, lod, claim } = k, top = rows[0], n = [8, 13, 22][lod.detail], T = (r, z) => clamp((z - r.z0) / (r.z1 - r.z0), 0, 1), Zt = (r, t) => lerp(r.z0, r.z1, t);
   const rail = (z) => top.y(T(top, z)), half = (z, y) => { const q = rows.map((r) => [r.y(T(r, z)), z > r.z1 || z < r.z0 ? 0 : r.w(T(r, z))]); if (y >= q[0][0]) return q[0][1]; for (let i = 0; i + 1 < q.length; i++) if (y >= q[i + 1][0]) return lerp(q[i + 1][1], q[i][1], (y - q[i + 1][0]) / (q[i][0] - q[i + 1][0] || 1)); return 0; };
   const edges = [...decks.slice(0, -1).map((d) => d.to), ...cuts].map((z) => T(top, z)), even = Array.from({ length: n + 1 }, (_, i) => lerp(i / n, 0.5 - 0.5 * Math.cos((i / n) * Math.PI), 0.55)), ts = [...even.filter((t) => t === 0 || t === 1 || !edges.some((e) => Math.abs(e - t) < 0.3 / n)), ...edges].sort((a, b) => a - b);
-  const fs = [], put = (pts, mat, out, tag = {}) => { const f = M.face(pts.map((p) => M.vert(p)), mat, tag); if (!f) return; const flip = !!out && dot(M.areaNormal(f), out) < 0; if (flip) f.v.reverse(); fs.push(f); return flip; }, both = (fn) => SIDES.forEach(([m]) => fn(m, ([x, y, z]) => [m * x, y, z]));
+  const blunt = top.w(1) > 0.01, fs = [], put = (pts, mat, out, tag = {}) => { const f = M.face(pts.map((p) => M.vert(p)), mat, tag); if (!f) return; const flip = !!out && dot(M.areaNormal(f), out) < 0; if (flip) f.v.reverse(); fs.push(f); return flip; }, both = (fn) => SIDES.forEach(([m]) => fn(m, ([x, y, z]) => [m * x, y, z]));
   // ---- outside
-  const P = ts.map((t) => rows.map((r) => [t === 1 ? 0 : r.w(t), r.y(t), Zt(r, t)])), N = ts.length - 1;
+  const P = ts.map((t) => rows.map((r) => [t === 1 && !blunt ? 0 : r.w(t), r.y(t), Zt(r, t)])), N = ts.length - 1;
   both((m, at) => { for (let i = 0; i < N; i++) for (let r = 0; r + 1 < rows.length; r++) put([P[i][r], P[i + 1][r], P[i + 1][r + 1], P[i][r + 1]].map(at), rows[r].mat, [m, r + 2 === rows.length ? -1 : 0, 0], { chart: 'side', side: m }); });
-  for (let r = 0; r + 1 < rows.length; r++) { const [a, b] = [P[0][r], P[0][r + 1]], o = ([x, y, z]) => [-x, y, z]; put([a, o(a), o(b), b], rows[r].mat, [0, 0, -1]); }
+  for (let r = 0; r + 1 < rows.length; r++) for (const [i, way] of blunt ? [[0, -1], [N, 1]] : [[0, -1]]) { const [a, b] = [P[i][r], P[i][r + 1]], o = ([x, y, z]) => [-x, y, z]; put([a, o(a), o(b), b], rows[r].mat, [0, 0, way]); }
   // ---- the rail's top, then down to the decks
   const Q = []; let end = N; for (let i = 0; i <= N; i++) { // `cap` further in, square to the edge
-    const a = P[Math.max(0, i - 1)][0], b = P[Math.min(N, i + 1)][0], d = Math.hypot(b[0] - a[0], b[2] - a[2]), nx = (b[2] - a[2]) / d, nz = -(b[0] - a[0]) / d, p = P[i][0], z = i ? p[2] - nz * cap : p[2] + cap, x = p[0] - (i ? nx : 1) * cap;
+    const a = P[Math.max(0, i - 1)][0], b = P[Math.min(N, i + 1)][0], d = Math.hypot(b[0] - a[0], b[2] - a[2]), nx = (b[2] - a[2]) / d, nz = -(b[0] - a[0]) / d, p = P[i][0], square = !i || (blunt && i === N), z = square ? p[2] + (i ? -cap : cap) : p[2] - nz * cap, x = p[0] - (square ? 1 : nx) * cap;
     if (x <= 0.02 || (i && z <= Q[i - 1][2])) { if (i > N / 2) { end = i; const z1 = Math.max(Math.min(z, top.z1 - cap), Q[i - 1][2] + 0.02); Q.push([0, rail(z1), z1]); break; } Q.push([Math.max(0.03, x), rail(z), Math.max(z, Q[i - 1][2] + 0.001)]); } else Q.push([x, rail(z), z]);
   }
   while (Q.length <= N) Q.push(Q[end]);
@@ -43,13 +44,13 @@ export function vessel(k, { rows, decks, cuts = [], cap = 0.1, capMat = 'Paint2'
     put([Q[i], Q[i + 1], b, a].map(at), wall, [-m, 0, 0]); put([a, b, mid(b, d), mid(a, d)].map(at), d.mat, [0, 1, 0]);
     const e = over[i + 1]; if (i + 1 < end && e !== d) { const c = foot(i + 1, e), face = [0, 0, c[1] > b[1] ? -1 : 1]; const step = [b, c, mid(c, e), mid(b, d)].map(at), over = put(step, wall, face), seam = [Q[i + 1], c, b].map(at); put(over ? seam.reverse() : seam, wall, null); }
   } });
-  { const o = ([x, y, z]) => [-x, y, z], a = foot(0, over[0]); put([P[0][0], o(P[0][0]), o(Q[0]), Q[0]], capMat, [0, 1, 0]); if (a !== Q[0]) put([Q[0], o(Q[0]), o(a), mid(a, over[0]), a], wall, [0, 0, 1]); else put([a, o(a), mid(a, over[0])], over[0].mat, [0, 1, 0]); }
+  for (const [i, d, way] of blunt ? [[0, over[0], 1], [N, over[N - 1], -1]] : [[0, over[0], 1]]) { const o = ([x, y, z]) => [-x, y, z], a = foot(i, d), p = P[i][0], q = Q[i]; put(a !== q ? [p, o(p), o(q), q] : [p, o(p), o(q), mid(q, d), q], capMat, [0, 1, 0]); if (a !== q) put([q, o(q), o(a), mid(a, d), a], wall, [0, 0, way]); }
   const open = M.rim(fs).length; M.shade(fs, crease); claim(fs, 'Body');
-  const outline = [[top.z0, 0], [lerp(top.z0, top.z1, 0.35), 0], [lerp(top.z0, top.z1, 0.75), 0], [top.z1, 1]], keel = rows.at(-1).y(0.3); // five corners, for physics
+  const outline = [[top.z0, 0], [lerp(top.z0, top.z1, 0.35), 0], [lerp(top.z0, top.z1, 0.75), 0], ...(blunt ? [[top.z1, 0]] : []), [top.z1, 1]], keel = rows.at(-1).y(0.3); // five corners, for physics
   k.hull = prism(outline.map(([z, tip]) => [tip ? 0 : top.w(T(top, z)), z]), keel, rail(0));
   return { rail, half, open, deck: (z) => { const d = zone(z); return Math.min(rail(z), d.y(z)); },
     /** Points along a row, `out` metres outside it, stern to bow; without a count, one at each of the hull's own stations, so it follows the skin at every level of detail. */
-    line: (r, count, out = 0, [a, b] = [0, 1]) => (count ? Array.from({ length: count + 1 }, (_, i) => lerp(a, b, i / count)) : ts).map((t) => { const q = rows[r], e = 0.01, w = (s) => (s >= 1 ? 0 : q.w(s)), dx = w(Math.min(1, t + e)) - w(Math.max(0, t - e)), dz = (Math.min(1, t + e) - Math.max(0, t - e)) * (q.z1 - q.z0), l = Math.hypot(dx, dz); return [w(t) + (dz / l) * out, q.y(t), Zt(q, t) - (dx / l) * out]; }) };
+    line: (r, count, out = 0, [a, b] = [0, 1]) => (count ? Array.from({ length: count + 1 }, (_, i) => lerp(a, b, i / count)) : ts).map((t) => { const q = rows[r], e = 0.01, w = (s) => (s >= 1 && !blunt ? 0 : q.w(s)), dx = w(Math.min(1, t + e)) - w(Math.max(0, t - e)), dz = (Math.min(1, t + e) - Math.max(0, t - e)) * (q.z1 - q.z0), l = Math.hypot(dx, dz); return [w(t) + (dz / l) * out, q.y(t), Zt(q, t) - (dx / l) * out]; }) };
 }
 /** half = [[x, z]…] from the stern to the bow, mirrored and pulled up from y0 to y1. */
 function prism(half, y0, y1) {
@@ -60,6 +61,8 @@ function prism(half, y0, y1) {
 
 /** A thin sheet through four corners: a window pane, a bent plate. */
 export function pane({ M, claim }, q, t, mat, part) { const n = mul(norm(cross(sub(q[1], q[0]), sub(q[3], q[0]))), t / 2), A = q.map((p) => add(p, n)), B = q.map((p) => sub(p, n)); return claim(M.solid([A, B, ...A.map((_, i) => { const j = (i + 1) % 4; return [A[i], A[j], B[j], B[i]]; })], mat, {}), part); }
+/** `n` numbers from a to b, both ends included: posts of a rail. (`spread` in rail.js keeps half a gap at the ends: windows.) */
+export const posts = (a, b, n) => Array.from({ length: n }, (_, i) => lerp(a, b, i / (n - 1)));
 /** A guard rail along the points at its feet: posts, a hand rail, and wires between. */
 export function guard(k, pts, h, { wires = 1, r = 0.02, mat = 'Rim', part = 'Body', every = 1 } = {}) {
   if (!k.lod.detail) return; const up = (p, f) => [p[0], p[1] + h * f, p[2]]; k.tube(pts.map((p) => up(p, 1)), r, mat, part, 5); if (k.fine) for (let i = 1; i <= wires; i++) k.tube(pts.map((p) => up(p, i / (wires + 1))), r * 0.6, mat, part, 4);
