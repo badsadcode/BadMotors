@@ -401,7 +401,7 @@ export function buildCar(recipe) {
 
   // ---- jobs ----------------------------------------------------------------------------------------------------------------
   const bright = parseInt(d.paint.slice(3, 5), 16) > 150;
-  const colors = { Paint: d.paint, Paint2: d.purpose === 'rally' && bright ? '#b3201c' : '#eceae2', LightBeacon: '#1c48d8' };
+  const colors = { ...(/^(press|rockets)$/.test(d.load) && { Frame: d.paint }), Paint: d.paint, Paint2: d.purpose === 'rally' && bright ? '#b3201c' : '#eceae2', LightBeacon: '#1c48d8' };
   if (d.canvas) colors.Canvas = d.canvas; if (loaded && d.paint2) colors.Paint2 = d.paint2;
   if (d.top === 'canvas') for (const f of M.f) if (f.mat === 'Paint' && ['roof', 'side', 'rear'].includes(f.tag.patch)) f.mat = 'Canvas';
   if (d.stripes === 'twin') { colors.Paint2 = d.stripe ?? (bright ? '#17181a' : '#eceae2'); for (const f of M.f) if (f.mat === 'Paint' && ((['hood', 'roof', 'deck'].includes(f.tag.patch) && f.tag.i === 1) || (['screen', 'rear'].includes(f.tag.patch) && f.tag.i === 1) || (f.tag.patch === 'band' && f.tag.j === 5 && (f.tag.i === 1 || f.tag.i === last - 2)))) f.mat = 'Paint2'; }

@@ -115,7 +115,7 @@ export const OPTIONS = {
   front: { none: 'Plain', ribs: 'Pressed ribs', panel: 'Black panel', tall: 'Tall grille', guard: 'Bar guard' }, visor: { none: 'None', visor: 'Sun visor' },
   tyres: { road: 'Road', mud: 'Mud blocks', tractor: 'Tractor bars' }, shell: { complete: 'Complete', stripped: 'Stripped out' }, armour: { none: 'None', plates: 'Welded plates', cage: 'Outer cage', full: 'Plates and cage' }, ram: { none: 'None', plain: 'Plough', spiked: 'Spiked plough' },
   spikes: { none: 'None', spikes: 'Everywhere' }, blower: { none: 'None', blower: 'Through the hood' }, pipes: { none: 'Under the tail', side: 'Side pipes' }, aerials: { none: 'None', whips: 'Whips with rags' },
-  load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
+  load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
   fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
   current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },
 };
@@ -197,6 +197,7 @@ export function design(recipe) {
   c('charY', d.wheelRadius * 2 + d.archGap + 0.03, Math.min(d.cowlY, d.beltRearY) - 0.08);
   const zR = d.length / 2 - d.frontOverhang - d.wheelbase; c('rearBase', 0.24 - Ra, d.length / 2 + zR - 0.06); // the pillar needs some width of its own
   d.paint = recipe.paint ?? (purpose === 'military' ? '#4b5036' : purpose === 'wasteland' && !T.aged ? DUSTY[(seed || Object.keys(TYPES).indexOf(type)) % DUSTY.length] : (T.paints ?? PAINTS[era])[seed ? Math.floor(rng(seed + 77)() * 6) : T.paints ? 0 : Object.keys(TYPES).indexOf(type) % 6]);
+  if (d.load === 'ladder' && d.topper !== 'beacons') d.topper = 'none'; // a ladder lies there
   if (d.load || d.panelVan) d.top = d.top === 'open' ? 'hard' : d.top; // nothing to take off
   if (d.top === 'open' && /taxi|police|rescue|expedition|rally/.test(purpose)) d.top = 'canvas'; // the kit needs a roof to stand on
   d.purpose = purpose; d.type = type; d.era = era;

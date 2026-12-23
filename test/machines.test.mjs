@@ -44,3 +44,18 @@ test('no plate has a corner that points inwards: its triangles would fold over',
   Mesh.prototype.solid = function (faces, mat, ...rest) { for (const f of faces.slice(0, 2)) { const turns = f.map((p, i) => cross(minus(f[(i + 1) % f.length], p), minus(f[(i + 2) % f.length], f[(i + 1) % f.length]))), big = turns.reduce((m, v) => (dot(v, v) > dot(m, m) ? v : m)); assert.ok(turns.every((v) => dot(v, big) > -1e-6), `${id} ${mat} ${JSON.stringify(f.map((p) => p.map((x) => +x.toFixed(2))))}`); } return solid.call(this, faces, mat, ...rest); };
   try { const r = rng(9); for (const type of machines) for (let i = 0; i < 12; i++) { const set = {}; if (i) for (const [, k] of CONTROLS) if (k in TYPES[type]) { const [lo, hi] = limits(type, k); set[k] = i < 3 ? [lo, hi][i - 1] : lo + (hi - lo) * Math.round(r()); } id = JSON.stringify({ type, set }); make(type, { set }); } } finally { Mesh.prototype.solid = solid; }
 });
+const working = Object.keys(TYPES).filter((t) => ['press', 'ladder', 'rockets'].includes(TYPES[t].own?.load));
+test('working trucks: rams reach on every size, nothing dives into the ground, and it all starts at rest', () => {
+  const r = rng(11); for (const type of working) for (let i = 0; i < 24; i++) {
+    const set = {}; if (i) for (const k of ['length', 'width', 'height', 'wheelbase', 'wheelRadius', 'clearance']) { const [lo, hi] = limits(type, k); set[k] = r() < 0.4 ? (r() < 0.5 ? lo : hi) : lo + (hi - lo) * r(); }
+    const c = make(type, { set, lod: i % 3 }), id = JSON.stringify({ type, set }), moving = c.nodes.filter((n) => n.cycle), beats = moving[0].cycle.length; sound(c, id); assert.ok(c.joints.length >= 2, id); for (const n of moving) { assert.equal(n.cycle.length, beats, n.name); assert.equal(n.cycle[0], 0, n.name); }
+    for (let beat = 0; beat < beats; beat += 0.5) { const m = cycle(c, beat), at = place(c, m); for (const n of c.nodes) { if (n.aim) { const D = gap(at, n); assert.ok(D >= n.length && D < 2 * n.length - 0.03, `${id} ${n.name} at ${beat}: ${D.toFixed(2)} apart, each ${n.length} long`); } if (n.joint) assert.ok(lowest(c, n.name, m) > -0.02, `${id} ${n.name} at ${beat}: ${lowest(c, n.name, m).toFixed(2)}`); } }
+  }
+});
+test('a garbage truck tips its bins over the sill and leaves them standing when the tailgate goes up', () => {
+  const c = make('garbage'), by = Object.fromEntries(c.nodes.map((n) => [n.name, n])), sill = by.Taillight_L.prims.LightTail.pos[1] + by.Taillight_L.pivot[1]; for (const s of 'LR') { assert.deepEqual([by[`Bin_${s}`].joint, by[`Bin_${s}`].cycle, by[`Bin_${s}`].pivot], [by[`Comb_${s}`].joint, by[`Comb_${s}`].cycle, by[`Comb_${s}`].pivot]); const up = place(c, { [`Bin_${s}`]: 9 }), lid = up[`Lid_${s}`]; assert.ok(lid.p[1] > sill + 0.3, `bin mouth at ${lid.p[1]}`); }
+  assert.equal(place(c, { Tailgate: 9 }).Bin_L.p[1], by.Bin_L.pivot[1]); assert.ok(lowest(c, 'Tailgate', { Tailgate: 9 }) > 1.2, 'room to empty it');
+});
+test('a fire ladder rests over the cab, and its tip goes high', () => {
+  const c = make('fireengine'), cab = c.design.height; assert.ok(lowest(c, 'Ladder', {}) > cab + 0.1); const top = place(c, { Ladder: -9, Ladder_2: 99, Ladder_3: 99 }).Ladder_3.p[1]; assert.ok(top > 10, `${top}`);
+});

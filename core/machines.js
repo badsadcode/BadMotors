@@ -10,6 +10,7 @@ import { tube, slab, strut, cargo } from './parts.js';
 import { lamp, spread } from './rail.js';
 import { onto } from './bus.js';
 import { turn } from './joints.js';
+import { tractor, backhoe } from './farm.js'; import { tank, carrier } from './armour.js'; import { motorbike } from './bikes.js';
 import { SIDES, X, Y, beam, plate, pin, ram, fit, crawler, cab, scoop, hoop, spoked, helm, tyre } from './rig.js';
 
 export function buildMachine(recipe, lod) {
@@ -23,6 +24,7 @@ export function buildMachine(recipe, lod) {
 }
 
 const SHAPES = {
+  tractor, backhoe, tank, carrier, motorbike,
   /** Tracked excavator with a backhoe. Built with the bucket resting on the ground; the length slider stretches the boom. */
   excavator(k) {
     const { d, lod, fine } = k, half = d.width / 2, R = d.wheelRadius, wb = d.wheelbase, shoe = Math.min(d.shoe, half * 0.6), clear = Math.min(d.clearance, 2 * R - 0.25); crawler(k, { R, wb, half, shoe, clear });

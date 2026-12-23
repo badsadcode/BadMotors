@@ -19,6 +19,7 @@ export const MATS = {
   Lining: { color: '#a79f8b', metalness: 0, roughness: 0.8 }, // walls of trams and coaches
   Seat: { color: '#6b3a2a', metalness: 0, roughness: 0.7 }, // brown leatherette, the only colour there was
   Frame: { color: '#888888', metalness: 0.2, roughness: 0.45 }, // painted steel that needs no template: lattice, rims. It takes the machine's colour
+  Bin: { color: '#2f4a38', metalness: 0, roughness: 0.7 }, // household green plastic
   LensDead: { color: '#1b1c1c', metalness: 0, roughness: 0.6 }, Plate: { color: '#e9e6da', metalness: 0, roughness: 0.6 },
 };
 

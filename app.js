@@ -18,7 +18,7 @@ const sun = new THREE.DirectionalLight('#fff6e8', 2); sun.position.set(4, 7, 3);
 const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: '#868b88', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
 const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 80), orbit = { yaw: 0.7, pitch: 0.24, dist: 8.2 }, mats = {};
 const VIEWS = { Front: [0.7, 0.24], Side: [Math.PI / 2, 0.06], Rear: [2.45, 0.28], 'Head on': [0, 0.08], Tail: [Math.PI, 0.08], Top: [Math.PI / 2, 1.5] };
-const tall = (c) => (c.vehicle?.joints ? c.bounds.max[1] : c.design.height + (c.lift ?? 0)), middle = (c) => (c?.vehicle?.joints ? (c.bounds.min[2] + c.bounds.max[2]) / 2 : 0); // a machine turns about its tracks, not about its middle
+const tall = (c) => (c.joints ? c.bounds.max[1] : c.design.height + (c.lift ?? 0)), middle = (c) => (c?.joints ? (c.bounds.min[2] + c.bounds.max[2]) / 2 : 0); // a machine turns about its tracks, not about its middle
 const size = (c, { design: d, vehicle } = c) => { const s = Math.max(d.length, tall(c) * 1.7, d.width * 1.4) / 5.3; return vehicle ? s * 1.05 : Math.max(1, s); }; // how much bigger than a car, for camera, sun and fog
 const still = matchMedia('(prefers-reduced-motion:reduce)'); let goal = null; /** Where the camera is heading, the short way round. */
 const flyTo = (yaw, pitch, dist = orbit.dist) => { const turn = Math.PI * 2; goal = { yaw: yaw + Math.round((orbit.yaw - yaw) / turn) * turn, pitch, dist }; if (still.matches) { Object.assign(orbit, goal); goal = null; } draw(); };
@@ -36,7 +36,7 @@ function frame() {
   cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k + middle(car)); cam.position.y = Math.max(0.12 + ground.position.y, cam.position.y); cam.lookAt(0, h, middle(car)); R.render(S, cam);
 }
 function pose() {
-  if (!scene3) return; R.shadowMap.needsUpdate = true; const a = new THREE.Vector3(), arm = car.vehicle?.joints && poseArm(car, cycle(car, beat, work));
+  if (!scene3) return; R.shadowMap.needsUpdate = true; const a = new THREE.Vector3(), arm = car.joints && poseArm(car, cycle(car, beat, work));
   for (const n of car.nodes) {
     const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
     const q = arm?.[n.name]; if (q?.turn !== undefined) o.quaternion.setFromAxisAngle(a.set(...q.axis), q.turn); if (q?.stretch) o.scale.y = q.stretch;
@@ -193,7 +193,7 @@ const seed = el('input', { id: 'seed', type: 'number', min: 0, step: 1, onchange
 function sync(skip) {
   for (const [b, id] of cards) press(b, recipe.type === id);
   for (const [b, k, id] of chips) press(b, recipe[k] === id);
-  const d = car?.design ?? {}, rail = !!TYPES[recipe.type].build; toggles.bend.hidden = !car?.nodes.some((n) => n.bend); toggles.work.hidden = !car?.vehicle?.joints; toggles.work.textContent = d.trolley ? 'Poles' : 'Work'; for (const id of ['p-Era', 'p-Job']) $(id).hidden = rail; // a wagon has neither
+  const d = car?.design ?? {}, rail = !!TYPES[recipe.type].build; toggles.bend.hidden = !car?.nodes.some((n) => n.bend); toggles.work.hidden = !car?.joints; toggles.work.textContent = d.work ?? (d.trolley ? 'Poles' : d.load === 'rockets' ? 'Aim' : 'Work'); for (const id of ['p-Era', 'p-Job']) $(id).hidden = rail; // a wagon has neither
   for (const [k, row, range, num] of rows) { if (k in d && k !== skip) { const [lo, hi] = limits(recipe.type, k); range.min = num.min = lo; range.max = num.max = hi; } row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); range.style.setProperty('--at', `${(100 * (range.value - range.min)) / (range.max - range.min)}%`); }
   for (const [k, , s] of selects) if (k in d) s.value = d[k];
   for (const [id, p] of Object.entries(panels)) { const n = keysOf(id).filter((k) => k in recipe.set && k in d).length; p.count.textContent = n || ''; p.count.title = `${n} changed`; p.reset.hidden = !n; p.reset.textContent = `Reset ${n} ${n === 1 ? 'change' : 'changes'}`; }

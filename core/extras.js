@@ -7,7 +7,7 @@
 import { add, sub, mul, dot, cross, norm, lerp, mix, clamp } from './mesh.js';
 import { tube, cargo } from './parts.js';
 import { bedWidth, bedY, fenders } from './vintage.js';
-import { dumpBody, mixerDrum, crane, behindCab, underBed } from './loads.js';
+import { refuse, fireLadder, rockets } from './bodies.js'; import { dumpBody, mixerDrum, crane, behindCab, underBed } from './loads.js';
 
 export { tube };
 const flip = (p, m) => [p[0] * m, p[1], p[2]];
@@ -36,8 +36,8 @@ export function cargoBed(k) {
   for (const m of [1, -1]) box([m * 0.4, railY, (front + 0.5 + back) / 2], [0.09, 0.18, L + 0.5], 'Underbody');
   for (const z of d.axles > 1 ? [Z.R, middleAxle(d, Z)] : [Z.R]) { box([0, d.wheelRadius, z], [old ? w + 0.1 : w - 0.6, 0.12, 0.12], 'Underbody'); if (fine) box([0, d.wheelRadius, z], [0.32, 0.3, 0.34], 'Underbody', 'Body', { chamfer: 0.09 }); }
   const at = { w, y, h, L, mid, front, back, fine, railY }; if (lod.detail) { underBed(k, at); behindCab(k, at); }
-  const own = { dump: dumpBody, mixer: mixerDrum, crane }[d.load], sided = /planks|canvas|express/.test(d.load);
-  if (own) own(k, box, at);
+  const own = { dump: dumpBody, mixer: mixerDrum, crane, press: refuse, ladder: fireLadder, rockets }[d.load], sided = /planks|canvas|express/.test(d.load);
+  const tail = (own && own(k, box, at)) || {}, lampY = tail.y ?? y - 0.16, lampZ = (tail.z ?? back) - back; // where the lamps go, if the body has its own idea
   const bed = own ? null : node('Bed', 'Body', [0, y, mid], { part: 'bed' }), gate = !sided ? null : node('Trunk', 'Body', [0, y, back + T / 2], { hinge: { axis: [1, 0, 0], max: -2.6 }, part: 'trunk' });
   if (bed) { box([0, y - 0.03, mid], [w, 0.09, L], 'Wood', bed); for (const m of [1, -1]) box([m * (w / 2 - 0.02), y - 0.05, mid], [0.06, 0.13, L + 0.01], 'Trim', bed); }
   if (own) { /* built above */ } else if (d.load === 'box') boxBody(box, d, node, { w, y, L, mid, front, back, fine });
@@ -51,11 +51,11 @@ export function cargoBed(k) {
   if (sided || d.load === 'flat') cargo(k, d.cargo, { w: w - (sided ? T * 2 + 0.02 : 0.02), L: L - (sided ? T * 2 + 0.02 : 0.14), y: y + 0.016, mid: mid - (sided ? 0 : 0.05), h: sided ? h : 0 }, 'Body');
   // lamps, plate and mud flaps hang under the tail
   for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
-    const part = node(`Taillight_${s}`, 'Body', [0, 0, 0], { light: 'tail' }), x = m * (w / 2 - 0.24);
+    const part = node(`Taillight_${s}`, tail.part ?? 'Body', [0, 0, 0], { light: 'tail' }), x = m * (w / 2 - 0.24);
     if (old && lod.detail) { // one small round lamp a side, on a stalk
       const c = (z) => [m * (w / 2 - 0.1), y - 0.17, z]; claim(tube(k, [c(back + 0.06), c(back + 0.01), c(back - 0.035)], [0.022, 0.05, 0.056], 'Paint', fine ? 9 : 6), part); claim(tube(k, [c(back - 0.03), c(back - 0.045), c(back - 0.055)], [0.046, 0.044, 0.026], 'LightTail', fine ? 9 : 6), part); continue;
     }
-    box([x, y - 0.16, back + 0.03], [0.3, 0.13, 0.05], 'Trim', part); box([x + m * 0.05, y - 0.16, back], [0.15, 0.09, 0.03], 'LightTail', part); box([x - m * 0.08, y - 0.16, back], [0.08, 0.09, 0.03], 'LightIndicator', part);
+    box([x, lampY, back + lampZ + 0.03], [0.3, 0.13, 0.05], 'Trim', part); box([x + m * 0.05, lampY, back + lampZ], [0.15, 0.09, 0.03], 'LightTail', part); box([x - m * 0.08, lampY, back + lampZ], [0.08, 0.09, 0.03], 'LightIndicator', part);
     if (lod.detail && !old) box([m * (w / 2 - 0.1 - d.tyreWidth / 2), y - 0.32, Z.R - d.wheelRadius - 0.1], [d.tyreWidth + 0.06, 0.5, 0.015], 'Rubber');
   }
   const bump = node('Bumper_Rear', 'Body', [0, 0, 0]); box([0, railY - 0.02, back + 0.02], [w * 0.55, 0.14, 0.07], 'Trim', bump);

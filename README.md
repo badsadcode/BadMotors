@@ -1,6 +1,6 @@
 # BadMotors
 
-Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 41 characters (muscle car, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane…) × 7 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 3 buses (one bends in the middle, one runs on wires), 6 building machines (excavator, bulldozer, wheel loader, steamroller, crawler crane, forklift) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
+Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 44 characters (muscle car, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane, garbage truck, fire engine…) × 7 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 3 buses (one bends in the middle, one runs on wires), 8 building and farm machines (excavator, bulldozer, wheel loader, steamroller, crawler crane, forklift, backhoe loader, tractor), a battle tank, an eight-wheeled carrier, a motorbike with or without a sidecar and 6 carts. (Working title. Possibly BadChopShop's second engine.)
 
 ```bash
 npm install
@@ -63,6 +63,8 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/shot.js` | A picture of a vehicle without a graphics card |
 | `app/` | The desktop app (`main.mjs`, `preload.cjs`), command line (`cli.mjs`, `batch.mjs`), AI server (`mcp.mjs`) and the folders they share (`home.mjs`). `tools/app.mjs` packs it, `tools/app-ui.mjs` drives it |
 | `core/joints.js` | How machines move: joints, slides, rams, ropes and the working cycle, as plain numbers |
+| `core/farm.js`, `core/armour.js`, `core/bikes.js` | More machines: tractors, armoured vehicles, motorbikes |
+| `core/bodies.js` | Truck bodies that work with joints: refuse press, fire ladder, rocket launcher |
 | `core/rig.js` | What machines are bolted together from: beams, rams, tracks, tyres, cabs, buckets |
 | `core/batch.js`, `app/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
 | `tools/standalone.mjs` | Packs page, three.js and fonts into the offline file. `FILE=dist/BadMotors.html node tools/ui.mjs` checks it with the network cut |
@@ -78,6 +80,7 @@ Metres, +Y up, nose +Z, origin on the ground. Part names follow Baltic Drive's `
 
 Sliding doors have `opens: 'slide'` in `extras.noor` (`axis`, `max` in metres), parts that turn all the way round have `marker: 'spin'` (`axis`): wheelsets, bogies, the mixer's drum, the crane.
 A long bus bends with `marker: 'bend'`: turn each such node by angle × `share`. A trolleybus has `Trolley_L/R` (turn left and right) > `Pole_L/R` (up and down) > `Shoe_L/R` (keep upright), exported with the poles on the wires; at `min` a pole lies in its hook.
+The garbage truck, fire engine and rocket truck use joints too: `Tailgate` > `Press` and `Comb_L/R`, with the bins as separate nodes `Bin_L/R` > `Lid_L/R` (give a bin the same angle as its comb); `Turntable` > `Ladder` > `Ladder_2` > `Ladder_3`, and `Jack_…` down to the ground; `Launcher` > `Rack`. A tank and the carrier have `Turret` > `Gun` > `Barrel` (slides back when it fires), a tractor `Steer_L/R` > front wheel and `Hitch`, a backhoe `Lift` > `Bucket` in front and `Swing` > `Boom` > `Stick` > `Scoop` behind, a motorbike `Fork` on its slanted axis.
 Building machines move at nodes with `marker: 'joint'`: `axis`, `min` and `max` from the exported pose, in radians, or in metres when `slide` is true (forks, a crane's hook). An excavator has `Swing` > `Boom` > `Arm` > `Bucket`, a bulldozer `Blade` and `Ripper`, a loader `Front` (it steers by bending) > `Lift` > `Bucket`, a steamroller `Yoke` > `Roll_Front`, a forklift `Mast` > `Mast_Inner` > `Carriage`, a crane `Swing` > `Boom` > `Hoist` > `Hook`. On the crane, `marker: 'hang'` means keep it upright, and `marker: 'stretch'` means scale the rope along Y until it reaches the node in `at`.
 Rams are `Cylinder_…` and `Rod_…` (the crane's stay ropes are `Stay_…`) with `marker: 'aim'` and `at`, the name of the other half: after every move turn both so they point at each other. `core/joints.js` shows how in a dozen lines. Sprockets and idlers spin; the tracks themselves are rigid.
 Rail vehicles stand on standard gauge with y = 0 at the top of the rail, so wheel flanges reach 3 cm below it. `Bogie_F`/`Bogie_R` turn into curves, `Axle_1`… roll,
@@ -105,6 +108,6 @@ A flat tyre is shaped into the wheel and marked `flat: true` in its `extras.noor
 
 Tried in Godot (Baltic Drive), not in NoorEngine. With extreme sliders a very short car can squeeze its back seat out through the roof. A plain pickup's
 tailgate is a separate part but has no hinge. No road trailers for lorries,
-armoured vehicles, motorbikes or crash damage (dents), and nothing properly round (Beetle, 1950s bubbles): the skin likes a shoulder line. Truck beds are
+crash damage (dents), and nothing properly round (Beetle, 1950s bubbles): the skin likes a shoulder line. Truck beds are
 fixed boxes, so the closed cab is the only part with a lining. Mass figures are guesses from size.
 Rail vehicles, buses, machines and carts have no era or job, and age only in their paint and materials: no parts go missing. Containers, wood and canvas take no lettering. Pulled-off moulded bumpers aren't possible: they're part of the skin. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.

@@ -19,8 +19,8 @@ export const keysOf = (id) => [...ZONES[id].main, ...ZONES[id].more, ...Object.k
 export const offers = (id, design) => id === 'whole' || id === 'paint' || keysOf(id).some((k) => k in design);
 
 const NAMED = [
-  [/^(Wheel|Axle|Bogie|Track|Idler|Sprocket|Roll|Yoke)/, 'wheels'], [/^(Boom|Arm|Bucket|Cylinder|Rod|Blade|Ripper|Lift|Mast|Carriage|Hook|Rope|Stay)/, 'arm'], [/^Kit/, 'waste'], [/^(Headlight|Grille|Bumper_Front|Hood|Engine|Battery)/, 'front'],
-  [/^(Windshield|Window|RearWindow|Seat|Steering|Mirror|Wipers|Desk)/, 'cabin'], [/^(Taillight|Bumper_Rear|Trunk|Dump|Cargo)/, 'rear'], [/^(Door|FuelTank)/, 'sides'],
+  [/^(Wheel|Steer_|Fork|Roller|Axle|Bogie|Track|Idler|Sprocket|Roll|Yoke)/, 'wheels'], [/^(Boom|Arm|Bucket|Cylinder|Rod|Blade|Ripper|Lift|Mast|Carriage|Hook|Rope|Stay|Hitch|Stick|Scoop)/, 'arm'], [/^Kit/, 'waste'], [/^(Headlight|Grille|Bumper_Front|Hood|Engine|Battery)/, 'front'],
+  [/^(Windshield|Window|RearWindow|Seat|Steering|Mirror|Wipers|Desk)/, 'cabin'], [/^(Taillight|Bumper_Rear|Trunk|Dump|Cargo|Bed|Tailgate|Press|Bin|Lid|Comb|Ladder|Turntable|Launcher|Rack)/, 'rear'], [/^(Door|FuelTank)/, 'sides'],
 ];
 /** Which zone was pointed at? Named parts say so themselves; the body goes by where it was hit: `along` runs from 0 at the tail to 1 at the nose, `y` is measured without the lift. */
 export function zoneOf(part, { along, y }, design) {

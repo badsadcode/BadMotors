@@ -10,7 +10,7 @@ export function vehicleData(car) {
   const d = car.design, volume = d.length * d.width * d.height, mass = Math.round((volume * 108 + 60) * ({ van: 0.82, pickup: 0.95, suv: 1.08, offroader: 1.12 }[d.kind] ?? 1) * (d.axles > 1 ? 0.95 : 1) / 10) * 10;
   const all = ['suv', 'offroader'].includes(d.kind) || d.axles > 1, driven = d.drive ?? (all ? 'all' : (/90|2000|modern/.test(d.era) ? !['pickup', 'offroader'].includes(d.kind) : ['hatchback', 'city'].includes(d.kind)) ? 'front' : 'rear'), front = driven === 'front';
   const zF = d.length / 2 - d.frontOverhang, up = car.lift ?? 0, wide = Math.max(d.width, ...car.nodes.filter((n) => n.wheel).map((n) => Math.abs(n.pivot[0]) * 2 + n.wheel.width));
-  return { v: 1, class: d.type, era: d.era, purpose: d.purpose, mass, center_of_mass: [0, +(d.clearance + up * 0.8 + d.height * 0.2).toFixed(3), +(zF - d.wheelbase * (d.engineAt === 'rear' ? 0.58 : front ? 0.42 : 0.47)).toFixed(3)], drive: driven, wheelbase: +d.wheelbase.toFixed(3), size: [up ? wide : d.width, d.height + up, d.length].map((x) => +x.toFixed(3)), note: 'mass and centre of mass are estimates from size; tune per game' };
+  return { v: 1, class: d.type, era: d.era, purpose: d.purpose, mass, center_of_mass: [0, +(d.clearance + up * 0.8 + d.height * 0.2).toFixed(3), +(zF - d.wheelbase * (d.engineAt === 'rear' ? 0.58 : front ? 0.42 : 0.47)).toFixed(3)], drive: driven, ...(car.joints && { joints: car.joints }), wheelbase: +d.wheelbase.toFixed(3), size: [up ? wide : d.width, d.height + up, d.length].map((x) => +x.toFixed(3)), note: 'mass and centre of mass are estimates from size; tune per game' };
 }
 
 export function toGLB(car, name = `${car.design.type}_${car.design.era}_${car.recipe.seed ?? 0}`) {
