@@ -100,10 +100,11 @@ Then the 1950s: an era and nine characters (`fincruiser` to `roundvan`), with `f
 Big rigs: six characters (`longnose` to `eurorig`). A tractor is a truck with `load: 'fifth'`; `trailer` hitches one up, and `semi()` in trailers.js draws the same trailer standing alone or hanging on the node `Trailer`. A hitched one takes the tractor's second colour, moves nothing but its doors and ramps, and leaves out small parts to stay in the car budget. `lorryWheel()` is a cheap wheel with one or two tyres; tractors use it while `rim` is `steel`. Seats in all cab-overs used to stick out through the back wall; `dash` in car.js now moves the workplace forward.
 Watch out: on cab-overs a high `charY` with a low `clearance` folds the flank above the front wheel (`test/folds.test.mjs`). A lathe with an odd number of corners stands on a flat side: `half()` turns it.
 Trailers: seven semi-trailers and four for cars (data in fleet.js, drawn through machines.js). Simplified: the tipper's ram sits under the belly, the car carrier's upper deck doesn't tilt, a full rig turns at the kingpin only.
+Towing: `tow` on every car and light pickup (types up to 5.5 m; `design()` drops it on lorries). `hitch()` in towing.js runs last: it finds the tail, puts `TowBall` 13 cm behind it at 0.43 m, draws the trailer on a mesh of its own and moves it over as the node `Trailer` plus parts ending in `_T`. The car itself stays as it was, only its paint template grows (`fitSheet`; `low` is for lifted cars, whose trailer lies below their own ground). Signs and stripes skip towed parts. The trailer comes on top of the car's own triangle budget: under 3400, 1850 and 950.
 
 ## Open ideas, none approved
 
-Interiors coloured by era, a train builder, a tow ball on ordinary cars, a shorter list of sliders up front, properly round cars. Known gaps are under "Not done" in the README.
+Interiors coloured by era, a train builder, a shorter list of sliders up front, properly round cars. Known gaps are under "Not done" in the README.
 
 ## Elsewhere
 

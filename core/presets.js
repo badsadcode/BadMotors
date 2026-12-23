@@ -26,7 +26,7 @@ const base = {
   mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
   hood: 'none', cowl: 'none', scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
   // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
-  wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none', spear: 'none', skirts: 'none',
+  wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none', spear: 'none', skirts: 'none', tow: 'none',
   // wasteland.js
   lift: 0, oversize: 1, tyres: 'road', shell: 'complete', armour: 'none', ram: 'none', spikes: 'none', blower: 'none', pipes: 'none', aerials: 'none',
 };
@@ -129,6 +129,7 @@ export const OPTIONS = {
   spikes: { none: 'None', spikes: 'Everywhere' }, blower: { none: 'None', blower: 'Through the hood' }, pipes: { none: 'Under the tail', side: 'Side pipes' }, aerials: { none: 'None', whips: 'Whips with rags' },
   load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher', fifth: 'Truck tractor' }, trailer: { none: 'None', box: 'Box', curtain: 'Curtain sides', flat: 'Flatbed', tank: 'Tank', dump: 'Tipper', low: 'Low loader', cars: 'Car carrier' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
   fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
+  tow: { none: 'Nothing', ball: 'Tow ball only', trailer: 'Small trailer', caravan: 'Caravan', boat: 'Boat', hauler: 'Car trailer' },
   current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },
 };
 
@@ -222,6 +223,7 @@ export function design(recipe) {
   d.paint = recipe.paint ?? (purpose === 'military' ? '#4b5036' : purpose === 'wasteland' && !T.aged ? DUSTY[(seed || Object.keys(TYPES).indexOf(type)) % DUSTY.length] : (T.paints ?? PAINTS[era])[seed ? Math.floor(rng(seed + 77)() * 6) : T.paints ? 0 : Object.keys(TYPES).indexOf(type) % 6]);
   if (d.load === 'ladder' && d.topper !== 'beacons') d.topper = 'none'; // a ladder lies there
   if (d.load || d.fender || d.wings || d.cab) for (const k of ['fin', 'spear', 'skirts']) delete d[k]; else if (d.shortDeck) delete d.fin; else d.fin = Math.min(0.36, Math.max(0, d.fin)); // nowhere to put them
+  if (d.load === 'fifth' || (d.load && T.length > 5.5)) delete d.tow; // lorries have their own trailers
   if (d.load || d.panelVan) d.top = d.top === 'open' ? 'hard' : d.top; // nothing to take off
   if (d.top === 'open' && /taxi|police|rescue|expedition|rally/.test(purpose)) d.top = 'canvas'; // the kit needs a roof to stand on
   d.purpose = purpose; d.type = type; d.era = era;

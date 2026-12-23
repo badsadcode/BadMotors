@@ -2,16 +2,16 @@
 import { dot, sub, len } from './mesh.js';
 
 /** The size of the flat template in metres, and what lies in its middle. Machines bring their own: an arm sticks out at the front and over the roof. */
-export const sheet = (d) => ({ L: (d.sheet?.L ?? d.length) + 0.3, W: (d.sheet?.W ?? d.width) + 0.3, H: (d.sheet?.H ?? d.height) + 0.1, mid: d.sheet?.mid ?? 0 });
+export const sheet = (d) => ({ L: (d.sheet?.L ?? d.length) + 0.3, W: (d.sheet?.W ?? d.width) + 0.3, H: (d.sheet?.H ?? d.height) + 0.1, mid: d.sheet?.mid ?? 0, low: d.sheet?.low ?? 0 });
 /** A template that covers what is painted, wherever it sticks out. */
 export function fitSheet(M, d) {
-  const at = (a) => { let lo = Infinity, hi = -Infinity; for (const f of M.f) if (/^Paint/.test(f.mat)) for (const v of f.v) { lo = Math.min(lo, M.p[v][a]); hi = Math.max(hi, M.p[v][a]); } return [lo, hi]; }, [z0, z1] = at(2); d.sheet = { L: z1 - z0, W: 2 * Math.max(...at(0).map(Math.abs)), H: at(1)[1], mid: (z0 + z1) / 2 };
+  const at = (a) => { let lo = Infinity, hi = -Infinity; for (const f of M.f) if (/^Paint/.test(f.mat)) for (const v of f.v) { lo = Math.min(lo, M.p[v][a]); hi = Math.max(hi, M.p[v][a]); } return [lo, hi]; }, [z0, z1] = at(2), low = Math.min(0, at(1)[0]); d.sheet = { L: z1 - z0, W: 2 * Math.max(...at(0).map(Math.abs)), H: at(1)[1] - low, mid: (z0 + z1) / 2, low };
 }
 /** Where a face lands on the flat template, and how each of its points maps there. Hidden faces share a narrow strip, so no sign shows up inside a truck bed. */
 function layout(M, f, d) {
-  const { L, W, H, mid } = sheet(d), fn = M.flat(f), left = f.tag.side ? f.tag.side > 0 : fn[0] > 0;
+  const { L, W, H, mid, low } = sheet(d), fn = M.flat(f), left = f.tag.side ? f.tag.side > 0 : fn[0] > 0;
   const chart = f.tag.chart && f.tag.chart !== 'under' && f.tag.chart !== 'other' ? f.tag.chart : Math.abs(fn[0]) > 0.7 ? 'side' : Math.abs(fn[1]) > 0.6 ? 'top' : fn[2] > 0 ? 'front' : 'rear';
-  return { fn, chart: chart === 'side' ? (left ? 'left' : 'right') : chart, uv: ([px, py, pz], hidden) => { const z = (pz - mid) / L + 0.5, y = py / H, x = px / W + 0.5; if (hidden) return [chart === 'side' || chart === 'top' ? z : x, 0.627 + y * 0.016]; return chart === 'side' ? (left ? [1 - z, 0.02 + y * 0.29] : [z, 0.33 + y * 0.29]) : chart === 'top' ? [z * 0.72, 0.65 + x * 0.34] : chart === 'front' ? [0.74 + x * 0.25, 0.83 + y * 0.16] : [0.74 + (1 - x) * 0.25, 0.65 + y * 0.16]; } };
+  return { fn, chart: chart === 'side' ? (left ? 'left' : 'right') : chart, uv: ([px, py, pz], hidden) => { const z = (pz - mid) / L + 0.5, y = (py - low) / H, x = px / W + 0.5; if (hidden) return [chart === 'side' || chart === 'top' ? z : x, 0.627 + y * 0.016]; return chart === 'side' ? (left ? [1 - z, 0.02 + y * 0.29] : [z, 0.33 + y * 0.29]) : chart === 'top' ? [z * 0.72, 0.65 + x * 0.34] : chart === 'front' ? [0.74 + x * 0.25, 0.83 + y * 0.16] : [0.74 + (1 - x) * 0.25, 0.65 + y * 0.16]; } };
 }
 /** Painted faces that lie behind other painted faces of the same view. */
 function behind(M, d, lays) {
@@ -22,7 +22,7 @@ function behind(M, d, lays) {
   for (const [f, u, v, z] of list) if (near[Math.floor(v) * N + Math.floor(u)] > z + 0.06) out.add(f); return out;
 }
 
-export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, openEdges = 0, lift = 0 }) {
+export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, coupling, openEdges = 0, lift = 0 }) {
   const lays = new Map(), back = behind(M, d, lays), byPart = new Map(); for (const f of M.f) { const k = f.part ?? 'Body'; if (!byPart.has(k)) byPart.set(k, []); byPart.get(k).push(f); }
   const box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }, out = []; let tris = 0;
   const holds = new Set(); for (const n of nodes.values()) if (byPart.has(n.name)) for (let q = n; q; q = nodes.get(q.parent)) holds.add(q.name); // a node stays for its children's sake
@@ -35,7 +35,7 @@ export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, openEd
   const orphan = [...byPart.keys()].filter((k) => !nodes.has(k)); if (orphan.length) throw new Error('Faces without a node: ' + orphan);
   if (lift) { for (const n of out) n.pivot = [n.pivot[0], n.pivot[1] + lift, n.pivot[2]]; box.min[1] += lift; box.max[1] += lift; } // everything was built as if it stood on its own wheels: the pivots do the lifting
   const joints = vehicle?.joints ?? out.filter((n) => n.joint).map((n) => n.name);
-  return { design: d, vehicle, joints: joints.length ? joints : undefined, recipe, odd, lift, colors, nodes: out, bounds: box, hull: hull?.() ?? boxHull(box), stats: { tris, nodes: out.length, openEdges } };
+  return { design: d, vehicle, joints: joints.length ? joints : undefined, recipe, odd, coupling, lift, colors, nodes: out, bounds: box, hull: hull?.() ?? boxHull(box), stats: { tris, nodes: out.length, openEdges } };
 }
 
 const boxHull = ({ min, max }) => { const pos = []; for (const y of [Math.max(0, min[1]), max[1]]) for (const [x, z] of [[min[0], max[2]], [max[0], max[2]], [max[0], min[2]], [min[0], min[2]]]) pos.push(x, y, z); return { pos: new Float32Array(pos), idx: new Uint16Array([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7]) }; };

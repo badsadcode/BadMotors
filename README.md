@@ -54,7 +54,8 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/loads.js`, `core/parts.js` | Truck gear (tipping body, drum, crane, fuel tanks, stacks, lockers) and what anything can carry (gravel, sand, coal, logs, crates, barrels, hay, containers) |
 | `core/rigs.js`, `core/trailers.js` | Truck tractors (`load: 'fifth'`: coupling plate, sleeper, chrome, a hitched trailer) and the semi-trailers they pull |
 | `core/hitched.js` | What an ordinary car pulls: small trailer, caravan, boat, car trailer |
-| `core/fleet.js` | Rail vehicles, buses, machines, trailers and carts as data. **Add one here**, with a drawing in the next four files (trailers: the two rows above) |
+| `core/towing.js` | The tow ball on ordinary cars, and a small trailer, caravan, boat or car trailer hitched to it |
+| `core/fleet.js` | Rail vehicles, buses, machines, trailers and carts as data. **Add one here**, with a drawing in the next four files (trailers: the rows above) |
 | `core/rail.js`, `core/bus.js`, `core/machines.js`, `core/carts.js` | How they're built. `core/shell.js` makes the bodies: one skin from a cross-section and a row of bays, windows and doors cut out, lined with its own inside |
 | `core/pack.js` | Mesh to nodes, buffers, UVs and hull, for every vehicle |
 | `core/mesh.js` | Welded mesh, creased normals, inset, cut, sweep, lathe |
@@ -92,7 +93,7 @@ The others follow the same names. Wheels that fold away are joints, `Gear_N` and
 The cargo plane and the heavy-lift helicopter have a hold for cars. `Ramp` is a door that opens down to the ground, and `vehicle.hold` gives the floor's height, the clear width and height, and where the hold begins and ends (z, metres). Aircraft with a tail wheel are exported standing on it, nose up, with every axis turned to match.
 Building machines move at nodes with `marker: 'joint'`: `axis`, `min` and `max` from the exported pose, in radians, or in metres when `slide` is true (forks, a crane's hook). An excavator has `Swing` > `Boom` > `Arm` > `Bucket`, a bulldozer `Blade` and `Ripper`, a loader `Front` (it steers by bending) > `Lift` > `Bucket`, a steamroller `Yoke` > `Roll_Front`, a forklift `Mast` > `Mast_Inner` > `Carriage`, a crane `Swing` > `Boom` > `Hoist` > `Hook`. On the crane, `marker: 'hang'` means keep it upright, and `marker: 'stretch'` means scale the rope along Y until it reaches the node in `at`.
 Rams are `Cylinder_…` and `Rod_…` (the crane's stay ropes are `Stay_…`) with `marker: 'aim'` and `at`, the name of the other half: after every move turn both so they point at each other. `core/joints.js` shows how in a dozen lines. Sprockets and idlers spin; the tracks themselves are rigid.
-A lorry with a trailer bends the same way at its node `Trailer`, on the kingpin. Couplings have `marker: 'coupling'` and `couples`: `fifth wheel` on a tractor, `kingpin` on a semi-trailer, `ball` on what a car pulls; put one node's origin on the other's to hitch up. `vehicle.coupling` repeats the trailer's point. Kingpins sit 1.16 m up (a little more on big wheels), balls 0.43 m. Landing legs (`Leg_L/R`) and jockey wheels are separate parts, to lift or hide on the move. `vehicle.hold` on the low loader, car carrier and car trailer says where a car may stand.
+A lorry with a trailer bends the same way at its node `Trailer`, on the kingpin. So does a car with `tow` set, on its `TowBall`; `tow: 'ball'` gives the ball alone. Everything on a towed trailer has `_T` behind its name (`Wheel_RL_T`), its wheels carry the same data as the car's, and `vehicle.coupling` is the ball's place. Mass and hull are the car's alone. Couplings have `marker: 'coupling'` and `couples`: `fifth wheel` on a tractor, `kingpin` on a semi-trailer, `tow ball` on a car with the `tow` option, `ball` on what it pulls; put one node's origin on the other's to hitch up. `vehicle.coupling` repeats the trailer's point. Kingpins sit 1.16 m up (a little more on big wheels), balls 0.43 m. Landing legs (`Leg_L/R`) and jockey wheels are separate parts, to lift or hide on the move. `vehicle.hold` on the low loader, car carrier and car trailer says where a car may stand.
 Rail vehicles stand on standard gauge with y = 0 at the top of the rail, so wheel flanges reach 3 cm below it. `Bogie_F`/`Bogie_R` turn into curves, `Axle_1`… roll,
 and the origins of `Coupler_F`/`Coupler_R` are where the neighbour's coupler goes. The track in the preview isn't exported.
 
@@ -117,7 +118,7 @@ A flat tyre is shaped into the wheel and marked `flat: true` in its `extras.noor
 ## Not done
 
 Tried in Godot (Baltic Drive), not in NoorEngine. With extreme sliders a very short car can squeeze its back seat out through the roof. A plain pickup's
-tailgate is a separate part but has no hinge. Cars have no tow ball,
+tailgate is a separate part but has no hinge. A towed boat's outboard doesn't tilt. There is no
 crash damage (dents), and nothing properly round (Beetle, 1950s bubbles): the skin likes a shoulder line. Truck beds are
 fixed boxes, so the closed cab is the only part with a lining. Mass figures are guesses from size.
 Rail vehicles, buses, machines and carts have no era or job, and age only in their paint and materials: no parts go missing. Containers, wood and canvas take no lettering. Pulled-off moulded bumpers aren't possible: they're part of the skin. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.

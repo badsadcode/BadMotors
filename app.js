@@ -18,8 +18,9 @@ const sun = new THREE.DirectionalLight('#fff6e8', 2); sun.position.set(4, 7, 3);
 const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: '#868b88', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
 const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 80), orbit = { yaw: 0.7, pitch: 0.24, dist: 8.2 }, mats = {};
 const VIEWS = { Front: [0.7, 0.24], Side: [Math.PI / 2, 0.06], Rear: [2.45, 0.28], 'Head on': [0, 0.08], Tail: [Math.PI, 0.08], Top: [Math.PI / 2, 1.5] };
-const tall = (c) => (c.joints ? c.bounds.max[1] : c.design.height + (c.lift ?? 0)), middle = (c) => (c?.joints ? (c.bounds.min[2] + c.bounds.max[2]) / 2 : 0); // a machine turns about its tracks, not about its middle
-const size = (c, { design: d, vehicle } = c) => { const s = Math.max(d.length, tall(c) * 1.7, d.width * 1.4) / 5.3; return vehicle ? s * 1.05 : Math.max(1, s); }; // how much bigger than a car, for camera, sun and fog
+const pulls = (c) => !c?.vehicle && c?.nodes.some((n) => n.name === 'Trailer'), long = (c) => (pulls(c) ? c.bounds.max[2] - c.bounds.min[2] : c.design.length);
+const tall = (c) => (c.joints || pulls(c) ? c.bounds.max[1] : c.design.height + (c.lift ?? 0)), middle = (c) => (c?.joints || pulls(c) ? (c.bounds.min[2] + c.bounds.max[2]) / 2 : 0); // a machine turns about its tracks, not about its middle
+const size = (c, { design: d, vehicle } = c) => { const s = Math.max(long(c), tall(c) * 1.7, d.width * 1.4) / 5.3; return vehicle ? s * 1.05 : Math.max(1, s); }; // how much bigger than a car, for camera, sun and fog
 const still = matchMedia('(prefers-reduced-motion:reduce)'); let goal = null; /** Where the camera is heading, the short way round. */
 const flyTo = (yaw, pitch, dist = orbit.dist) => { const turn = Math.PI * 2; goal = { yaw: yaw + Math.round((orbit.yaw - yaw) / turn) * turn, pitch, dist }; if (still.matches) { Object.assign(orbit, goal); goal = null; } draw(); };
 let queued = false; const draw = () => { if (!queued) { queued = true; requestAnimationFrame(frame); } };
@@ -54,7 +55,7 @@ let pinch = 0, tap = null, looking = null;
 /** What lies under the pointer, as a zone of the settings. */
 const ray = new THREE.Raycaster(), under = ({ clientX, clientY }) => {
   if (!scene3) return null; const b = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((clientX - b.left) / b.width) * 2 - 1, 1 - ((clientY - b.top) / b.height) * 2), cam);
-  const hit = ray.intersectObject(scene3.root, true).find((h) => h.object.isMesh), { min, max } = car.bounds; return hit ? zoneOf(hit.object.parent.name, { along: (hit.point.z - min[2]) / (max[2] - min[2]), y: hit.point.y - (car.lift ?? 0) }, car.design) : null;
+  const hit = ray.intersectObject(scene3.root, true).find((h) => h.object.isMesh), half = car.design.length / 2, [z0, z1] = pulls(car) ? [-half, half] : [car.bounds.min[2], car.bounds.max[2]]; return hit ? zoneOf(hit.object.parent.name, { along: (hit.point.z - z0) / (z1 - z0), y: hit.point.y - (car.lift ?? 0) }, car.design) : null;
 };
 /** The name of a part beside the mouse, looked up once per frame at most. */
 const label = (e) => { if (!looking) requestAnimationFrame(() => { const at = looking; looking = null; if (!at || fingers.size) return; const z = under(at), b = canvas.getBoundingClientRect(); $('tag').hidden = !z; canvas.classList.toggle('over', !!z); if (z) { $('tag').textContent = ZONES[z].label; $('tag').style.translate = `${Math.min(at.clientX - b.left + 14, b.width - 90)}px ${at.clientY - b.top + 14}px`; } }); looking = e; };
@@ -94,7 +95,7 @@ function build(paint = 1) {
   try { car = buildCar({ ...recipe, lod: +$('lod').value }); } catch (e) { console.error(e); say('This combination could not be built: ' + e.message); return; }
   if (scene3) { S.remove(scene3.root); scene3.root.traverse((o) => { o.geometry?.dispose(); if (o.isLineSegments) o.material.dispose(); }); }
   repaint(paint); lights(); scene3 = toScene(car, mats); S.add(scene3.root); if (show.wire) wires(); pose(); setting();
-  const d = car.design; $('name').textContent = `${TYPES[recipe.type].label}${TYPES[recipe.type].build ? '' : ', ' + ERAS[recipe.era].label}`; $('stats').textContent = `${car.stats.tris.toLocaleString('en')} triangles, ${car.stats.nodes} parts, ${d.length.toFixed(2)} × ${d.width.toFixed(2)} × ${tall(car).toFixed(2)} m`; draw();
+  const d = car.design; $('name').textContent = `${TYPES[recipe.type].label}${TYPES[recipe.type].build ? '' : ', ' + ERAS[recipe.era].label}`; $('stats').textContent = `${car.stats.tris.toLocaleString('en')} triangles, ${car.stats.nodes} parts, ${long(car).toFixed(2)} × ${d.width.toFixed(2)} × ${tall(car).toFixed(2)} m`; draw();
 }
 function setting() { // light, fog and ground follow the size; rail vehicles get a bit of track
   R.shadowMap.needsUpdate = true;
@@ -212,7 +213,7 @@ const toggles = {}; for (const [k, name] of Object.entries({ open: 'Doors', bend
 const drops = Object.entries({ auto: 'Automatic', workshop: 'Workshop', desert: 'Desert', night: 'Night' }).map(([k, name]) => { const b = press(el('button', { title: name + ' backdrop', onclick: () => { scenery = k; keep('backdrop', k); drops.forEach((x) => press(x, x === b)); backdrop(); draw(); } }), k === scenery); b.setAttribute('aria-label', name + ' backdrop'); b.style.background = BACK[k]?.[0] ?? `linear-gradient(90deg, ${BACK.workshop[0]} 50%, ${BACK.desert[0]} 50%)`; return b; }); $('backdrops').append(...drops); $('hint').hidden = !!recall('clicked');
 
 // ---- keyboard -------------------------------------------------------------------------------------------------
-const KEYS = { r: ['R', 'Surprise me', () => $('dice').click()], v: ['V', 'Next variation', () => $('next').click()], d: ['D', 'Open doors', () => toggles.open.click()], b: ['B', 'Bend a long bus or a lorry with a trailer', () => toggles.bend.hidden || toggles.bend.click()], k: ['K', 'Put a machine to work, or its poles on their hooks', () => toggles.work.hidden || toggles.work.click()], x: ['X', 'Pull apart', () => toggles.parts.click()], w: ['W', 'Wireframe', () => toggles.wire.click()], l: ['L', 'Lights', () => toggles.lights.click()], t: ['T', 'Turntable', () => toggles.turn.click()], p: ['P', 'Save a picture', () => $('shoot').click()], '/': ['/', 'Search vehicles', () => { left('t-types'); $('find').select(); }], '?': ['?', 'This list', () => $('d-help').showModal()] };
+const KEYS = { r: ['R', 'Surprise me', () => $('dice').click()], v: ['V', 'Next variation', () => $('next').click()], d: ['D', 'Open doors', () => toggles.open.click()], b: ['B', 'Bend a long bus or anything with a trailer', () => toggles.bend.hidden || toggles.bend.click()], k: ['K', 'Put a machine to work, or its poles on their hooks', () => toggles.work.hidden || toggles.work.click()], x: ['X', 'Pull apart', () => toggles.parts.click()], w: ['W', 'Wireframe', () => toggles.wire.click()], l: ['L', 'Lights', () => toggles.lights.click()], t: ['T', 'Turntable', () => toggles.turn.click()], p: ['P', 'Save a picture', () => $('shoot').click()], '/': ['/', 'Search vehicles', () => { left('t-types'); $('find').select(); }], '?': ['?', 'This list', () => $('d-help').showModal()] };
 $('keys').append(...[['Ctrl+Z / Ctrl+Y', 'Undo, redo'], ['Ctrl+S', 'Save to the garage'], ['Ctrl+E', 'Export'], ['C', 'Hold to compare'], ['1 to 6', 'Camera'], ...Object.values(KEYS)].flatMap(([k, t]) => [el('dt', { textContent: k }), el('dd', { textContent: t })]));
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; const key = e.key.toLowerCase(), typing = /TEXTAREA|SELECT/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && !/range|checkbox|color/.test(e.target.type));

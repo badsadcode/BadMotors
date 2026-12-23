@@ -5,7 +5,7 @@
 import { hood } from './hood.js'; import { add, sub, mul, dot, cross, norm, lerp, mix, clamp, len } from './mesh.js';
 import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
-import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import * as prewar from './prewar.js'; import * as fifties from './fifties.js'; import { lorryWheel } from './trailers.js';
+import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import * as prewar from './prewar.js'; import * as fifties from './fifties.js'; import { lorryWheel } from './trailers.js'; import { hitch } from './towing.js';
 import { finish, fitSheet } from './pack.js';
 import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js'; import { buildMachine } from './machines.js';
 
@@ -475,11 +475,12 @@ export function buildCar(recipe) {
   waste.kit(k, nodes); if (d.shell === 'stripped') waste.strip(k);
 
   batter({ M, nodes, d, lod }, hit, d.lift);
-  if (d.load === 'fifth') fitSheet(M, d); // a sleeper is taller than the cab, a trailer much longer
+  const coupling = d.tow && d.tow !== 'none' ? hitch({ ...k, nodes }, colors, S.floorY) : undefined;
+  if (d.load === 'fifth' || (coupling && d.tow !== 'ball')) fitSheet(M, d); // a sleeper is taller than the cab, a trailer much longer
   if (!lod.open) for (const f of M.f) if (f.mat === 'Glass') f.mat = 'GlassDark'; // nothing behind it on the far LODs
 
   // ---- hand over ----------------------------------------------------------------------------------------------------------------
-  return finish({ M, nodes, d, recipe, colors, odd: hit.odd, lift: d.lift, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last });
+  return finish({ M, nodes, d, recipe, colors, odd: hit.odd, coupling, lift: d.lift, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last });
 }
 
 /** A 12-corner convex shape for physics. */

@@ -3,7 +3,7 @@
  * rust and dirt are worked out from that. So rust starts at arches, sills and panel edges, and runs across the seams of the layout.
  * Nothing to paint and nothing worn -> no texture at all.
  */
-import { sheet } from './pack.js'; import { markings, schemeOf } from './livery.js';
+import { sheet } from './pack.js'; import { markings, schemeOf } from './livery.js'; import { isTowed } from './towing.js';
 const MARKS = ['Paint', 'Paint2'], hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hash = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); x -= X; y -= Y; z -= Z; x *= x * (3 - 2 * x); y *= y * (3 - 2 * y); z *= z * (3 - 2 * z);
@@ -16,7 +16,7 @@ export const painted = (car) => car.design.condition < 100 || car.design.dirt > 
 /** { Paint: { w, h, rgb, orm }, … } or null. orm: red = clear coat, green = roughness, blue = metal. `scale` 0.5 while a slider moves. */
 export function skin(car, scale = 1) {
   if (!painted(car)) return null;
-  const d = car.design, lift = car.lift ?? 0, lod = car.recipe.lod ?? 0, q = scale / 2 ** lod, W = Math.round((d.length > 8.5 ? 2048 : 1024) * q), H = Math.round(1024 * q), N = W * H, wear = 1 - (d.condition ?? 100) / 100, dirt = (d.dirt ?? 0) / 100;
+  const d = car.design, lift = car.lift ?? 0, lod = car.recipe.lod ?? 0, q = scale / 2 ** lod, W = Math.round((Math.max(d.length, car.vehicle ? 0 : sheet(d).L - 0.3) > 8.5 ? 2048 : 1024) * q), H = Math.round(1024 * q), N = W * H, wear = 1 - (d.condition ?? 100) / 100, dirt = (d.dirt ?? 0) / 100;
   // ---- where every texel is ---------------------------------------------------------------------------------------------
   const near = new Float32Array(N).fill(-Infinity), front = new Uint8Array(N), whose = new Uint8Array(N), layer = MARKS.map(() => null), parts = car.nodes.map((n) => n.name);
   car.nodes.forEach((n, ni) => { if (/^(Wheel|Axle|Kit_(Cage|Ram|Spikes|Aerials|ScreenGuard|Pipes)|Bogie|Coupler|Seat|Engine|Battery|SteeringW)/.test(n.name)) return; for (const [mat, g] of Object.entries(n.prims)) {
@@ -34,13 +34,13 @@ export function skin(car, scale = 1) {
     }
   } });
   // ---- free metal for signs -----------------------------------------------------------------------------------------------
-  const { L: LL, W: WW, H: HH, mid: z0 } = sheet(d);
-  const uv = { side: (a, b) => [0.5 - (a - z0) / LL, 0.98 - (b / HH) * 0.29], front: (a, b) => [0.74 + (a / WW + 0.5) * 0.25, 0.17 - (b / HH) * 0.16], rear: (a, b) => [0.74 + (0.5 - a / WW) * 0.25, 0.35 - (b / HH) * 0.16] };
+  const { L: LL, W: WW, H: HH, mid: z0, low: y0 } = sheet(d), towed = car.coupling ? parts.map(isTowed) : []; // the car's signs stay on the car
+  const uv = { side: (a, b) => [0.5 - (a - z0) / LL, 0.98 - ((b - y0) / HH) * 0.29], front: (a, b) => [0.74 + (a / WW + 0.5) * 0.25, 0.17 - ((b - y0) / HH) * 0.16], rear: (a, b) => [0.74 + (0.5 - a / WW) * 0.25, 0.35 - ((b - y0) / HH) * 0.16] };
   /** Smooth metal first; ribbed wagon sides would leave next to nothing, so there a sign may run over the ribs. */
   const find = (chart, aspect, max, o = {}) => { const q = spot(chart, aspect, max, o, 0.035); if (!car.vehicle || q?.h > max * 0.6) return q; const r = spot(chart, aspect, max, o, 0.085); return r && (!q || r.h > q.h * 1.4) ? r : q; };
   function spot(chart, aspect, max, { clear, bias = 0, whole = false, range, mid = d.height * 0.5 }, step) {
     const C = 0.04, side = chart === 'side', a0 = side ? z0 - LL / 2 : -WW / 2, na = Math.floor((side ? LL : WW) / C), nb = Math.floor(HH / C), bad = new Uint8Array(na * nb), depth = new Float32Array(na * nb), part = new Uint8Array(na * nb), coat = new Uint8Array(na * nb);
-    for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const b = (j + 0.5) * C, k = j * na + i; if (clear && b > clear[0] && b < clear[1]) bad[k] = 1; if (side && car.joints && car.nodes.some((n) => n.wheel && Math.hypot(a0 + (i + 0.5) * C - n.pivot[2], b - n.pivot[1]) < n.wheel.radius + 0.17)) bad[k] = 1; if (range && (a0 + i * C < range[0] || a0 + (i + 1) * C > range[1])) bad[k] = 1; for (const o of [-0.35, 0, 0.35]) { const [u, v] = uv[chart](a0 + (i + 0.5) * C, b + o * C), t = Math.min(H - 1, Math.floor(v * H)) * W + Math.min(W - 1, Math.max(0, Math.floor(u * W))); depth[k] = near[t]; part[k] = whose[t]; coat[k] = front[t]; if (front[t] < 2) bad[k] = 2; } }
+    for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const b = (j + 0.5) * C, k = j * na + i; if (clear && b > clear[0] && b < clear[1]) bad[k] = 1; if (side && car.joints && car.nodes.some((n) => n.wheel && Math.hypot(a0 + (i + 0.5) * C - n.pivot[2], b - n.pivot[1]) < n.wheel.radius + 0.17)) bad[k] = 1; if (range && (a0 + i * C < range[0] || a0 + (i + 1) * C > range[1])) bad[k] = 1; for (const o of [-0.35, 0, 0.35]) { const [u, v] = uv[chart](a0 + (i + 0.5) * C, b + o * C), t = Math.min(H - 1, Math.floor(v * H)) * W + Math.min(W - 1, Math.max(0, Math.floor(u * W))); depth[k] = near[t]; part[k] = whose[t]; coat[k] = front[t]; if (front[t] < 2) bad[k] = 2; if (towed[whose[t]]) bad[k] = 1; } }
     for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) if (bad[j * na + i] === 2) for (const [x, y] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (x >= 0 && y >= 0 && x < na && y < nb) bad[y * na + x] ||= 1; // air around handles and strips
     for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) for (const [x, y] of [[i + 1, j], [i, j + 1]]) if (x < na && y < nb && (Math.abs(depth[y * na + x] - depth[j * na + i]) > step || coat[y * na + x] !== coat[j * na + i] || (whole && part[y * na + x] !== part[j * na + i]))) bad[j * na + i] = 1;
     const S = new Int32Array((na + 1) * (nb + 1)); for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) S[(j + 1) * (na + 1) + i + 1] = (bad[j * na + i] ? 1 : 0) + S[j * (na + 1) + i + 1] + S[(j + 1) * (na + 1) + i] - S[j * (na + 1) + i];
@@ -61,7 +61,7 @@ export function skin(car, scale = 1) {
       for (let i = W + 1; i < N; i++) edge[i] = Math.min(edge[i], edge[i - 1] + tex, edge[i - W] + tex, edge[i - W - 1] + tex * 1.41); for (let i = N - W - 2; i >= 0; i--) edge[i] = Math.min(edge[i], edge[i + 1] + tex, edge[i + W] + tex, edge[i + W + 1] + tex * 1.41); }
     for (let i = 0; i < N; i++) {
       if (T.z[i] === -Infinity) continue; done[i] = 1; const x = T.pos[i * 3], y = T.pos[i * 3 + 1], z = T.pos[i * 3 + 2], c = chartOf((i % W + 0.5) / W, (Math.floor(i / W) + 0.5) / H), kind = KIND[c], s = c === 0 ? 1 : -1; let [r, g, b] = odd[T.part[i]] ?? base, ro = R0, me = M0, co = C0;
-      if (T.z[i] > near[i] - 0.09) { const A = kind === 'side' || kind === 'top' ? z : x, B = kind === 'top' ? x : y; for (const m of marks) if (m.chart === kind && A > m.box[0] - 0.02 && A < m.box[1] + 0.02 && B > m.box[2] - 0.02 && B < m.box[3] + 0.02) { const k = clamp(0.5 - m.at(A, B, s) / tex); if (k > 0) { const q = m.ink === 'auto' ? (r * 0.3 + g * 0.59 + b * 0.11 > 125 ? [24, 26, 29] : [234, 231, 220]) : (m.rgb ??= hex(m.ink)); r += (q[0] - r) * k; g += (q[1] - g) * k; b += (q[2] - b) * k; me *= 1 - k * 0.6; } } }
+      if (T.z[i] > near[i] - 0.09 && !towed[T.part[i]]) { const A = kind === 'side' || kind === 'top' ? z : x, B = kind === 'top' ? x : y; for (const m of marks) if (m.chart === kind && A > m.box[0] - 0.02 && A < m.box[1] + 0.02 && B > m.box[2] - 0.02 && B < m.box[3] + 0.02) { const k = clamp(0.5 - m.at(A, B, s) / tex); if (k > 0) { const q = m.ink === 'auto' ? (r * 0.3 + g * 0.59 + b * 0.11 > 125 ? [24, 26, 29] : [234, 231, 220]) : (m.rgb ??= hex(m.ink)); r += (q[0] - r) * k; g += (q[1] - g) * k; b += (q[2] - b) * k; me *= 1 - k * 0.6; } } }
       if (w1 > 0 || dirt > 0) {
         const flat = kind === 'hidden', n1 = flat ? 0.5 : noise(x * 2.3 + 7, y * 2.3, z * 2.3), n2 = flat ? 0.5 : noise(x * 7 + 3, y * 7, z * 7), n3 = flat ? 0.5 : noise(x * 23, y * 23 + 5, z * 23), n4 = flat ? 0.5 : noise(x * 70, y * 70, z * 70), n = n1 * 0.4 + n2 * 0.33 + n3 * 0.2 + n4 * 0.07; let arch = 0; if (kind === 'side') for (const [wz, wy, wr, ws] of wheels) if (ws === s) arch = Math.max(arch, clamp(1 - (Math.hypot(z - wz, y - wy) - wr - 0.05) / 0.2)); const down = flat ? 0 : clamp(1 - (y - low - 0.02) / 0.3);
         if (w1 > 0) {
