@@ -41,3 +41,6 @@ export function pose(car, moves) {
 export function cycle(car, beat, amount = 1) {
   const out = {}; for (const n of car.nodes) if (n.cycle) { const c = n.cycle, i = Math.floor(beat) % c.length, t = beat % 1, s = t * t * (3 - 2 * t); out[n.name] = (c[i] + (c[(i + 1) % c.length] - c[i]) * s) * amount; } else if (n.run) out[n.name] = amount ? beat * n.run : 0; return out;
 }
+/** How deep a submarine is at this beat, from 0 on the surface to 1 at periscope depth, and which way she tips: 1 is nose down. Sixteen beats, like everything that moves on her. */
+const DEPTH = [0, 0, 0.05, 0.3, 0.65, 0.92, 1, 1, 1, 1, 1, 0.9, 0.55, 0.2, 0, 0];
+export function depth(beat) { const at = (b) => { const i = Math.floor(b) % 16, t = b % 1; return DEPTH[i] + (DEPTH[(i + 1) % 16] - DEPTH[i]) * t * t * (3 - 2 * t); }; return { down: at(beat), tip: at(beat + 0.25) - at(beat + 15.75) }; }

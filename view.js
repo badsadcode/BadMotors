@@ -43,11 +43,11 @@ export function toScene(car, mats) {
 }
 
 /** The sea round a boat, for the preview: clear enough to see her keel. Never exported. */
-export function sea(r) {
+export function sea(r, thick = 0.8) {
   const n = 128, px = new Uint8Array(n * n * 4), h = (x, y) => { let v = 0; for (const [a, b, s, p] of [[1, 2, 1, 0], [-2, 1, 0.8, 1.7], [3, 1, 0.5, 4.1], [1, -4, 0.4, 2.2], [5, 3, 0.25, 0.6], [-4, 6, 0.2, 3.3]]) v += s * Math.sin(((a * x + b * y) / n) * Math.PI * 2 + p); return v; }; // waves that repeat without a seam
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; px[i] = 128 + (h(x - 1, y) - h(x + 1, y)) * 210; px[i + 1] = 128 + (h(x, y - 1) - h(x, y + 1)) * 210; px[i + 2] = 255; px[i + 3] = 255; }
   const t = new THREE.DataTexture(px, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.setScalar(r / 3); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
-  const o = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshStandardMaterial({ color: '#2c5560', roughness: 0.22, metalness: 0.1, transparent: true, opacity: 0.8, normalMap: t, normalScale: new THREE.Vector2(0.35, 0.35), depthWrite: false })); o.rotation.x = -Math.PI / 2; o.receiveShadow = true; return o;
+  const o = new THREE.Mesh(new THREE.CircleGeometry(r, 64), new THREE.MeshStandardMaterial({ color: '#2c5560', roughness: 0.22, metalness: 0.1, transparent: true, opacity: thick, normalMap: t, normalScale: new THREE.Vector2(0.35, 0.35), depthWrite: false })); o.rotation.x = -Math.PI / 2; o.receiveShadow = true; return o;
 }
 
 /** A stretch of track for the preview; never exported. */

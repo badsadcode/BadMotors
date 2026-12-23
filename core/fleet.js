@@ -70,4 +70,5 @@ export const FLEET = {
   tug: T('Harbour tug', 'Boats', '80s', 'water', 'tug', { work: 'Sail', sign: 'BORSUK', length: 26.0, width: 9.2, height: 13.0, draught: 3.4, paints: ['#a8281c', '#1f2f4a', '#22282c', '#2d6a4a', '#c7741c', '#1f5a86'], paint2: '#ece8da' }),
   pirate: T('Pirate ship', 'Boats', '20s', 'water', 'pirate', { work: 'Sail', sign: 'ZŁY POMYSŁ', numbered: false, matte: true, length: 34.0, width: 8.0, height: 27.0, draught: 2.9, paints: ['#5c1f1a', '#1c1b1d', '#1f3b34', '#22324a', '#5a3a20', '#4a2340'], paint2: '#a87a2c' }),
   ferry: T('Car ferry', 'Boats', '90s', 'water', 'ferry', { work: 'Sail', sign: 'JAKOŚ BĘDZIE', numbered: false, broadside: true, length: 46.0, width: 13.0, height: 16.5, draught: 2.6, paints: ['#1f4f7a', '#2d6a4a', '#a8281c', '#1f2f4a', '#c7741c', '#3f8f9c'], paint2: '#f0eee6' }),
+  submarine: T('Submarine', 'Boats', '60s', 'water', 'submarine', { work: 'Dive', sign: 'GŁĘBOKI SENS', numbered: false, tower: true, frame: 'paint', matte: true, length: 34.0, width: 4.3, height: 6.6, draught: 3.2, paints: ['#2c3438', '#d9a514', '#1f3f5a', '#3d4a3c', '#17191b', '#8c2a1e'], paint2: '#d8d6cc' }),
 };

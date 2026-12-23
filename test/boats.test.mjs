@@ -1,16 +1,16 @@
 // Boats: afloat at y = 0, whole below the water and above it, their screws wet and their floors dry.
 import test from 'node:test';
 import { assert, buildCar, TYPES, CONTROLS, sound, rng } from './helpers.mjs';
-import { limits } from '../core/presets.js'; import { cycle } from '../core/joints.js';
+import { limits } from '../core/presets.js'; import { cycle, depth } from '../core/joints.js';
 const boats = Object.keys(TYPES).filter((t) => TYPES[t].build === 'water'), make = (type, more) => buildCar({ type, era: TYPES[type].home, ...more });
 /** Water pushed aside: the closed hull below y = 0, in cubic metres, from its triangles cut at the surface. */
 function displaced(car) {
   const g = car.nodes.find((n) => n.name === 'Body'); let v = 0; // columns under the water, counted down through every face of the hull
-  const S = 0.1, seen = new Map(); for (const [mat, q] of Object.entries(g.prims)) if (['Paint', 'Paint2', 'Antifoul', 'Tallow'].includes(mat)) for (let t = 0; t < q.idx.length; t += 3) {
+  const S = 0.1, seen = new Map(), lid = new Map(); for (const [mat, q] of Object.entries(g.prims)) if (['Paint', 'Paint2', 'Antifoul', 'Tallow'].includes(mat)) for (let t = 0; t < q.idx.length; t += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => [0, 1, 2].map((x) => q.pos[q.idx[t + k] * 3 + x])), D = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (Math.abs(D) < 1e-7) continue;
-    for (let x = Math.ceil(Math.min(a[0], b[0], c[0]) / S - 0.5); (x + 0.5) * S <= Math.max(a[0], b[0], c[0]); x++) for (let z = Math.ceil(Math.min(a[2], b[2], c[2]) / S - 0.5); (z + 0.5) * S <= Math.max(a[2], b[2], c[2]); z++) { const X = (x + 0.5) * S, Z = (z + 0.5) * S, u = ((b[2] - c[2]) * (X - c[0]) + (c[0] - b[0]) * (Z - c[2])) / D, w = ((c[2] - a[2]) * (X - c[0]) + (a[0] - c[0]) * (Z - c[2])) / D; if (u < 0 || w < 0 || u + w > 1) continue; const y = u * a[1] + w * b[1] + (1 - u - w) * c[1], k = `${x},${z}`; if (y < (seen.get(k) ?? 0)) seen.set(k, y); }
+    for (let x = Math.ceil(Math.min(a[0], b[0], c[0]) / S - 0.5); (x + 0.5) * S <= Math.max(a[0], b[0], c[0]); x++) for (let z = Math.ceil(Math.min(a[2], b[2], c[2]) / S - 0.5); (z + 0.5) * S <= Math.max(a[2], b[2], c[2]); z++) { const X = (x + 0.5) * S, Z = (z + 0.5) * S, u = ((b[2] - c[2]) * (X - c[0]) + (c[0] - b[0]) * (Z - c[2])) / D, w = ((c[2] - a[2]) * (X - c[0]) + (a[0] - c[0]) * (Z - c[2])) / D; if (u < 0 || w < 0 || u + w > 1) continue; const y = u * a[1] + w * b[1] + (1 - u - w) * c[1], k = `${x},${z}`; if (y < (seen.get(k) ?? 0)) seen.set(k, y); if (y > (lid.get(k) ?? -9)) lid.set(k, y); }
   }
-  for (const y of seen.values()) v -= y * S * S; return v;
+  for (const [k, y] of seen) v += ((car.vehicle.dive ? Math.min(0, lid.get(k)) : 0) - y) * S * S; return v; // a submarine's sides close again under water
 }
 test('a boat is as long, wide, tall and deep as it says, on every size', () => {
   const r = rng(11); for (const type of boats) for (let i = 0; i < 40; i++) {
@@ -24,7 +24,7 @@ test('it weighs about what the water it pushes aside weighs', () => {
 });
 test('screws stay under water, seats above it, and all that sails keeps one beat', () => {
   for (const type of boats) { const c = make(type), screws = c.nodes.filter((n) => n.part === 'propeller'); assert.ok(screws.length || c.nodes.some((n) => n.part === 'yard'), `${type} has nothing to move it`); for (const n of screws) assert.ok(n.spin && n.run && n.pivot[1] < -0.2, `${type} ${n.name} at ${n.pivot[1]}`); for (const n of c.nodes) if (/^Seat/.test(n.name)) assert.ok(n.pivot[1] > 0.1, `${type} ${n.name}`);
-    const turning = c.nodes.filter((n) => n.cycle); assert.ok(turning.length); for (const n of turning) { assert.equal(n.cycle.length, 8, n.name); assert.equal(n.cycle[0], 0); } assert.ok(Object.values(cycle(c, 2.5)).some(Boolean)); }
+    const turning = c.nodes.filter((n) => n.cycle); assert.ok(turning.length); for (const n of turning) { assert.equal(n.cycle.length, c.vehicle.dive ? 16 : 8, n.name); assert.equal(n.cycle[0], 0); } assert.ok(Object.values(cycle(c, 2.5)).some(Boolean)); }
 });
 test('the pirate ship has twelve guns that run out one side at a time, and sails that clear the deck', () => {
   const c = make('pirate'), guns = c.nodes.filter((n) => n.part === 'cannon'), at = (beat, m) => { const a = cycle(c, beat); return guns.filter((n) => Math.sign(n.pivot[0]) === m && a[n.name] < -0.1).length; }; assert.equal(guns.length, 12); assert.equal(at(2, 1), 6); assert.equal(at(2, -1), 0); assert.equal(at(5, -1), 6); assert.equal(at(5, 1), 0);
@@ -36,4 +36,10 @@ test('the ferry takes an eighteen-wheeler, keeps her lanes free on every size, a
     const c = make('ferry', { set: q }), H = c.vehicle.hold, id = JSON.stringify(q); for (const n of c.nodes) for (const g of Object.values(n.prims)) for (let i = 0; i < g.pos.length; i += 3) { const [x, y, z] = [0, 1, 2].map((a) => g.pos[i + a] + n.pivot[a]); assert.ok(!(Math.abs(x) < H.width / 2 - 0.02 && y > H.floor + 0.04 && y < H.floor + H.height - 0.02 && z < H.front && z > H.rear), `${id}: ${n.name} stands in the lanes at ${[x, y, z].map((v) => v.toFixed(2))}`); }
     for (const s of ['F', 'R']) { const n = c.nodes.find((x) => x.name === `Ramp_${s}`), a = n.hinge.max; let low = Infinity, far = 0; for (const g of Object.values(n.prims)) for (let i = 0; i < g.pos.length; i += 3) { const [, y, z] = [g.pos[i], g.pos[i + 1], g.pos[i + 2]]; low = Math.min(low, n.pivot[1] + y * Math.cos(a) - z * Math.sin(a)); far = Math.max(far, Math.abs(y * Math.sin(a) + z * Math.cos(a))); } assert.ok(low > 0.1 && low < 1.4, `${id}: ramp ${s} ends ${low.toFixed(2)} above the water`); assert.ok(far > 3.5); }
   }
+});
+test('at periscope depth nothing solid looks out of the water but the masts', () => {
+  for (const q of [0.8, 1, 1.25]) { const c = make('submarine', { set: { height: TYPES.submarine.height * q } }), D = c.vehicle.dive, a = cycle(c, 8); assert.equal(depth(0).down, 0); assert.equal(depth(8).down, 1); assert.equal(depth(15.5).down, 0); assert.ok(depth(3).tip > 0 && depth(12).tip < 0);
+    const topOf = (n) => { let y = -Infinity; for (const g of Object.values(n.prims)) for (let i = 1; i < g.pos.length; i += 3) y = Math.max(y, g.pos[i] + n.pivot[1]); return y; }, by = Object.fromEntries(c.nodes.map((n) => [n.name, n]));
+    const scope = topOf(by.Periscope_Head) + a.Periscope - D; assert.ok(scope > 0.4 && scope < 1.3, `the periscope is ${scope.toFixed(2)} above the water`);
+    const g = by.Body.prims.Paint; let sail = -Infinity; for (let i = 1; i < g.pos.length; i += 3) sail = Math.max(sail, g.pos[i]); assert.ok(sail < D - 1, `her sail reaches ${sail}, she dives ${D}`); }
 });

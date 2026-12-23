@@ -1,7 +1,7 @@
 /** The workshop: a recipe goes in, a car comes out. All state is the recipe; everything on screen is derived from it. */
 import { THREE, studio, materials, toScene, track, sea } from './view.js'; import { thumb } from './thumbs.js';
 import { buildCar } from './core/car.js'; import { coats, painted } from './core/skin.js'; import { toGLB } from './core/glb.js'; // the desktop app adds window.badmotors (app/preload.cjs): a real garage folder, a real export folder
-import { pose as poseArm, cycle } from './core/joints.js'; import { clean, plan, make, partsList, squeeze, zip } from './core/batch.js'; import { legible } from './core/lettering.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js'; import { ZONES, keysOf, offers, zoneOf } from './zones.js';
+import { pose as poseArm, cycle, depth } from './core/joints.js'; import { clean, plan, make, partsList, squeeze, zip } from './core/batch.js'; import { legible } from './core/lettering.js'; import { TYPES, ERAS, PURPOSES, PAINTS, CONTROLS, OPTIONS, limits } from './core/presets.js'; import { ZONES, keysOf, offers, zoneOf } from './zones.js';
 const $ = (id) => document.getElementById(id), copy = (x) => JSON.parse(JSON.stringify(x));
 const KEY = 'badmotors.recipe'; const START = { type: 'sedan', era: '70s', purpose: 'civilian', seed: 0, set: {} };
 
@@ -29,7 +29,7 @@ function frame() {
   if (goal) { let left = 0; for (const k in goal) { const d = goal[k] - orbit[k]; orbit[k] += d * 0.16; left += Math.abs(d); } if (left < 0.01) goal = null; draw(); }
   if (open !== openTo) { open = still.matches || Math.abs(openTo - open) < 0.02 ? openTo : open + (openTo - open) * 0.16; pose(); draw(); }
   if (work !== workTo || workTo) { // digging: one beat a second or so, and back to rest when it stops
-    const t = performance.now(), dt = Math.min(0.05, (t - ticked) / 1000); ticked = t; if (still.matches) { work = workTo; beat = 5; } else { work = Math.abs(workTo - work) < 0.01 ? workTo : work + (workTo - work) * 0.08; if (workTo) beat += dt * 0.9; }
+    const t = performance.now(), dt = Math.min(0.05, (t - ticked) / 1000); ticked = t; if (still.matches) { work = workTo; beat = car.vehicle?.dive ? 8 : 5; } else { work = Math.abs(workTo - work) < 0.01 ? workTo : work + (workTo - work) * 0.08; if (workTo) beat += dt * 0.9; }
     pose(); if (!still.matches || work !== workTo) draw();
   }
   if (bend !== bendTo) { bend = still.matches || Math.abs(bendTo - bend) < 0.01 ? bendTo : bend + (bendTo - bend) * 0.1; pose(); draw(); }
@@ -37,7 +37,7 @@ function frame() {
   cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k + middle(car)); cam.position.y = Math.max(0.12 + (car?.vehicle?.on === 'water' ? 0.3 : ground.position.y), cam.position.y); cam.lookAt(0, h, middle(car)); R.render(S, cam);
 }
 function pose() {
-  if (!scene3) return; if (car.vehicle?.on === 'water') { const q = work * Math.min(1, 6 / car.design.length); scene3.root.rotation.set(Math.sin(beat * 1.3) * 0.03 * q, 0, Math.sin(beat * 0.9 + 1) * 0.055 * q); scene3.root.position.y = Math.sin(beat * 1.1) * 0.05 * work; }
+  if (!scene3) return; if (car.vehicle?.on === 'water') { const q = work * Math.min(1, 6 / car.design.length); scene3.root.rotation.set(Math.sin(beat * 1.3) * 0.03 * q, 0, Math.sin(beat * 0.9 + 1) * 0.055 * q); scene3.root.position.y = Math.sin(beat * 1.1) * 0.05 * work; if (car.vehicle.dive) { const q = depth(beat); scene3.root.rotation.x += q.tip * 0.35 * work; scene3.root.rotation.z *= 1 - q.down; scene3.root.position.y -= q.down * car.vehicle.dive * work; } }
   R.shadowMap.needsUpdate = true; const a = new THREE.Vector3(), arm = car.joints && poseArm(car, cycle(car, beat, work));
   for (const n of car.nodes) {
     const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
@@ -101,7 +101,7 @@ function build(paint = 1) {
 function setting() { // light, fog and ground follow the size; rail vehicles get a bit of track
   R.shadowMap.needsUpdate = true;
   if (rails) { S.remove(rails); rails.traverse((o) => { o.geometry?.dispose(); o.material?.normalMap?.dispose(); o.material?.dispose(); }); rails = null; } const s = Math.max(0.35, size(car)), e = 4 * s, far = Math.max(1, s), rail = car.vehicle?.on === 'rail';
-  const wet = car.vehicle?.on === 'water'; if (rail) S.add(rails = track(car)); if (wet) S.add(rails = sea(40 * far)); backdrop(); ground.position.y = rail ? -0.3 : wet ? car.bounds.min[1] * 1.5 - 0.3 : 0; ground.scale.setScalar(far); S.fog.near = 14 * far; S.fog.far = 34 * far; cam.near = Math.min(0.1, 0.08 * s); cam.far = 80 * far; cam.updateProjectionMatrix();
+  const wet = car.vehicle?.on === 'water'; if (rail) S.add(rails = track(car)); if (wet) S.add(rails = sea(40 * far, car.vehicle.dive ? 0.6 : 0.8)); backdrop(); ground.position.y = rail ? -0.3 : wet ? car.bounds.min[1] * 1.5 - 0.3 - (car.vehicle.dive ?? 0) : 0; ground.scale.setScalar(far); S.fog.near = 14 * far; S.fog.far = 34 * far; cam.near = Math.min(0.1, 0.08 * s); cam.far = 80 * far; cam.updateProjectionMatrix();
   sun.position.set(4, 7, 3).multiplyScalar(far); Object.assign(sun.shadow.camera, { left: -e, right: e, top: e, bottom: -e, far: 30 * far }); sun.shadow.camera.updateProjectionMatrix();
 }
 const BACK = { workshop: ['#aeb2b0', '#868b88', '#fff6e8', 2, 1], desert: ['#d9b98c', '#b98a58', '#ffe2b0', 2.6, 0.85], night: ['#1b2229', '#2b3238', '#a9c0e6', 1.5, 0.6] };

@@ -37,3 +37,6 @@ test('Polish accents are painted, not cut off', () => {
   const tall = (text) => { const c = buildCar(at('van')), all = markings({ design: { ...c.design, livery: 'company', text }, recipe: { ...c.recipe, text }, at: () => null, roofZ: 0 }, () => ({ a: 0, b: 1, w: 3, h: 0.5 })).filter((q) => q.chart === 'side'); assert.ok(all.length); return Math.max(...all.map((q) => q.box[3] - q.box[2])); };
   for (const [a, b] of [['Ś', 'S'], ['Ę', 'E'], ['Ż', 'Z']]) assert.ok(tall(a) > tall(b) * 1.3, `${a} ${tall(a)} ${tall(b)}`);
 });
+test('a name is painted on the vehicle, not above it, also when some of its paint lies below zero', () => {
+  for (const lod of [0, 1, 2]) { const t = skin(buildCar(at('submarine', { lod }))), a = t?.Paint?.rgb ?? []; let light = 0; for (let i = 0; i < a.length; i += 3) if (a[i] + a[i + 1] + a[i + 2] > 540) light++; assert.ok(light > 60 / 4 ** lod, `LOD${lod}: ${light} light pixels on a dark boat`); }
+});
