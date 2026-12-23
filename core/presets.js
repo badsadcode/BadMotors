@@ -130,7 +130,7 @@ export const OPTIONS = {
   spikes: { none: 'None', spikes: 'Everywhere' }, blower: { none: 'None', blower: 'Through the hood' }, pipes: { none: 'Under the tail', side: 'Side pipes' }, aerials: { none: 'None', whips: 'Whips with rags' },
   load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher', fifth: 'Truck tractor' }, trailer: { none: 'None', box: 'Box', curtain: 'Curtain sides', flat: 'Flatbed', tank: 'Tank', dump: 'Tipper', low: 'Low loader', cars: 'Car carrier' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
   fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
-  tow: { none: 'Nothing', ball: 'Tow ball only', trailer: 'Small trailer', caravan: 'Caravan', boat: 'Boat', hauler: 'Car trailer' },
+  tow: { none: 'Nothing', ball: 'Tow ball only', trailer: 'Small trailer', caravan: 'Caravan', boat: 'Boat', hauler: 'Car trailer' }, push: { none: 'Nothing', barge: 'A barge' }, freight: { none: 'Empty', coal: 'Coal', sand: 'Sand', gravel: 'Gravel', covered: 'Under covers' },
   current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },
 };
 

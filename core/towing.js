@@ -13,7 +13,7 @@ const Y = [0, 1, 0], boxOn = ({ M, claim }) => (c, s, mat, part = 'Body', o) => 
 const luma = (c) => { const n = parseInt(c.slice(1), 16); return (n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11; };
 
 /** Does this part belong to the trailer and not to the car? */
-export const isTowed = (name) => name === 'Trailer' || name.endsWith('_T');
+export const isTowed = (name) => name === 'Trailer' || name === 'Barge' || name.endsWith('_T');
 
 /** Call it last: the ball goes behind whatever sticks out of the tail. Cars are built standing on their own wheels and lifted later, so everything here is `lift` lower. */
 export function hitch(k0, colors, floorY) {

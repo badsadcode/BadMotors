@@ -18,7 +18,7 @@ const sun = new THREE.DirectionalLight('#fff6e8', 2); sun.position.set(4, 7, 3);
 const ground = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: '#868b88', roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
 const cam = new THREE.PerspectiveCamera(28, 1, 0.1, 80), orbit = { yaw: 0.7, pitch: 0.24, dist: 8.2 }, mats = {};
 const VIEWS = { Front: [0.7, 0.24], Side: [Math.PI / 2, 0.06], Rear: [2.45, 0.28], 'Head on': [0, 0.08], Tail: [Math.PI, 0.08], Top: [Math.PI / 2, 1.5] };
-const pulls = (c) => !c?.vehicle && c?.nodes.some((n) => n.name === 'Trailer'), long = (c) => (pulls(c) ? c.bounds.max[2] - c.bounds.min[2] : c.design.length);
+const pulls = (c) => c?.nodes.some((n) => n.name === 'Barge' || (!c.vehicle && n.name === 'Trailer')), long = (c) => (pulls(c) ? c.bounds.max[2] - c.bounds.min[2] : c.design.length);
 const tall = (c) => (c.joints || pulls(c) ? c.bounds.max[1] : c.design.height + (c.lift ?? 0)), middle = (c) => (c?.joints || pulls(c) ? (c.bounds.min[2] + c.bounds.max[2]) / 2 : 0); // a machine turns about its tracks, not about its middle
 const size = (c, { design: d, vehicle } = c) => { const s = Math.max(long(c), tall(c) * 1.7, d.width * 1.4) / 5.3; return vehicle ? s * 1.05 : Math.max(1, s); }; // how much bigger than a car, for camera, sun and fog
 const still = matchMedia('(prefers-reduced-motion:reduce)'); let goal = null; /** Where the camera is heading, the short way round. */
@@ -37,7 +37,7 @@ function frame() {
   cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k + middle(car)); cam.position.y = Math.max(0.12 + (car?.vehicle?.on === 'water' ? 0.3 : ground.position.y), cam.position.y); cam.lookAt(0, h, middle(car)); R.render(S, cam);
 }
 function pose() {
-  if (!scene3) return; if (car.vehicle?.on === 'water') { const q = work * Math.min(1, 6 / car.design.length); scene3.root.rotation.set(Math.sin(beat * 1.3) * 0.03 * q, 0, Math.sin(beat * 0.9 + 1) * 0.055 * q); scene3.root.position.y = Math.sin(beat * 1.1) * 0.05 * work; if (car.vehicle.dive) { const q = depth(beat); scene3.root.rotation.x += q.tip * 0.35 * work; scene3.root.rotation.z *= 1 - q.down; scene3.root.position.y -= q.down * car.vehicle.dive * work; } }
+  if (!scene3) return; if (car.vehicle?.on === 'water') { const q = work * Math.min(1, 6 / long(car)); scene3.root.rotation.set(Math.sin(beat * 1.3) * 0.03 * q, 0, Math.sin(beat * 0.9 + 1) * 0.055 * q - (car.vehicle.heel ?? 0) * work * (0.8 + 0.2 * Math.sin(beat * 0.7))); scene3.root.position.y = Math.sin(beat * 1.1) * 0.05 * work; if (car.vehicle.dive) { const q = depth(beat); scene3.root.rotation.x += q.tip * 0.35 * work; scene3.root.rotation.z *= 1 - q.down; scene3.root.position.y -= q.down * car.vehicle.dive * work; } }
   R.shadowMap.needsUpdate = true; const a = new THREE.Vector3(), arm = car.joints && poseArm(car, cycle(car, beat, work));
   for (const n of car.nodes) {
     const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];

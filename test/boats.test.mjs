@@ -14,7 +14,7 @@ function displaced(car) {
 }
 test('a boat is as long, wide, tall and deep as it says, on every size', () => {
   const r = rng(11); for (const type of boats) for (let i = 0; i < 40; i++) {
-    const set = {}; if (i) for (const [, k] of CONTROLS) if (k in TYPES[type]) { const [lo, hi] = limits(type, k); set[k] = r() < 0.4 ? (r() < 0.5 ? lo : hi) : lo + (hi - lo) * r(); }
+    const set = 'push' in TYPES[type] ? { push: 'none' } : {}; if (i) for (const [, k] of CONTROLS) if (k in TYPES[type]) { const [lo, hi] = limits(type, k); set[k] = r() < 0.4 ? (r() < 0.5 ? lo : hi) : lo + (hi - lo) * r(); }
     const c = make(type, { set, lod: i % 3 }), id = JSON.stringify({ type, set }), d = c.design; sound(c, id); const [a, b] = [c.bounds.min, c.bounds.max];
     assert.ok(Math.abs(b[2] - a[2] - d.length) < 0.25, `${id} is ${b[2] - a[2]} long`); assert.ok(Math.abs(a[1] + d.draught) < 0.06, `${id} reaches ${a[1]} down`); assert.ok(Math.abs(b[1] - d.height) < 0.15, `${id} reaches ${b[1]} up`);
   }
@@ -23,7 +23,7 @@ test('it weighs about what the water it pushes aside weighs', () => {
   for (const type of boats) { const c = make(type), v = displaced(c) * 1025; assert.ok(Math.abs(v / c.vehicle.mass - 1) < 0.08, `${type} weighs ${c.vehicle.mass} kg and floats ${Math.round(v)} kg`); assert.equal(c.vehicle.on, 'water'); assert.equal(c.vehicle.draught, c.design.draught); }
 });
 test('screws stay under water, seats above it, and all that sails keeps one beat', () => {
-  for (const type of boats) { const c = make(type), screws = c.nodes.filter((n) => n.part === 'propeller'); assert.ok(screws.length || c.nodes.some((n) => n.part === 'yard'), `${type} has nothing to move it`); for (const n of screws) assert.ok(n.spin && n.run && n.pivot[1] < -0.2, `${type} ${n.name} at ${n.pivot[1]}`); for (const n of c.nodes) if (/^Seat/.test(n.name)) assert.ok(n.pivot[1] > 0.1, `${type} ${n.name}`);
+  for (const type of boats) { const c = make(type), screws = c.nodes.filter((n) => n.part === 'propeller'); if (type === 'barge') { assert.equal(screws.length, 0); continue; } assert.ok(screws.length || c.nodes.some((n) => n.part === 'yard'), `${type} has nothing to move it`); for (const n of screws) assert.ok(n.spin && n.run && n.pivot[1] < -0.2, `${type} ${n.name} at ${n.pivot[1]}`); for (const n of c.nodes) if (/^Seat/.test(n.name)) assert.ok(n.pivot[1] > 0.1, `${type} ${n.name}`);
     const turning = c.nodes.filter((n) => n.cycle); assert.ok(turning.length); for (const n of turning) { assert.equal(n.cycle.length, c.vehicle.dive || /^(Crane|Jib|Hook)_[AB]$/.test(n.name) ? 16 : 8, n.name); assert.equal(n.cycle[0], 0); } assert.ok(Object.values(cycle(c, 2.5)).some(Boolean)); }
 });
 test('the pirate ship has twelve guns that run out one side at a time, and sails that clear the deck', () => {
@@ -64,3 +64,21 @@ test('twenty-four oars pull together: blades go aft under the water and forward 
   }
 });
 test('what keeps turning comes to rest by the shortest way', () => { const c = make('longship'), n = c.nodes.find((q) => q.part === 'oar'); assert.ok(Math.abs(cycle(c, 6.4, 0.5)[n.name]) <= Math.PI / 2 + 0.001); assert.equal(Math.abs(cycle(c, 6.4, 0)[n.name]), 0); });
+/** Every corner of a node, moved `at` along a slide. */
+const corners = function* (n, [dx, dy, dz] = [0, 0, 0]) { for (const g of Object.values(n.prims)) for (let i = 0; i < g.pos.length; i += 3) yield [g.pos[i] + n.pivot[0] + dx, g.pos[i + 1] + n.pivot[1] + dy, g.pos[i + 2] + n.pivot[2] + dz]; };
+const sizes = (type) => { const T = TYPES[type]; return [0.8, 1, 1.25].flatMap((l) => [0.8, 1, 1.25].flatMap((w) => [0.8, 1, 1.25].map((h) => ({ length: T.length * l, width: T.width * w, height: T.height * h })))); };
+test('the trawler hauls her net out of the sea between the walls of her ramp, and its rope never parts', () => {
+  for (const set of sizes('trawler')) { const c = make('trawler', { set }), id = JSON.stringify(set), by = Object.fromEntries(c.nodes.map((n) => [n.name, n])), N = by.Net, u = N.joint.axis, along = (n, q) => [...corners(n, u.map((a) => a * q))]; const wide = Math.max(...along(N, 0).map((p) => Math.abs(p[0])));
+    let wall = Infinity; for (const mat of ['Paint', 'Paint2']) for (let g = by.Body.prims[mat], i = 0; i < g.pos.length; i += 3) if (g.pos[i + 2] < -c.design.length / 2 + 2 && g.pos[i + 1] > 0.4) wall = Math.min(wall, Math.abs(g.pos[i])); assert.ok(wide < wall, `${id}: the net is ${wide} wide, the ramp ${wall}`);
+    const low = Math.min(...[0, 1, 2, 3, 4, 5, 6, 7].map((b) => Math.min(...along(N, cycle(c, b).Net).map((p) => p[1])))); assert.ok(low < -0.4, `${id}: the net only gets down to ${low}`);
+    for (let b = 0; b < 8; b += 0.25) { const a = cycle(c, b), f = (p) => p[1] * u[1] + p[2] * u[2], ends = (n, q) => { const v = along(n, q).map(f); return [Math.min(...v), Math.max(...v)]; }, warp = ends(by.Warp, a.Warp), rest = ends(by.Warp, 0); assert.ok(ends(N, a.Net)[1] > warp[0] - 0.01, `${id}: the rope leaves the net at beat ${b}`); assert.ok(warp[1] > rest[0] - 0.01, `${id}: the rope leaves the block at beat ${b}`); } }
+});
+test('a pusher sees over her barge once her wheelhouse is up, and leaves the barge behind when told to', () => {
+  const c = make('pusher'), alone = make('pusher', { set: { push: 'none' } }), B = c.nodes.find((n) => n.name === 'Barge'), own = make('barge', { set: { freight: 'coal' } }); assert.ok(B); assert.ok(!alone.nodes.some((n) => n.name === 'Barge' || /_T$/.test(n.name))); assert.equal(c.vehicle.mass, alone.vehicle.mass); assert.ok(!c.nodes.some((n) => /_T$/.test(n.name) && (n.joint || n.cycle || n.run)));
+  const z = [...corners(B)].map((p) => p[2]), front = Math.max(...[...corners(alone.nodes.find((n) => n.name === 'Push_Knees'))].map((p) => p[2])); assert.ok(Math.min(...z) - front > 0 && Math.min(...z) - front < 0.05); assert.ok(Math.abs(Math.max(...z) - Math.min(...z) - TYPES.barge.length) < 0.1); assert.equal(c.vehicle.coupling.at[1], own.vehicle.coupling.at[1]);
+  for (const set of sizes('pusher')) { const q = make('pusher', { set }), W = q.nodes.find((n) => n.name === 'Wheelhouse'); assert.ok(W.joint.slide && Math.max(...W.cycle) <= W.joint.max + 1e-9); const seat = q.nodes.find((n) => n.name === 'Seat_Skipper'); if (seat) assert.equal(seat.parent, 'Wheelhouse'); assert.ok(W.pivot[1] + 1.2 > TYPES.barge.height, JSON.stringify(set)); }
+});
+test('hatches slide under their neighbours and never off the barge; the yacht knows how far she heels', () => {
+  const c = make('barge', { set: { freight: 'covered' } }), H = c.nodes.filter((n) => n.part === 'hatch'), L = c.design.length / 2; assert.equal(H.length, 6); for (const n of H) if (n.cycle) for (const q of n.cycle) for (const [, , z] of corners(n, [0, 0, q])) assert.ok(Math.abs(z) < L);
+  const y = make('yacht'); assert.ok(y.vehicle.heel > 0.1 && y.vehicle.heel < 0.5); let edge = Infinity; for (const [x, h, z] of corners(y.nodes.find((n) => n.name === 'Body'))) if (x > y.design.width / 2 - 0.05 && h > 0.9) edge = Math.min(edge, h * Math.cos(y.vehicle.heel) - x * Math.sin(y.vehicle.heel)); assert.ok(edge > 0.2, `her rail comes down to ${edge}`);
+});

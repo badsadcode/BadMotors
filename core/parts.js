@@ -29,11 +29,11 @@ export const strut = ({ M, claim }, a, b, t, mat, part, up = [0, 1, 0]) => { con
 const noise = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
 
 /** What it carries. `at` = { w, L, y, mid, h }: inside width, length, floor height, middle (z), height of the sides (0 = none). */
-export function cargo(k, kind, { w, L, y, mid, h = 0 }, parent = 'Body') {
+export function cargo(k, kind, { w, L, y, mid, h = 0, peak }, parent = 'Body') {
   if (!kind || kind === 'none' || w < 0.2 || L < 0.3) return;
   const { M, lod, node, claim } = k, fine = lod.detail > 1, part = node('Cargo', parent, [0, y, mid], { part: 'cargo' }), box = (c, s, mat, o) => claim(M.box(c, s, mat, {}, o), part);
   if (['gravel', 'coal', 'sand'].includes(kind)) { // a heap: one welded surface, down to the walls all round
-    const mat = { gravel: 'Gravel', coal: 'Coal', sand: 'Sand' }[kind], nx = lod.detail ? 6 : 3, nz = Math.max(3, Math.round((L / w) * nx * 0.8)), base = y + Math.max(0.03, h * 0.62), rise = Math.min(0.42, w * 0.2), rough = kind === 'sand' ? 0.02 : 0.07 * Math.min(1, w);
+    const mat = { gravel: 'Gravel', coal: 'Coal', sand: 'Sand' }[kind], nx = lod.detail ? 6 : 3, nz = Math.max(3, Math.round((L / w) * nx * 0.8)), base = y + Math.max(0.03, h * 0.62), rise = peak ?? Math.min(0.42, w * 0.2), rough = kind === 'sand' ? 0.02 : 0.07 * Math.min(1, w);
     const g = Array.from({ length: nz + 1 }, (_, i) => Array.from({ length: nx + 1 }, (_, j) => { const u = (j / nx) * 2 - 1, v = (i / nz) * 2 - 1, edge = Math.abs(u) === 1 || Math.abs(v) === 1, hump = Math.sqrt(Math.max(0, 1 - u * u)) * (1 - v ** 6) * (0.88 + 0.12 * Math.cos(v * 7)); return M.loose([(u * w) / 2, edge ? base : base + rise * hump + (noise(i, j) - 0.5) * rough, mid + (v * L) / 2]); }));
     const fs = []; for (let i = 0; i < nz; i++) for (let j = 0; j < nx; j++) { const f = M.face([g[i][j], g[i + 1][j], g[i + 1][j + 1], g[i][j + 1]], mat, {}); if (f && M.areaNormal(f)[1] < 0) f.v.reverse(); fs.push(f); }
     if (!h) { box([0, (y + base) / 2, mid], [w, base - y, L], mat); } M.shade(fs, kind === 'sand' ? 60 : 24); claim(fs, part);
