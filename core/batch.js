@@ -33,7 +33,7 @@ export function make({ name, recipe, lods }) {
     const car = buildCar({ ...recipe, lod }), data = toGLB(car, name), file = `${name}/${name}_lod${lod}.glb`; files.push({ name: file, data }); out.vehicle ??= vehicleData(car);
     out.lods.push({ lod, file, bytes: data.length, triangles: car.stats.tris, parts: car.nodes.map((n) => {
       const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const g of Object.values(n.prims)) g.pos.forEach((v, i) => { const k = i % 3; if (v < min[k]) min[k] = v; if (v > max[k]) max[k] = v; });
-      const move = n.hinge ? { opens: 'hinge', axis: n.hinge.axis, max: n.hinge.max } : n.slide ? { opens: 'slide', axis: n.slide.axis, max: n.slide.max } : n.wheel || n.spin ? { opens: 'spin', axis: n.spin?.axis ?? [1, 0, 0] } : {};
+      const move = n.hinge ? { opens: 'hinge', axis: n.hinge.axis, max: n.hinge.max } : n.slide ? { opens: 'slide', axis: n.slide.axis, max: n.slide.max } : n.bend ? { opens: 'bend', axis: n.bend.axis, max: +(n.bend.max * n.bend.share).toFixed(4) } : n.wheel || n.spin ? { opens: 'spin', axis: n.spin?.axis ?? [1, 0, 0] } : {};
       return { name: n.name, parent: n.parent ?? '', kind: n.part ?? (n.light ? 'light' : ''), ...move, origin: n.pivot.map(mm), size: n.tris ? max.map((v, k) => mm(v - min[k])) : [0, 0, 0], triangles: n.tris, materials: Object.keys(n.prims) };
     }) });
   }

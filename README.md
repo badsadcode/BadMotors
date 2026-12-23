@@ -1,6 +1,6 @@
 # BadMotors
 
-Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 41 characters (muscle car, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane…) × 7 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), a city bus and 6 carts. (Working title. Possibly BadChopShop's second engine.)
+Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 41 characters (muscle car, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane…) × 7 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 2 buses (one bends in the middle) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
 
 ```bash
 npm install

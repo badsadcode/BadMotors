@@ -8,6 +8,7 @@ import { add, sub, mul, dot } from './mesh.js';
  * prof   [[half width, y]…] from the sill up to the ridge; the last half width is 0
  * win    [a, b]: window rows, as indices into prof
  * bays   [{ L, kind | {l, r}, s }…] from the front back; kinds: wall, win, door, gate (a door without glass), vent. `s` = width factor at its front edge
+ * An end with `gap` has a hole where its window would be, to walk through.
  * `join`: its window is one pane with the one before it.
  * A bay with `arch` = { z, y, r, xi } gets an opening round a hub at (z, y) in its lowest row, and a closed well up to xi from the middle.
  * front, rear  { cuts: [-1, …, 1], win: [cells, or [cells that share a pane]], rows: its own window rows, bow, rake: (row) => metres back, s }
@@ -35,14 +36,16 @@ export function shell(k, { z0, prof, win, bays, front, rear, mat, lined = false,
     const { z, y, r, xi } = bays[i].arch, N = [4, 6, 10][lod.detail], y0 = prof[0][1], a0 = Math.asin(Math.max(-0.9, Math.min(0.9, (y0 - y) / r))), x = (yy) => prof[0][0] + (prof[1][0] - prof[0][0]) * ((yy - y0) / (prof[1][1] - y0));
     const arc = Array.from({ length: N + 1 }, (_, q) => { const a = a0 + (Math.PI - 2 * a0) * (q / N), yy = q === 0 || q === N ? y0 : y + Math.sin(a) * r; return [yy, z + Math.cos(a) * r]; }), out = (q) => [m * x(arc[q][0]), ...arc[q]], inn = (q) => [m * xi, ...arc[q]];
     const [bf, bb, tf, tb] = [P(i, 0, m), P(i + 1, 0, m), P(i, 1, m), P(i + 1, 1, m)], skin1 = mat(0, 'wall'), side = [m, 0, 0], h = N / 2;
-    quad([bf, out(0), tf], skin1, side); quad([bb, out(N), tb], skin1, side); quad([tf, out(h), tb], skin1, side);
-    for (let q = 0; q < N; q++) { quad([out(q), out(q + 1), q < h ? tf : tb], skin1, side); const c = (arc[q][0] + arc[q + 1][0]) / 2, zc = (arc[q][1] + arc[q + 1][1]) / 2; quad([out(q), out(q + 1), inn(q + 1), inn(q)], 'Underbody', [0, y - c, z - zc]); }
+    // hung low, the opening widens before it narrows: up to `low` its edge is joined to the bottom corner, from there to the top one
+    const over = (q) => (tf[2] - arc[q][1]) * (arc[q + 1][0] - arc[q][0]) - (tf[1] - arc[q][0]) * (arc[q + 1][1] - arc[q][1]) > 1e-4; let low = 0; while (low < h && !over(low)) low++;
+    quad([bf, out(low), tf], skin1, side); quad([bb, out(N - low), tb], skin1, side); quad([tf, out(h), tb], skin1, side);
+    for (let q = 0; q < N; q++) { quad([out(q), out(q + 1), q < low ? bf : q < h ? tf : q < N - low ? tb : bb], skin1, side); const c = (arc[q][0] + arc[q + 1][0]) / 2, zc = (arc[q][1] + arc[q + 1][1]) / 2; quad([out(q), out(q + 1), inn(q + 1), inn(q)], 'Underbody', [0, y - c, z - zc]); }
     quad(arc.map((_, q) => inn(q)), 'Underbody', side); if (m < 0) return;
     const flip = (p) => [-p[0], p[1], p[2]], down = [0, -1, 0]; for (const [b, q] of [[bf, 0], [bb, N]]) quad([b, flip(b), flip(out(q)), flip(inn(q)), inn(q), out(q)], 'Underbody', down); quad([inn(0), flip(inn(0)), flip(inn(N)), inn(N)], 'Underbody', down);
   }
   for (const [e, i, dir] of [[front, 0, 1], [rear, n, -1]]) {
     const cuts = e.cuts ?? [-1, 1], at = (f, r) => { const p = P(i, r, 1); return [f * p[0], p[1], p[2] + dir * (e.bow || (cuts.length > 2 ? 0.002 : 0)) * (1 - f * f) * (prof[r][0] / prof[1][0])]; };
-    const [w0, w1] = e.rows ?? win, shared = new Map(); for (let c = 0; c + 1 < cuts.length; c++) { const group = e.win?.find((g) => (Array.isArray(g) ? g.includes(c) : g === c)), cell = shared.get(group) ?? { kind: group !== undefined ? 'win' : 'wall', end: dir, faces: [], glass: [] }; if (!cells.includes(cell)) cells.push(cell); if (Array.isArray(group)) shared.set(group, cell); for (let r = 0; r + 1 < R; r++) { const f = quad([at(cuts[c], r), at(cuts[c + 1], r), at(cuts[c + 1], r + 1), at(cuts[c], r + 1)], mat(r, 'end'), [0, 0.02, dir], cell); if (f && cell.kind === 'win' && r >= w0 && r < w1) cell.glass.push(f); } }
+    const [w0, w1] = e.rows ?? win, shared = new Map(); for (let c = 0; c + 1 < cuts.length; c++) { const group = e.win?.find((g) => (Array.isArray(g) ? g.includes(c) : g === c)), cell = shared.get(group) ?? { kind: group !== undefined ? (e.gap ? 'gap' : 'win') : 'wall', end: dir, faces: [], glass: [] }; if (!cells.includes(cell)) cells.push(cell); if (Array.isArray(group)) shared.set(group, cell); for (let r = 0; r + 1 < R; r++) { const f = quad([at(cuts[c], r), at(cuts[c + 1], r), at(cuts[c + 1], r + 1), at(cuts[c], r + 1)], e.mat ?? mat(r, 'end'), [0, 0.02, dir], cell); if (f && cell.kind !== 'wall' && r >= w0 && r < w1) cell.glass.push(f); } }
     if (cuts.length > 2) quad(cuts.map((f) => at(f, 0)), 'Underbody', [0, -1, 0]); // the bow's own bit of floor
   }
   const open = M.rim(skin).length; M.shade(skin, crease);
@@ -52,10 +55,11 @@ export function shell(k, { z0, prof, win, bays, front, rear, mat, lined = false,
     const w = c.kind === 'vent' ? frame * 0.8 : frame, body = c.glass[0].mat;
     const a = M.inset(c.glass, w, 0, body), b = lod.detail ? M.inset(c.glass, 0.022, lod.detail > 1 && c.kind !== 'vent' ? 0.018 : 0, 'Trim', 'Trim') : [];
     c.faces.push(...a, ...b); skin.push(...a, ...b);
-    for (const f of c.glass) f.mat = c.kind === 'vent' ? 'Trim' : clear ? 'Glass' : 'GlassDark';
-    if (c.kind === 'vent') { if (lod.detail > 1) slats(k, c, prof, win, w); } else c.pane = `Window${name}_${++nw}`;
+    for (const f of c.glass) f.mat = c.kind === 'vent' || (c.kind === 'gap' && !clear) ? 'Trim' : clear ? 'Glass' : 'GlassDark';
+    if (c.kind === 'vent') { if (lod.detail > 1) slats(k, c, prof, win, w); } else if (c.kind !== 'gap') c.pane = `Window${name}_${++nw}`;
   }
   const src = clear ? skin.filter((f) => f.mat !== 'Glass') : [], sunk = (f) => !f.n, L = clear ? M.lining(src.filter((f) => !sunk(f)), src.filter(sunk), 0.045, 'Interior', {}) : null;
+  if (clear) { const gone = new Set(cells.filter((c) => c.kind === 'gap').flatMap((c) => c.glass)); if (gone.size) M.f = M.f.filter((f) => !gone.has(f)); }
   let nd = 0; const pairs = hinged === 'pair'; // two leaves that part in the middle and swing out
   for (const c of cells) if (isDoor(c.kind)) {
     const w = c.z[0] - c.z[1], part = `Door${name}_${++nd}${c.m > 0 ? 'L' : 'R'}`, x = c.m * prof[1][0], next = bays[c.i + 1], leaf = bays[c.i - 1] && isDoor(kindAt(bays[c.i - 1], c.m)) && !isDoor(kindAt(next, c.m)) ? -1 : 1, y = prof[doorRow][1]; // of two leaves the rear one goes back

@@ -8,7 +8,7 @@ const KEY = 'badmotors.recipe'; const START = { type: 'sedan', era: '70s', purpo
 let recipe = START; try { recipe = clean(JSON.parse(localStorage.getItem(KEY))); } catch { /* first visit */ }
 const host = window.badmotors ?? null;
 const recall = (k) => { try { return localStorage.getItem(`${KEY}.${k}`); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(`${KEY}.${k}`, v); } catch { /* private window */ } };
-let zone = 'whole', past = [], future = [], car, scene3, rails, open = 0, openTo = 0, show = { open: false, wire: false, parts: false, lights: false, turn: false };
+let zone = 'whole', past = [], future = [], car, scene3, rails, open = 0, openTo = 0, bend = 0, bendTo = 0, show = { open: false, bend: false, wire: false, parts: false, lights: false, turn: false };
 
 // ---- stage ----------------------------------------------------------------------------------------------------
 const canvas = $('view'), fingers = new Map(), R = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -27,6 +27,7 @@ function frame() {
   queued = false; if (show.turn && !fingers.size) { orbit.yaw += 0.006; draw(); }
   if (goal) { let left = 0; for (const k in goal) { const d = goal[k] - orbit[k]; orbit[k] += d * 0.16; left += Math.abs(d); } if (left < 0.01) goal = null; draw(); }
   if (open !== openTo) { open = still.matches || Math.abs(openTo - open) < 0.02 ? openTo : open + (openTo - open) * 0.16; pose(); draw(); }
+  if (bend !== bendTo) { bend = still.matches || Math.abs(bendTo - bend) < 0.01 ? bendTo : bend + (bendTo - bend) * 0.1; pose(); draw(); }
   const h = car ? tall(car) * 0.45 : 0.6, c = Math.cos(orbit.pitch), k = orbit.dist * Math.max(1.1, 1.7 / cam.aspect) * (car ? size(car) : 1);
   cam.position.set(Math.sin(orbit.yaw) * c * k, h + Math.sin(orbit.pitch) * k, Math.cos(orbit.yaw) * c * k); cam.position.y = Math.max(0.12 + ground.position.y, cam.position.y); cam.lookAt(0, h, 0); R.render(S, cam);
 }
@@ -34,6 +35,7 @@ function pose() {
   if (!scene3) return; R.shadowMap.needsUpdate = true; const a = new THREE.Vector3();
   for (const n of car.nodes) {
     const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
+    if (n.bend) o.quaternion.setFromAxisAngle(a.set(...n.bend.axis), n.bend.max * n.bend.share * bend);
     if (n.hinge) o.quaternion.setFromAxisAngle(a.set(...n.hinge.axis), n.hinge.max * open);
     o.position.set(n.pivot[0] - pp[0], n.pivot[1] - pp[1], n.pivot[2] - pp[2]); if (n.slide) o.position.addScaledVector(a.set(...n.slide.axis), n.slide.max * open);
     if (show.parts && n.parent === 'Body') { // exploded: push each part away from the middle of the car
@@ -186,7 +188,7 @@ const seed = el('input', { id: 'seed', type: 'number', min: 0, step: 1, onchange
 function sync(skip) {
   for (const [b, id] of cards) press(b, recipe.type === id);
   for (const [b, k, id] of chips) press(b, recipe[k] === id);
-  const d = car?.design ?? {}, rail = !!TYPES[recipe.type].build; for (const id of ['p-Era', 'p-Job']) $(id).hidden = rail; // a wagon has neither
+  const d = car?.design ?? {}, rail = !!TYPES[recipe.type].build; toggles.bend.hidden = !car?.nodes.some((n) => n.bend); for (const id of ['p-Era', 'p-Job']) $(id).hidden = rail; // a wagon has neither
   for (const [k, row, range, num] of rows) { if (k in d && k !== skip) { const [lo, hi] = limits(recipe.type, k); range.min = num.min = lo; range.max = num.max = hi; } row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); range.style.setProperty('--at', `${(100 * (range.value - range.min)) / (range.max - range.min)}%`); }
   for (const [k, , s] of selects) if (k in d) s.value = d[k];
   for (const [id, p] of Object.entries(panels)) { const n = keysOf(id).filter((k) => k in recipe.set && k in d).length; p.count.textContent = n || ''; p.count.title = `${n} changed`; p.reset.hidden = !n; p.reset.textContent = `Reset ${n} ${n === 1 ? 'change' : 'changes'}`; }
@@ -201,11 +203,11 @@ $('undo').onclick = () => step(past, future); $('redo').onclick = () => step(fut
 let mine = null; const peek = (on) => { if (on && !mine) { mine = recipe; const { type, era, purpose, seed: n } = recipe; recipe = { type, era, purpose, seed: n, set: {} }; calm(); build(); $('compare').setAttribute('aria-pressed', true); } else if (!on && mine) { recipe = mine; mine = null; build(); $('compare').setAttribute('aria-pressed', false); } };
 $('compare').onpointerdown = () => peek(true); $('compare').onpointerup = $('compare').onpointerleave = $('compare').onpointercancel = $('compare').onblur = () => peek(false); $('compare').onkeydown = (e) => { if (/^( |Enter)$/.test(e.key)) { e.preventDefault(); peek(true); } }; $('compare').onkeyup = () => peek(false);
 for (const [name, v] of Object.entries(VIEWS)) $('views').append(el('button', { textContent: name, onclick: () => flyTo(...v) })), $('camera').append(el('option', { textContent: name })); $('camera').onchange = () => flyTo(...VIEWS[$('camera').value]);
-const toggles = {}; for (const [k, name] of Object.entries({ open: 'Doors', parts: 'Pull apart', wire: 'Wireframe', lights: 'Lights', turn: 'Turntable' })) { const b = toggles[k] = el('button', { textContent: name, onclick: () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); if (k === 'open') openTo = show.open ? 1 : 0; else if (k === 'lights') lights(); else if (k !== 'turn') build(); draw(); } }); b.setAttribute('aria-pressed', false); $('show').append(b); }
+const toggles = {}; for (const [k, name] of Object.entries({ open: 'Doors', bend: 'Bend', parts: 'Pull apart', wire: 'Wireframe', lights: 'Lights', turn: 'Turntable' })) { const b = toggles[k] = el('button', { textContent: name, onclick: () => { show[k] = !show[k]; b.setAttribute('aria-pressed', show[k]); if (k === 'open') openTo = show.open ? 1 : 0; else if (k === 'bend') bendTo = show.bend ? 1 : 0; else if (k === 'lights') lights(); else if (k !== 'turn') build(); draw(); } }); b.setAttribute('aria-pressed', false); $('show').append(b); }
 const drops = Object.entries({ auto: 'Automatic', workshop: 'Workshop', desert: 'Desert', night: 'Night' }).map(([k, name]) => { const b = press(el('button', { title: name + ' backdrop', onclick: () => { scenery = k; keep('backdrop', k); drops.forEach((x) => press(x, x === b)); backdrop(); draw(); } }), k === scenery); b.setAttribute('aria-label', name + ' backdrop'); b.style.background = BACK[k]?.[0] ?? `linear-gradient(90deg, ${BACK.workshop[0]} 50%, ${BACK.desert[0]} 50%)`; return b; }); $('backdrops').append(...drops); $('hint').hidden = !!recall('clicked');
 
 // ---- keyboard -------------------------------------------------------------------------------------------------
-const KEYS = { r: ['R', 'Surprise me', () => $('dice').click()], v: ['V', 'Next variation', () => $('next').click()], d: ['D', 'Open doors', () => toggles.open.click()], x: ['X', 'Pull apart', () => toggles.parts.click()], w: ['W', 'Wireframe', () => toggles.wire.click()], l: ['L', 'Lights', () => toggles.lights.click()], t: ['T', 'Turntable', () => toggles.turn.click()], p: ['P', 'Save a picture', () => $('shoot').click()], '/': ['/', 'Search vehicles', () => { left('t-types'); $('find').select(); }], '?': ['?', 'This list', () => $('d-help').showModal()] };
+const KEYS = { r: ['R', 'Surprise me', () => $('dice').click()], v: ['V', 'Next variation', () => $('next').click()], d: ['D', 'Open doors', () => toggles.open.click()], b: ['B', 'Bend a long bus', () => toggles.bend.hidden || toggles.bend.click()], x: ['X', 'Pull apart', () => toggles.parts.click()], w: ['W', 'Wireframe', () => toggles.wire.click()], l: ['L', 'Lights', () => toggles.lights.click()], t: ['T', 'Turntable', () => toggles.turn.click()], p: ['P', 'Save a picture', () => $('shoot').click()], '/': ['/', 'Search vehicles', () => { left('t-types'); $('find').select(); }], '?': ['?', 'This list', () => $('d-help').showModal()] };
 $('keys').append(...[['Ctrl+Z / Ctrl+Y', 'Undo, redo'], ['Ctrl+S', 'Save to the garage'], ['Ctrl+E', 'Export'], ['C', 'Hold to compare'], ['1 to 6', 'Camera'], ...Object.values(KEYS)].flatMap(([k, t]) => [el('dt', { textContent: k }), el('dd', { textContent: t })]));
 addEventListener('keydown', (e) => {
   if (document.querySelector('dialog[open]')) return; const key = e.key.toLowerCase(), typing = /TEXTAREA|SELECT/.test(e.target.tagName) || (e.target.tagName === 'INPUT' && !/range|checkbox|color/.test(e.target.type));

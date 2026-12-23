@@ -27,4 +27,5 @@ export const FLEET = {
   farmtrailer: T('Farm trailer', 'Carts', '80s', 'cart', 'farmtrailer', { length: 5.2, width: 2.1, height: 1.7, wheelRadius: 0.42, cargo: 'gravel', paints: ['#a63a1f', '#2f6b4a', '#275a8c', '#c79a2e', '#8b9196', '#5b6b4d'] }),
   trolley: T('Shopping trolley', 'Carts', '90s', 'cart', 'trolley', { length: 0.98, width: 0.56, height: 1.02, wheelRadius: 0.062, cargo: 'none', paints: ['#c0281f', '#275a8c', '#2f8a4a', '#d8a516', '#d0791a', '#4a4d50'] }),
   citybus: T('City bus', 'Buses', '80s', 'bus', 'city', { length: 11.0, width: 2.5, height: 3.06, wheelbase: 5.4, frontOverhang: 2.5, clearance: 0.36, wheelRadius: 0.48, windows: 6, paints: ['#a8231f', '#d9a514', '#2f6b4a', '#275a8c', '#c25a1c', '#4a4f53'], paint2: '#e8dfc4' }),
+  bendybus: T('Articulated bus', 'Buses', '80s', 'bus', 'city', { bendy: true, length: 16.5, width: 2.5, height: 3.06, wheelbase: 5.4, frontOverhang: 2.5, clearance: 0.36, wheelRadius: 0.48, windows: 6, paints: ['#a8231f', '#d9a514', '#2f6b4a', '#275a8c', '#c25a1c', '#4a4f53'], paint2: '#e8dfc4' }),
 };
