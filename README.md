@@ -1,6 +1,6 @@
 # BadMotors
 
-Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 41 characters (muscle car, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane…) × 7 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 2 buses (one bends in the middle) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
+Low-poly, game-ready vehicles from sliders. Cars and trucks: 10 everyday body types and 41 characters (muscle car, Maluch, Kartonik, Bochenek, state limousine, army trucks, tippers, mixer, crane…) × 7 eras × 8 jobs. Plus 14 rail vehicles (trams, locomotives, wagons), 2 buses (one bends in the middle), 6 building machines (excavator, bulldozer, wheel loader, steamroller, crawler crane, forklift) and 6 carts. (Working title. Possibly BadChopShop's second engine.)
 
 ```bash
 npm install
@@ -50,8 +50,8 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/vintage.js` | Old-timers: rounded fenders that stand free, running boards, headlamps on pods, a winch. Any type can have them (`wings: 'round'`, `lamps: 'pods'`) |
 | `core/extras.js` | Construction only some cars have: bolt-on wings, open tub and roll bar, chassis with a cargo bed, box or tank, scoops, louvres, spoilers |
 | `core/loads.js`, `core/parts.js` | Truck gear (tipping body, drum, crane, fuel tanks, stacks, lockers) and what anything can carry (gravel, sand, coal, logs, crates, barrels, hay, containers) |
-| `core/fleet.js` | Rail vehicles, buses and carts as data. **Add one here**, with a drawing in the next three files |
-| `core/rail.js`, `core/bus.js`, `core/carts.js` | How they're built. `core/shell.js` makes the bodies: one skin from a cross-section and a row of bays, windows and doors cut out, lined with its own inside |
+| `core/fleet.js` | Rail vehicles, buses, machines and carts as data. **Add one here**, with a drawing in the next four files |
+| `core/rail.js`, `core/bus.js`, `core/machines.js`, `core/carts.js` | How they're built. `core/shell.js` makes the bodies: one skin from a cross-section and a row of bays, windows and doors cut out, lined with its own inside |
 | `core/pack.js` | Mesh to nodes, buffers, UVs and hull, for every vehicle |
 | `core/mesh.js` | Welded mesh, creased normals, inset, cut, sweep, lathe |
 | `core/glb.js` | GLB writer: hinges, wheels, mass estimate in `extras`, convex hull |
@@ -62,6 +62,8 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/wasteland.js` | Lift, tractor tyres, axles, armour, ram, spikes, blower, side pipes, aerials, roof harpoon and loot |
 | `core/shot.js` | A picture of a vehicle without a graphics card |
 | `app/` | The desktop app (`main.mjs`, `preload.cjs`), command line (`cli.mjs`, `batch.mjs`), AI server (`mcp.mjs`) and the folders they share (`home.mjs`). `tools/app.mjs` packs it, `tools/app-ui.mjs` drives it |
+| `core/joints.js` | How machines move: joints, slides, rams, ropes and the working cycle, as plain numbers |
+| `core/rig.js` | What machines are bolted together from: beams, rams, tracks, tyres, cabs, buckets |
 | `core/batch.js`, `app/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
 | `tools/standalone.mjs` | Packs page, three.js and fonts into the offline file. `FILE=dist/BadMotors.html node tools/ui.mjs` checks it with the network cut |
 | `app.js`, `view.js`, `thumbs.js` | The builder page (three.js). `core/` never touches either |
@@ -75,6 +77,8 @@ Metres, +Y up, nose +Z, origin on the ground. Part names follow Baltic Drive's `
 (`extras.noor.axis`, `max`; positive opens). A centre-hinged hood is two parts, `Hood` (left) and `Hood_R`. Six-wheelers add a middle axle, `Wheel_ML` and `Wheel_MR`; `Wheel_RL`/`Wheel_RR` stay the last one. The recipe is stored in the file, so every car can be rebuilt.
 
 Sliding doors have `opens: 'slide'` in `extras.noor` (`axis`, `max` in metres), parts that turn all the way round have `marker: 'spin'` (`axis`): wheelsets, bogies, the mixer's drum, the crane.
+A long bus bends with `marker: 'bend'`: turn each such node by angle × `share`. Building machines move at nodes with `marker: 'joint'`: `axis`, `min` and `max` from the exported pose, in radians, or in metres when `slide` is true (forks, a crane's hook). An excavator has `Swing` > `Boom` > `Arm` > `Bucket`, a bulldozer `Blade` and `Ripper`, a loader `Front` (it steers by bending) > `Lift` > `Bucket`, a steamroller `Yoke` > `Roll_Front`, a forklift `Mast` > `Mast_Inner` > `Carriage`, a crane `Swing` > `Boom` > `Hoist` > `Hook`. On the crane, `marker: 'hang'` means keep it upright, and `marker: 'stretch'` means scale the rope along Y until it reaches the node in `at`.
+Rams are `Cylinder_…` and `Rod_…` (the crane's stay ropes are `Stay_…`) with `marker: 'aim'` and `at`, the name of the other half: after every move turn both so they point at each other. `core/joints.js` shows how in a dozen lines. Sprockets and idlers spin; the tracks themselves are rigid.
 Rail vehicles stand on standard gauge with y = 0 at the top of the rail, so wheel flanges reach 3 cm below it. `Bogie_F`/`Bogie_R` turn into curves, `Axle_1`… roll,
 and the origins of `Coupler_F`/`Coupler_R` are where the neighbour's coupler goes. The track in the preview isn't exported.
 
@@ -99,7 +103,7 @@ A flat tyre is shaped into the wheel and marked `flat: true` in its `extras.noor
 ## Not done
 
 Tried in Godot (Baltic Drive), not in NoorEngine. With extreme sliders a very short car can squeeze its back seat out through the roof. A plain pickup's
-tailgate is a separate part but has no hinge. No buses, road trailers for lorries, excavators or loaders,
+tailgate is a separate part but has no hinge. No road trailers for lorries,
 armoured vehicles, motorbikes or crash damage (dents), and nothing properly round (Beetle, 1950s bubbles): the skin likes a shoulder line. Truck beds are
 fixed boxes, so the closed cab is the only part with a lining. Mass figures are guesses from size.
-Rail vehicles, buses and carts have no era or job, and age only in their paint and materials: no parts go missing. Containers, wood and canvas take no lettering. Pulled-off moulded bumpers aren't possible: they're part of the skin. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.
+Rail vehicles, buses, machines and carts have no era or job, and age only in their paint and materials: no parts go missing. Containers, wood and canvas take no lettering. Pulled-off moulded bumpers aren't possible: they're part of the skin. The steam engine's rods are one rigid part per side: a game has to move them itself. Dimensions are typical ones from general knowledge, not measured from drawings.

@@ -1,5 +1,5 @@
 /**
- * Everything without a car's body. `build` picks the workshop (rail.js, carts.js or bus.js), `shape` the drawing in it.
+ * Everything without a car's body. `build` picks the workshop (rail.js, carts.js, bus.js or machines.js), `shape` the drawing in it.
  * Metres. Rail vehicles stand on standard gauge, y = 0 is the top of the rail. Only the options listed here can be changed.
  */
 const T = (label, group, home, build, shape, more) => ({ label, group, home, build, shape, ...more });
@@ -28,4 +28,10 @@ export const FLEET = {
   trolley: T('Shopping trolley', 'Carts', '90s', 'cart', 'trolley', { length: 0.98, width: 0.56, height: 1.02, wheelRadius: 0.062, cargo: 'none', paints: ['#c0281f', '#275a8c', '#2f8a4a', '#d8a516', '#d0791a', '#4a4d50'] }),
   citybus: T('City bus', 'Buses', '80s', 'bus', 'city', { length: 11.0, width: 2.5, height: 3.06, wheelbase: 5.4, frontOverhang: 2.5, clearance: 0.36, wheelRadius: 0.48, windows: 6, paints: ['#a8231f', '#d9a514', '#2f6b4a', '#275a8c', '#c25a1c', '#4a4f53'], paint2: '#e8dfc4' }),
   bendybus: T('Articulated bus', 'Buses', '80s', 'bus', 'city', { bendy: true, length: 16.5, width: 2.5, height: 3.06, wheelbase: 5.4, frontOverhang: 2.5, clearance: 0.36, wheelRadius: 0.48, windows: 6, paints: ['#a8231f', '#d9a514', '#2f6b4a', '#275a8c', '#c25a1c', '#4a4f53'], paint2: '#e8dfc4' }),
+  excavator: T('Excavator', 'Construction', '80s', 'machine', 'excavator', { length: 8.6, width: 2.8, height: 3.0, wheelbase: 3.4, clearance: 0.45, wheelRadius: 0.42, shoe: 0.6, arm: 2.75, bucket: 1.15, paints: ['#d99a16', '#c25a1c', '#d8c21a', '#a8231f', '#2f6b4a', '#8b9196'], paint2: '#2f3234' }),
+  dozer: T('Bulldozer', 'Construction', '80s', 'machine', 'dozer', { length: 5.4, width: 2.5, height: 3.1, wheelbase: 2.6, clearance: 0.42, wheelRadius: 0.45, shoe: 0.54, blade: 3.3, paints: ['#d6a11a', '#c25a1c', '#d8c21a', '#a8231f', '#2f6b4a', '#8b9196'], paint2: '#2f3234' }),
+  loader: T('Wheel loader', 'Construction', '80s', 'machine', 'loader', { length: 7.2, width: 2.5, height: 3.3, wheelbase: 2.95, clearance: 0.46, wheelRadius: 0.74, bucket: 2.6, paints: ['#d99a16', '#c25a1c', '#d8c21a', '#a8231f', '#2f6b4a', '#8b9196'], paint2: '#2f3234' }),
+  steamroller: T('Steamroller', 'Construction', '40s', 'machine', 'steamroller', { length: 5.0, width: 2.1, height: 3.15, wheelbase: 2.9, wheelRadius: 0.8, frame: 'paint2', paints: ['#2d5a3d', '#1f2224', '#5c1717', '#24476e', '#6b3524', '#4a4f53'], paint2: '#9c1f1d' }),
+  crane: T('Crawler crane', 'Construction', '80s', 'machine', 'crane', { length: 9.8, width: 3.2, height: 3.1, wheelbase: 3.8, clearance: 0.48, wheelRadius: 0.44, shoe: 0.66, paints: ['#a8231f', '#d99a16', '#275a8c', '#c25a1c', '#2f6b4a', '#8b9196'], paint2: '#2f3234' }),
+  forklift: T('Forklift', 'Construction', '80s', 'machine', 'forklift', { length: 3.4, width: 1.15, height: 2.1, wheelbase: 1.45, clearance: 0.12, wheelRadius: 0.32, mast: 2.1, cargo: 'crates', paints: ['#c25a1c', '#d99a16', '#a8231f', '#2f6b4a', '#275a8c', '#8b9196'], paint2: '#26292b' }),
 };

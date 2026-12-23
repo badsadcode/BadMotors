@@ -6,7 +6,7 @@ import { hood } from './hood.js'; import { add, sub, mul, dot, cross, norm, lerp
 import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
 import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import { finish } from './pack.js';
-import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js';
+import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js'; import { buildMachine } from './machines.js';
 
 export const LODS = {
   0: { arch: 10, corner: 2, wheel: 18, open: true, detail: 2 },
@@ -17,7 +17,7 @@ const RIM = { '40s': 0.58, '60s': 0.6, '70s': 0.61, '80s': 0.63, '90s': 0.65, '2
 const SIDES = [[1, 'L'], [-1, 'R']], FREE = /civilian|wasteland/; // jobs that leave the roof free
 
 export function buildCar(recipe) {
-  const other = { rail: buildRail, cart: buildCart, bus: buildBus }[TYPES[recipe.type].build]; if (other) return other(recipe, LODS[recipe.lod ?? 0]); // no car's skin on these
+  const other = { rail: buildRail, cart: buildCart, bus: buildBus, machine: buildMachine }[TYPES[recipe.type].build]; if (other) return other(recipe, LODS[recipe.lod ?? 0]); // no car's skin on these
   const d = design(recipe), lod = LODS[recipe.lod ?? 0], opt = { interior: true, engine: true, ...recipe.include };
   const S = buildSkin(d, lod), M = S.mesh, X = S.idx, last = S.last, nF = S.nF, Z = S.z;
   const nodes = new Map([['Body', { name: 'Body', parent: null, pivot: [0, 0, 0] }]]);

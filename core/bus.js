@@ -22,7 +22,7 @@ export function buildBus(recipe, lod) {
 }
 
 /** The same toolbox, but whatever would hang on the body hangs on `root`. */
-function onto(k, root) {
+export function onto(k, root) {
   const q = (p) => (!p || p === 'Body' ? root : p);
   return { ...k, node: (n, p, at, more) => k.node(n, q(p), at, more), claim: (fs, p) => k.claim(fs, q(p)), box: (c, s, mat, p, o) => k.box(c, s, mat, q(p), o), slab: (x, y, z, mat, p, o) => k.slab(x, y, z, mat, q(p), o), tube: (pts, r, mat, p, ...o) => k.tube(pts, r, mat, q(p), ...o) };
 }

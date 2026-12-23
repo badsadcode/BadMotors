@@ -1,11 +1,13 @@
 /** The last step for everything we build: faces sorted into nodes, then into buffers per material. */
 import { dot, sub, len } from './mesh.js';
 
+/** The size of the flat template in metres, and what lies in its middle. Machines bring their own: an arm sticks out at the front and over the roof. */
+export const sheet = (d) => ({ L: (d.sheet?.L ?? d.length) + 0.3, W: (d.sheet?.W ?? d.width) + 0.3, H: (d.sheet?.H ?? d.height) + 0.1, mid: d.sheet?.mid ?? 0 });
 /** Where a face lands on the flat template, and how each of its points maps there. Hidden faces share a narrow strip, so no sign shows up inside a truck bed. */
 function layout(M, f, d) {
-  const L = d.length + 0.3, W = d.width + 0.3, H = d.height + 0.1, fn = M.flat(f), left = f.tag.side ? f.tag.side > 0 : fn[0] > 0;
+  const { L, W, H, mid } = sheet(d), fn = M.flat(f), left = f.tag.side ? f.tag.side > 0 : fn[0] > 0;
   const chart = f.tag.chart && f.tag.chart !== 'under' && f.tag.chart !== 'other' ? f.tag.chart : Math.abs(fn[0]) > 0.7 ? 'side' : Math.abs(fn[1]) > 0.6 ? 'top' : fn[2] > 0 ? 'front' : 'rear';
-  return { fn, chart: chart === 'side' ? (left ? 'left' : 'right') : chart, uv: ([px, py, pz], hidden) => { const z = pz / L + 0.5, y = py / H, x = px / W + 0.5; if (hidden) return [chart === 'side' || chart === 'top' ? z : x, 0.627 + y * 0.016]; return chart === 'side' ? (left ? [1 - z, 0.02 + y * 0.29] : [z, 0.33 + y * 0.29]) : chart === 'top' ? [z * 0.72, 0.65 + x * 0.34] : chart === 'front' ? [0.74 + x * 0.25, 0.83 + y * 0.16] : [0.74 + (1 - x) * 0.25, 0.65 + y * 0.16]; } };
+  return { fn, chart: chart === 'side' ? (left ? 'left' : 'right') : chart, uv: ([px, py, pz], hidden) => { const z = (pz - mid) / L + 0.5, y = py / H, x = px / W + 0.5; if (hidden) return [chart === 'side' || chart === 'top' ? z : x, 0.627 + y * 0.016]; return chart === 'side' ? (left ? [1 - z, 0.02 + y * 0.29] : [z, 0.33 + y * 0.29]) : chart === 'top' ? [z * 0.72, 0.65 + x * 0.34] : chart === 'front' ? [0.74 + x * 0.25, 0.83 + y * 0.16] : [0.74 + (1 - x) * 0.25, 0.65 + y * 0.16]; } };
 }
 /** Painted faces that lie behind other painted faces of the same view. */
 function behind(M, d, lays) {

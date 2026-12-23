@@ -3,7 +3,7 @@
  * rust and dirt are worked out from that. So rust starts at arches, sills and panel edges, and runs across the seams of the layout.
  * Nothing to paint and nothing worn -> no texture at all.
  */
-import { markings, schemeOf } from './livery.js';
+import { sheet } from './pack.js'; import { markings, schemeOf } from './livery.js';
 const MARKS = ['Paint', 'Paint2'], hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const hash = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function noise(x, y, z) { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); x -= X; y -= Y; z -= Z; x *= x * (3 - 2 * x); y *= y * (3 - 2 * y); z *= z * (3 - 2 * z);
@@ -34,13 +34,13 @@ export function skin(car, scale = 1) {
     }
   } });
   // ---- free metal for signs -----------------------------------------------------------------------------------------------
-  const LL = d.length + 0.3, WW = d.width + 0.3, HH = d.height + 0.1;
-  const uv = { side: (a, b) => [0.5 - a / LL, 0.98 - (b / HH) * 0.29], front: (a, b) => [0.74 + (a / WW + 0.5) * 0.25, 0.17 - (b / HH) * 0.16], rear: (a, b) => [0.74 + (0.5 - a / WW) * 0.25, 0.35 - (b / HH) * 0.16] };
+  const { L: LL, W: WW, H: HH, mid: z0 } = sheet(d);
+  const uv = { side: (a, b) => [0.5 - (a - z0) / LL, 0.98 - (b / HH) * 0.29], front: (a, b) => [0.74 + (a / WW + 0.5) * 0.25, 0.17 - (b / HH) * 0.16], rear: (a, b) => [0.74 + (0.5 - a / WW) * 0.25, 0.35 - (b / HH) * 0.16] };
   /** Smooth metal first; ribbed wagon sides would leave next to nothing, so there a sign may run over the ribs. */
   const find = (chart, aspect, max, o = {}) => { const q = spot(chart, aspect, max, o, 0.035); if (!car.vehicle || q?.h > max * 0.6) return q; const r = spot(chart, aspect, max, o, 0.085); return r && (!q || r.h > q.h * 1.4) ? r : q; };
   function spot(chart, aspect, max, { clear, bias = 0, whole = false, range, mid = d.height * 0.5 }, step) {
-    const C = 0.04, side = chart === 'side', a0 = side ? -LL / 2 : -WW / 2, na = Math.floor((side ? LL : WW) / C), nb = Math.floor(HH / C), bad = new Uint8Array(na * nb), depth = new Float32Array(na * nb), part = new Uint8Array(na * nb), coat = new Uint8Array(na * nb);
-    for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const b = (j + 0.5) * C, k = j * na + i; if (clear && b > clear[0] && b < clear[1]) bad[k] = 1; if (range && (a0 + i * C < range[0] || a0 + (i + 1) * C > range[1])) bad[k] = 1; for (const o of [-0.35, 0, 0.35]) { const [u, v] = uv[chart](a0 + (i + 0.5) * C, b + o * C), t = Math.min(H - 1, Math.floor(v * H)) * W + Math.min(W - 1, Math.max(0, Math.floor(u * W))); depth[k] = near[t]; part[k] = whose[t]; coat[k] = front[t]; if (front[t] < 2) bad[k] = 2; } }
+    const C = 0.04, side = chart === 'side', a0 = side ? z0 - LL / 2 : -WW / 2, na = Math.floor((side ? LL : WW) / C), nb = Math.floor(HH / C), bad = new Uint8Array(na * nb), depth = new Float32Array(na * nb), part = new Uint8Array(na * nb), coat = new Uint8Array(na * nb);
+    for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) { const b = (j + 0.5) * C, k = j * na + i; if (clear && b > clear[0] && b < clear[1]) bad[k] = 1; if (side && car.vehicle?.joints && car.nodes.some((n) => n.wheel && Math.hypot(a0 + (i + 0.5) * C - n.pivot[2], b - n.pivot[1]) < n.wheel.radius + 0.17)) bad[k] = 1; if (range && (a0 + i * C < range[0] || a0 + (i + 1) * C > range[1])) bad[k] = 1; for (const o of [-0.35, 0, 0.35]) { const [u, v] = uv[chart](a0 + (i + 0.5) * C, b + o * C), t = Math.min(H - 1, Math.floor(v * H)) * W + Math.min(W - 1, Math.max(0, Math.floor(u * W))); depth[k] = near[t]; part[k] = whose[t]; coat[k] = front[t]; if (front[t] < 2) bad[k] = 2; } }
     for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) if (bad[j * na + i] === 2) for (const [x, y] of [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]]) if (x >= 0 && y >= 0 && x < na && y < nb) bad[y * na + x] ||= 1; // air around handles and strips
     for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) for (const [x, y] of [[i + 1, j], [i, j + 1]]) if (x < na && y < nb && (Math.abs(depth[y * na + x] - depth[j * na + i]) > step || coat[y * na + x] !== coat[j * na + i] || (whole && part[y * na + x] !== part[j * na + i]))) bad[j * na + i] = 1;
     const S = new Int32Array((na + 1) * (nb + 1)); for (let j = 0; j < nb; j++) for (let i = 0; i < na; i++) S[(j + 1) * (na + 1) + i + 1] = (bad[j * na + i] ? 1 : 0) + S[j * (na + 1) + i + 1] + S[(j + 1) * (na + 1) + i] - S[j * (na + 1) + i];

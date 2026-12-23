@@ -33,7 +33,7 @@ export function make({ name, recipe, lods }) {
     const car = buildCar({ ...recipe, lod }), data = toGLB(car, name), file = `${name}/${name}_lod${lod}.glb`; files.push({ name: file, data }); out.vehicle ??= vehicleData(car);
     out.lods.push({ lod, file, bytes: data.length, triangles: car.stats.tris, parts: car.nodes.map((n) => {
       const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity]; for (const g of Object.values(n.prims)) g.pos.forEach((v, i) => { const k = i % 3; if (v < min[k]) min[k] = v; if (v > max[k]) max[k] = v; });
-      const move = n.hinge ? { opens: 'hinge', axis: n.hinge.axis, max: n.hinge.max } : n.slide ? { opens: 'slide', axis: n.slide.axis, max: n.slide.max } : n.bend ? { opens: 'bend', axis: n.bend.axis, max: +(n.bend.max * n.bend.share).toFixed(4) } : n.wheel || n.spin ? { opens: 'spin', axis: n.spin?.axis ?? [1, 0, 0] } : {};
+      const move = n.hinge ? { opens: 'hinge', axis: n.hinge.axis, max: n.hinge.max } : n.slide ? { opens: 'slide', axis: n.slide.axis, max: n.slide.max } : n.joint ? { opens: n.joint.slide ? 'slide' : 'joint', axis: n.joint.axis, min: n.joint.min, max: n.joint.max } : n.aim ? { opens: `aims at ${n.aim}` } : n.hang ? { opens: 'hangs' } : n.stretch ? { opens: `reaches to ${n.stretch}` } : n.bend ? { opens: 'bend', axis: n.bend.axis, max: +(n.bend.max * n.bend.share).toFixed(4) } : n.wheel || n.spin ? { opens: 'spin', axis: n.spin?.axis ?? [1, 0, 0] } : {};
       return { name: n.name, parent: n.parent ?? '', kind: n.part ?? (n.light ? 'light' : ''), ...move, origin: n.pivot.map(mm), size: n.tris ? max.map((v, k) => mm(v - min[k])) : [0, 0, 0], triangles: n.tris, materials: Object.keys(n.prims) };
     }) });
   }
@@ -43,8 +43,8 @@ export function make({ name, recipe, lods }) {
 const cell = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; }, bytes = (s) => new TextEncoder().encode(s);
 /** The same facts twice: parts.csv for a spreadsheet, batch.json for a game's importer (recipes included, so it can be run again). */
 export function partsList(entries) {
-  const rows = [['vehicle', 'lod', 'part', 'parent', 'kind', 'opens', 'axis', 'max', 'origin_x', 'origin_y', 'origin_z', 'size_x', 'size_y', 'size_z', 'triangles', 'materials']];
-  for (const e of entries) for (const l of e.lods) for (const p of l.parts) rows.push([e.name, l.lod, p.name, p.parent, p.kind, p.opens, p.axis?.map(mm).join(' '), p.max, ...p.origin, ...p.size, p.triangles, p.materials.join(' ')]);
+  const rows = [['vehicle', 'lod', 'part', 'parent', 'kind', 'opens', 'axis', 'max', 'origin_x', 'origin_y', 'origin_z', 'size_x', 'size_y', 'size_z', 'triangles', 'materials', 'min']];
+  for (const e of entries) for (const l of e.lods) for (const p of l.parts) rows.push([e.name, l.lod, p.name, p.parent, p.kind, p.opens, p.axis?.map(mm).join(' '), p.max, ...p.origin, ...p.size, p.triangles, p.materials.join(' '), p.min]);
   return [{ name: 'parts.csv', data: bytes(rows.map((r) => r.map(cell).join(',')).join('\r\n') + '\r\n') }, { name: 'batch.json', data: bytes(JSON.stringify({ generator: 'BadMotors', units: 'metres, +Y up, nose +Z', vehicles: entries }, null, 1)) }];
 }
 
