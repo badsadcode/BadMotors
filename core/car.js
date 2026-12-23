@@ -5,7 +5,7 @@
 import { hood } from './hood.js'; import { add, sub, mul, dot, cross, norm, lerp, mix, clamp, len } from './mesh.js';
 import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
-import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import * as prewar from './prewar.js'; import * as fifties from './fifties.js'; import { lorryWheel } from './trailers.js'; import { hitch } from './towing.js';
+import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import * as field from './field.js'; import * as prewar from './prewar.js'; import * as fifties from './fifties.js'; import { lorryWheel } from './trailers.js'; import { hitch } from './towing.js';
 import { finish, fitSheet } from './pack.js';
 import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js'; import { buildMachine } from './machines.js';
 
@@ -65,7 +65,7 @@ export function buildCar(recipe) {
     if (isVan && d.glazed) { window(glassCells(X.B, X.doorE), d.pillarW * 1.5, `Window_R${s}`); window(glassCells(X.doorE, X.C), d.pillarW * 1.5, `Window_C${s}`); node(`Window_R${s}`, 'Body', [0, 0, 0]); }
     if (!isVan && !isPickup) window(glassCells(X.B, coupe && (hatch || d.longQuarter) ? X.C : X.doorE), d.pillarW * 0.62, coupe ? `Window_Q${s}` : `Window_R${s}`, 'Paint', !!d.intakes);
     if (quarter && !d.forward) window(glassCells(X.A, X.doorF), d.pillarW * 0.6, `Window_Q${s}`);
-    if (d.sixLight ? gapTop > 0.3 : hatch && !isVan && !coupe && gapTop > 0.42) window(glassCells(X.doorE, X.C), d.pillarW * 0.95, `Window_C${s}`, 'Paint', d.blind);
+    if (d.sixLight ? gapTop > 0.3 : hatch && !isVan && !coupe && gapTop > 0.42) window(glassCells(X.doorE, X.C), d.quarterPane ?? d.pillarW * 0.95, `Window_C${s}`, 'Paint', d.blind);
     for (const w of [`Window_C${s}`]) node(w, 'Body', [0, 0, 0]);
     node(`Window_Q${s}`, 'Body', [0, 0, 0]);
   }
@@ -128,7 +128,7 @@ export function buildCar(recipe) {
 
     if (loaded) continue;
     const tp = node(`Taillight_${s}`, 'Body', [0, 0, 0], { light: 'tail' });
-    if (d.tails === 'stalk') { prewar.tailLamp(k, m, tp); continue; }
+    if (d.tails === 'stalk') { prewar.tailLamp(k, m, tp); continue; } if (d.tails === 'bolted') { field.tailLamp({ ...k, last }, m, tp); continue; }
     const tall = d.tails === 'tall', from = tall ? (isPickup || isVan ? X.tailCorner : X.tailCorner) : wrapR, to = tall ? last - 3 : last - 2;
     const tc = pick((p, i, j, sd) => p === 'band' && sd === m && i >= from && i < to && (j === 3 || (tall && j === 4)));
     for (const f of tc) f.mat = 'LightTail';
@@ -190,7 +190,7 @@ export function buildCar(recipe) {
       if (d.bumper === 'plastic' && lod.detail > 1) bumperSweep(part, dir, 1.55, [[0.018, -0.014], [0.03, -0.01], [0.03, 0.01], [0.018, 0.014]], 'Trim', 0.6);
     } else {
       const beam = d.bumper === 'steel';
-      bumperSweep(part, dir, 1.72, beam ? [[0.0, -0.07], [0.075, -0.07], [0.09, -0.055], [0.09, 0.055], [0.075, 0.07], [0.0, 0.07]] : [[-0.01, -0.05], [0.03, -0.052], [0.052, -0.03], [0.057, 0], [0.052, 0.028], [0.034, 0.045], [-0.01, 0.042]], beam ? 'Trim' : d.bumperPaint ? 'Paint' : 'Chrome', beam ? 0.0 : 0.55);
+      bumperSweep(part, dir, 1.72, beam && d.field ? [[0.0, -0.06], [0.08, -0.06], [0.08, 0.06], [0.0, 0.06]] : beam ? [[0.0, -0.07], [0.075, -0.07], [0.09, -0.055], [0.09, 0.055], [0.075, 0.07], [0.0, 0.07]] : [[-0.01, -0.05], [0.03, -0.052], [0.052, -0.03], [0.057, 0], [0.052, 0.028], [0.034, 0.045], [-0.01, 0.042]], beam ? 'Trim' : d.bumperPaint ? 'Paint' : 'Chrome', beam ? 0.0 : 0.55);
       if (!beam && d.bumperPaint && lod.detail) for (const m of [1, -1]) bumperSweep(part, dir, 1.72, [[-0.01, -0.058], [0.036, -0.06], [0.064, -0.034], [0.064, 0.036], [0.036, 0.054], [-0.01, 0.05]], 'Trim', 0.6, m); // rubber ends
       if (!beam && !d.bumperPaint && !/20s|30s|40|50|60/.test(d.era) && lod.detail > 1) bumperSweep(part, dir, 1.72, [[0.045, -0.013], [0.064, -0.011], [0.064, 0.011], [0.045, 0.013]], 'Rubber', 0.45);
       if (!beam && !d.bumperPaint && /20s|30s|40|50|60/.test(d.era) && lod.detail > 1) for (const m of [1, -1]) { const q = S.bandAt(dir > 0 ? 1.6 : last - 1.6, 1.72, m); claim(M.box(add(q.p, mul(q.n, 0.045)), [0.035, 0.15, 0.06], 'Chrome', {}, { chamfer: 0.012, taper: 0.8, frame: { x: [q.n[2], 0, -q.n[0]], y: [0, 1, 0], z: q.n } }), part); }
@@ -356,7 +356,7 @@ export function buildCar(recipe) {
     if (d.bumper === 'blade' && !d.fender) for (const m of [1, -1]) { const q = S.bandAt(3.1, 2.45, m); claim(M.box(add(q.p, mul(q.n, 0.006)), [0.11, 0.045, 0.03], 'LightIndicator', {}, { chamfer: 0.01, taper: 0.85, frame: frameAt(q) }), `Headlight_${m > 0 ? 'L' : 'R'}`); }
     if (d.spear === 'spear' || d.duo === 'flash' && 'spear' in d) fifties.spear(k, doorParts);
     if (d.blinkers) for (const m of [1, -1]) disc(S.bandAt(3.15, 2.5, m), 0.042, 'LightIndicator', `Headlight_${m > 0 ? 'L' : 'R'}`, 0.014, 'Trim');
-    const plate = (c, r, part, out) => { const q = S.bandAt(c, r), w = 0.44; claim(M.box(add(q.p, mul(q.n, out)), [w, 0.11, 0.012], 'Plate', {}, { frame: frameAt(q) }), part); };
+    const plate = (c, r, part, out) => { const q = S.bandAt(c, r), w = 0.44, x = c === last && d.spare === 'tail' ? d.plateX ?? 0 : 0; claim(M.box(add(add(q.p, [x, 0, 0]), mul(q.n, out)), [w, 0.11, 0.012], 'Plate', {}, { frame: frameAt(q) }), part); };
     const proud = d.bumper === 'blade' ? 0.068 : d.bumper === 'steel' ? 0.1 : d.bumper === 'plastic' ? 0.04 : 0.008;
     if ((!d.winch && !(d.fender && !wrapBumper)) || d.ram !== 'none') plate(0, wrapBumper ? 1.62 : 1.2, 'Bumper_Front', wrapBumper ? proud : 0.03);
     if (!loaded) plate(last, wrapBumper && d.bumper === 'body' && !hatch ? 1.55 : hatch || isPickup ? 2.75 : 3.4, hatch && !isVan || isPickup ? 'Trunk' : wrapBumper && d.bumper === 'body' && !hatch ? 'Bumper_Rear' : isVan ? 'Door_BR' : 'Trunk', 0.008);
@@ -377,7 +377,7 @@ export function buildCar(recipe) {
   if (d.spare === 'fender' && lod.detail) prewar.sideMounts(k, wheel);
   if (d.top === 'open') { more.openRails(k, doorSpans, 'Trunk'); if (d.fender) prewar.folded(k); }
   if (d.spare === 'tail' && lod.detail && !loaded && !isVan) more.spare(k, 'Trunk');
-  if (d.splitScreen || d.roofRing) more.bodyDetails(k); if (lod.detail > 1 && (d.gutter || d.fenderTrim)) vintage.mouldings(k);
+  if (d.field) field.fittings(k, doorParts); if (d.splitScreen || d.roofRing) more.bodyDetails(k); if (lod.detail > 1 && (d.gutter || d.fenderTrim)) vintage.mouldings(k);
   if (d.hood && lod.detail && nodes.has('Hood')) hood(k);
   if (d.scoop !== 'none' && lod.detail && !isVan) more.scoop(k);
   if (d.louvres && lod.detail > 1 && !hatch && !isPickup) more.louvres(k, 'Trunk');
@@ -389,15 +389,15 @@ export function buildCar(recipe) {
     const R = /tractor|mud/.test(d.tyres) && lod.detail ? full * 0.92 : full, w = W / 2, r = R * (look === 'offroad' ? 0.56 : look === 'painted' ? 0.6 : look === 'ringed' ? 0.54 : RIM[d.era]), seg = d.wings === 'round' && lod.detail > 1 && d.tyres !== 'mud' ? (!d.fender ? 22 : /^Spare/.test(part) ? 14 : 18) : lod.wheel, L = (prof, mat, deg) => claim(M.lathe(hub, prof.map(([x, q]) => [x * m, q]), seg, mat, {}, deg), part);
     const fix = (fs) => { if (m < 0) fs.forEach((f) => { f.v.reverse(); f.n?.reverse(); }); return fs; };
     const off = look === 'offroad';
-    fix(L(d.fender && lod.detail ? [[w - 0.016, r], [w, lerp(r, R, 0.42)], [w - 0.008, R - 0.03], [w - 0.03, R], [-w + 0.03, R], ...(/^Spare_/.test(part) ? [] : [[-w + 0.016, r]])] : lod.detail ? [[w - 0.016, r], [w, lerp(r, R, 0.42)], [w - 0.008, R - 0.03], [w - 0.032, R], [-w + 0.032, R], [-w + 0.008, R - 0.03], [-w + 0.016, r]] : [[w - 0.01, r], [w - 0.02, R], [-w + 0.02, R], [-w + 0.01, r]], 'Rubber', off ? 20 : 42).map((f) => { f.v.reverse(); f.n?.reverse(); return f; }));
+    fix(L(d.fender && lod.detail ? [[w - 0.016, r], [w, lerp(r, R, 0.42)], [w - 0.008, R - 0.03], [w - 0.03, R], [-w + 0.03, R], ...(/^Spare_/.test(part) ? [] : [[-w + 0.016, r]])] : lod.detail && d.tyres === 'mud' ? [[w - 0.016, r], [w, lerp(r, R, 0.42)], [w - 0.02, R], [-w + 0.02, R], ...(/^Spare/.test(part) ? [] : [[-w + 0.016, r]])] : lod.detail ? [[w - 0.016, r], [w, lerp(r, R, 0.42)], [w - 0.008, R - 0.03], [w - 0.032, R], [-w + 0.032, R], [-w + 0.008, R - 0.03], [-w + 0.016, r]] : [[w - 0.01, r], [w - 0.02, R], [-w + 0.02, R], [-w + 0.01, r]], 'Rubber', off ? 20 : 42).map((f) => { f.v.reverse(); f.n?.reverse(); return f; }));
     if (d.twin && /^Wheel_[MR]/.test(part)) { const x = -W - 0.03; fix(L(lod.detail ? [[w - 0.016 + x, r], [w + x, lerp(r, R, 0.5)], [w - 0.03 + x, R], [-w + 0.03 + x, R], [-w + x, lerp(r, R, 0.5)], [-w + 0.016 + x, r]] : [[w + x, r], [w - 0.02 + x, R], [-w + 0.02 + x, R], [-w + x, r]], 'Rubber').map((f) => { f.v.reverse(); f.n?.reverse(); return f; })); }
     if (d.tyres === 'white' && lod.detail) fix(L([...(lod.detail > 1 && !/^Spare/.test(part) ? [[w - 0.0005, r + (R - r) * 0.62]] : []), [w + 0.0035, lerp(r, R, 0.42)], [w - 0.0135, r + (R - r) * 0.12]], 'Plate', 60));
     const spoked = ['five', 'ten', 'blade'].includes(look) && lod.detail > 0;
     if (/artillery|wire/.test(look) && lod.detail) prewar.spokes(k, { hub, m, part, r, w, look, L, fix });
     else if (!spoked) {
       const cap = look === 'hubcap', cover = look === 'cover', far = { artillery: 'Wood', wire: 'Frame', ...(d.fender && !lod.detail && { painted: 'Paint' }) }[look];
-      const mats = far ? [far] : look === 'ringed' ? ['Rim', 'Rim', 'Trim', 'Trim', 'Trim', 'Trim'] : look === 'painted' ? ['Paint', 'Paint', 'Paint', 'Paint', 'Chrome'] : cap ? ['Chrome', 'Paint2', 'Trim', 'Chrome', 'Chrome'] : cover ? ['Rim'] : ['Rim', 'Rim', 'Rim', 'Rim', 'Chrome'];
-      const prof = far ? [[w - 0.012, r], [w - 0.03, r * 0.85], [w - 0.012, 0]] : cover ? [[w - 0.014, r], [w - 0.006, r * 0.94], [w - 0.012, r * 0.55], [w - 0.022, r * 0.3], [w - 0.016, 0]] : cap ? [[w - 0.012, r], [w - 0.016, r * 0.92], [w - 0.035, r * 0.76], [w - 0.03, r * 0.7], [w - 0.002, r * 0.4], [w + 0.008, 0]] : look === 'ringed' ? [[w - 0.012, r], [w - 0.018, r * 0.9], [w - 0.06, r * 0.82], [w - 0.035, r * 0.5], [w - 0.03, 0]] : [[w - 0.012, r], [w - 0.018, r * 0.9], [w - 0.055, r * 0.82], [w - 0.03, r * 0.6], [w - 0.034, r * 0.3], [w - 0.012, r * 0.24], [w - 0.008, 0]];
+      const mats = far ? [far] : look === 'ringed' ? ['Rim', 'Rim', 'Trim', 'Trim', 'Trim', 'Trim'] : look === 'painted' ? (d.field ? ['Paint', 'Paint', 'Trim'] : ['Paint', 'Paint', 'Paint', 'Paint', 'Chrome']) : cap ? ['Chrome', 'Paint2', 'Trim', 'Chrome', 'Chrome'] : cover ? ['Rim'] : ['Rim', 'Rim', 'Rim', 'Rim', 'Chrome'];
+      const prof = far ? [[w - 0.012, r], [w - 0.03, r * 0.85], [w - 0.012, 0]] : cover ? [[w - 0.014, r], [w - 0.006, r * 0.94], [w - 0.012, r * 0.55], [w - 0.022, r * 0.3], [w - 0.016, 0]] : cap ? [[w - 0.012, r], [w - 0.016, r * 0.92], [w - 0.035, r * 0.76], [w - 0.03, r * 0.7], [w - 0.002, r * 0.4], [w + 0.008, 0]] : look === 'ringed' ? [[w - 0.012, r], [w - 0.018, r * 0.9], [w - 0.06, r * 0.82], [w - 0.035, r * 0.5], [w - 0.03, 0]] : d.field ? [[w - 0.012, r], [w - 0.046, r * 0.84], [w - 0.034, r * 0.3], [w - 0.012, r * 0.24], [w - 0.008, 0]] : [[w - 0.012, r], [w - 0.018, r * 0.9], [w - 0.055, r * 0.82], [w - 0.03, r * 0.6], [w - 0.034, r * 0.3], [w - 0.012, r * 0.24], [w - 0.008, 0]];
       fix(L(prof, (k) => mats[Math.min(k, mats.length - 1)], 30));
       if (look === 'ringed' && lod.detail > 1) claim(more.tube(k, [w - 0.03, w + 0.012, w + 0.03, w + 0.05].map((x) => add(hub, [x * m, 0, 0])), [r * 0.3, r * 0.27, r * 0.17, r * 0.15], 'Trim', 10), part);
       if (lod.detail > 1 && !cap && look !== 'ringed') { const n = cover ? 8 : 10; for (let i = 0; i < n; i++) slot(((i + 0.5) / n) * Math.PI * 2, cover ? r * 0.76 : r * 0.71, cover ? 0.034 : 0.028, cover ? 0.075 : 0.032, cover ? w - 0.0065 : w - 0.041); }

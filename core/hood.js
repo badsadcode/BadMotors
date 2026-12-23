@@ -52,6 +52,7 @@ export function hood(k) {
     none() {},
     spine() { sheet(k, read, rise(0.02, end, 0.12, 0.1), (t) => { const w = lerp(0.05, 0.13, t); return both([[0, 0.026], [w * 0.4, 0.021], [w, SINK]]); }, 'Paint', 30); },
     raised() { sheet(k, read, rise(0.06, end, 0.045), (t, r) => { const w = wide(W * lerp(0.34, 0.5, t), r); return both([[0, 0.026], [w, 0.021], [w + 0.024, SINK]]); }); },
+    proud() { sheet(k, read, rise(0.004, end, 0.018, 0.03), (t, r) => { const w = Math.max(0.2, r.edge.at(-1) - lerp(0.2, 0.15, t)); return both([[0, 0.06], [w - 0.03, 0.054], [w, 0.034], [w + 0.004, SINK]]); }, 'Paint', 26); }, // the whole lid stands above the wings
     ribs() { for (const s of [-1, 1]) sheet(k, read, rise(0.1, end - 0.03, 0.05), flank(s * W * 0.36, 0.02, 0.02, 0.014)); },
     pressed() { for (const x of [-0.6, -0.2, 0.2, 0.6]) sheet(k, read, rise(0.14, end - 0.03, 0.05), flank(x * W, W * 0.085, 0.021, 0.016)); },
     dome() { sheet(k, read, rise(0.1, end, 0.24, 0.1), (t, r) => { const w = wide(W * lerp(0.2, 0.36, t), r); return both([[0, 0.042], [w * 0.7, 0.038], [w, 0.028], [w + 0.045, SINK]]); }, 'Paint', 32); },

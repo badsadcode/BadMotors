@@ -250,7 +250,7 @@ export function speaker(k, y, z) {
 
 /** Spare wheel on the tail: an ordinary wheel, turned to face backwards. */
 export function spare({ M, S, X, d, wheel, node, claim, lod }, part) {
-  const y = Math.min(d.tailY - 0.05, Math.max(d.wheelRadius + d.clearance, d.tailY - d.wheelRadius * 0.55)), at = [0, y, S.z.tail - d.tyreWidth / 2 - 0.05];
+  const y = Math.min(d.tailY - 0.05, Math.max(d.wheelRadius + d.clearance, d.tailY - d.wheelRadius * 0.55)), at = [d.spareX ?? 0, y, S.z.tail - d.tyreWidth / 2 - 0.05];
   node('Spare', part, at, { part: 'spare' }); const n = M.f.length; wheel([0, 0, 0], 1, 'Spare');
   const turn = ([x, q, z]) => [z, q, -x], seen = new Set();
   for (const f of M.f.slice(n)) { if (f.n) f.n = f.n.map(turn); for (const v of f.v) if (!seen.has(v)) { seen.add(v); M.p[v] = add(turn(M.p[v]), at); } }
@@ -260,6 +260,6 @@ export function spare({ M, S, X, d, wheel, node, claim, lod }, part) {
 /** Small army habits: a post down the middle of a flat windscreen, a ring on the roof. */
 export function bodyDetails(k) {
   const { S, d, lod, claim } = k; if (!lod.detail) return;
-  if (d.splitScreen) claim(tube(k, [S.hood[0].at(-1), d.softGlass ? mix(S.hood[0].at(-1), S.roof[0][0], 0.73) : S.roof[0][0]].map((p, i) => add(p, [0, i ? 0.0 : 0.01, 0.012])), d.softGlass ? 0.015 : 0.024, d.top === 'canvas' || d.softGlass ? 'Trim' : 'Paint', 4), 'Body');
+  if (d.splitScreen) claim(tube(k, [S.hood[0].at(-1), d.softGlass ? mix(S.hood[0].at(-1), S.roof[0][0], 0.73) : S.roof[0][0]].map((p, i) => add(p, [0, i ? 0.0 : 0.01, 0.012])), d.softGlass ? 0.015 : 0.024, (d.top === 'canvas' && !d.field) || d.softGlass ? 'Trim' : 'Paint', 4), 'Body');
   if (d.roofRing) { const z = lerp(S.z.RF, S.z.RR, 0.5), n = lod.detail > 1 ? 16 : 8, y = S.roofY(z); claim(tube(k, Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return [Math.sin(a) * 0.4, y + 0.012, z + Math.cos(a) * 0.4]; }), 0.022, 'Trim', 4, false), 'Body'); }
 }
