@@ -37,7 +37,8 @@ export function vessel(k, { rows, decks, cuts = [], cap = 0.1, capMat = 'Paint2'
     if (x <= 0.02 || (i && z <= Q[i - 1][2])) { if (i > N / 2) { end = i; const z1 = Math.max(Math.min(z, top.z1 - cap), Q[i - 1][2] + 0.02); Q.push([0, rail(z1), z1]); break; } Q.push([Math.max(0.03, x), rail(z), Math.max(z, Q[i - 1][2] + 0.001)]); } else Q.push([x, rail(z), z]);
   }
   while (Q.length <= N) Q.push(Q[end]);
-  const zone = (z) => decks.find((d, i) => z < d.to || i === decks.length - 1), foot = (i, d) => { const [x, y, z] = Q[i], h = Math.min(y, d.y(z)); return h > y - 0.02 ? Q[i] : [Math.max(0, Math.min(x, half(z, h) - 0.04)), h, z]; }, mid = (f, d) => [0, f[1] + (d.camber ?? 0.02) * f[0], f[2]];
+  const tip = (h, t, end) => { const q = rows.map((r) => [r.y(t), r[end]]); for (let i = 0; i + 1 < q.length; i++) if (h <= q[i][0] && h >= q[i + 1][0]) return lerp(q[i + 1][1], q[i][1], (h - q[i + 1][0]) / (q[i][0] - q[i + 1][0] || 1)); return q[0][1]; }; // where the stem or the stern stands at height h: a deck must not reach past it
+  const zone = (z) => decks.find((d, i) => z < d.to || i === decks.length - 1), foot = (i, d) => { const [x, y, z] = Q[i], h = Math.min(y, d.y(z)); if (h > y - 0.02) return Q[i]; const z0 = tip(h, 0, 'z0') + 0.05, z1 = tip(h, 1, 'z1') - 0.05, wide = Math.min(x, half(z, h) - 0.04); return z > z1 || z < z0 || (wide < 0.03 && i && i < N) ? [0, h, i > N / 2 ? z1 : z0] : [Math.max(0, wide), h, z]; }, mid = (f, d) => [0, f[1] + (d.camber ?? 0.02) * f[0], f[2]];
   const over = Array.from({ length: N }, (_, i) => zone(lerp(P[i][0][2], P[i + 1][0][2], 0.5)));
   both((m, at) => { for (let i = 0; i < N; i++) {
     put([P[i][0], P[i + 1][0], Q[i + 1], Q[i]].map(at), capMat, [0, 1, 0]); if (i >= end) continue; const d = over[i], a = foot(i, d), b = foot(i + 1, d);

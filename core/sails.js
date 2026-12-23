@@ -45,9 +45,9 @@ export function shrouds(k, head, feet, rungs) {
   if (!k.lod.detail) return; for (const p of feet) k.tube([p, head], 0.028, 'Rope', 'Body', 3); if (!k.fine) return;
   const [a, b] = [feet[0], feet.at(-1)], on = (p, f) => p.map((c, i) => lerp(c, head[i], f)); for (let i = 1; i <= rungs; i++) { const f = (i / (rungs + 1)) * 0.92; k.tube([on(a, f), on(b, f)], 0.016, 'Rope', 'Body', 3); }
 }
-/** A yard with its sail: turns about the mast, `turn` is the helm's eight beats. Returns the node's name. */
-export function yard(k, name, [y, z], half, S, turn, mark) {
+/** A yard with its sail: turns about the mast, `turn` is the helm's eight beats, `cells` the sail's own grid if stripes have to meet it. Returns the node's name. */
+export function yard(k, name, [y, z], half, S, turn, mark, cells) {
   const N = k.node(name, 'Body', [0, y, z], { part: 'yard', joint: { axis: Y, min: -0.35, max: 0.35 }, cycle: turn.map((q) => q * 0.22 + 0) }), r = 0.055 + half * 0.013, at = z + 0.3;
-  k.tube([[-half, y, at], [-half * 0.5, y, at], [half * 0.5, y, at], [half, y, at]], [r * 0.5, r, r, r * 0.5], 'Wood', N, [5, 6, 8][k.lod.detail]); cloth(k, S, N);
+  k.tube([[-half, y, at], [-half * 0.5, y, at], [half * 0.5, y, at], [half, y, at]], [r * 0.5, r, r, r * 0.5], 'Wood', N, [5, 6, 8][k.lod.detail]); cloth(k, S, N, 'Sailcloth', cells);
   if (k.fine) for (const u of [-0.7, 0, 0.7]) { const p = S(u, 1); k.tube([[p[0], y - r * 1.25, at], [p[0], y + r * 1.25, at]], r * 1.35, 'Rope', N, 5); } if (mark) mark(S, N); return N;
 }
