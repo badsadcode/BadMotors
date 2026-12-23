@@ -65,4 +65,7 @@ export const FLEET = {
   caravan: T('Caravan', 'Trailers', '70s', 'machine', 'caravan', { length: 4.9, width: 1.98, height: 2.35, wheelRadius: 0.3, paints: ['#c9862a', '#4f7a8c', '#a8431f', '#6f7f3c', '#8a5a3a', '#7a6a9a'], paint2: '#ece6d6' }),
   boattrailer: T('Boat on a trailer', 'Trailers', '90s', 'machine', 'boat', { length: 6.1, width: 2.0, height: 1.95, wheelRadius: 0.3, paints: ['#23406e', '#a3171b', '#2f6b4a', '#17181a', '#c98a1e', '#3f8f9c'], paint2: '#eeeae0' }),
   carhauler: T('Car trailer', 'Trailers', '90s', 'machine', 'hauler', { length: 6.6, width: 2.4, height: 0.95, wheelRadius: 0.29, paints: ['#8b9196', '#a63a1f', '#275a8c', '#17181a', '#c79a2e', '#2f6b4a'], paint2: '#8b9196' }),
+  motorboat: T('Motorboat', 'Boats', '90s', 'water', 'motorboat', { work: 'Sail', frame: 'paint2', length: 7.2, width: 2.5, height: 2.45, draught: 0.62, paints: ['#1f3f6b', '#a3171b', '#17181a', '#2f6b4a', '#3f8f9c', '#c98a1e'], paint2: '#f0eee6' }),
+  cutter: T('Fishing cutter', 'Boats', '70s', 'water', 'cutter', { work: 'Sail', sign: 'MEWA', length: 17.0, width: 5.2, height: 9.0, draught: 2.1, paints: ['#1f5a86', '#2d6a4a', '#8c2a1e', '#22282c', '#c25a1c', '#3f8f9c'], paint2: '#ece8da' }),
+  tug: T('Harbour tug', 'Boats', '80s', 'water', 'tug', { work: 'Sail', sign: 'BORSUK', length: 26.0, width: 9.2, height: 13.0, draught: 3.4, paints: ['#a8281c', '#1f2f4a', '#22282c', '#2d6a4a', '#c7741c', '#1f5a86'], paint2: '#ece8da' }),
 };

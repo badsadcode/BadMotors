@@ -20,7 +20,7 @@ const RIM = { '20s': 0.76, '30s': 0.68, '40s': 0.58, '50s': 0.58, '60s': 0.6, '7
 const SIDES = [[1, 'L'], [-1, 'R']], FREE = /civilian|wasteland/; // jobs that leave the roof free
 
 export function buildCar(recipe) {
-  const other = { rail: buildRail, cart: buildCart, bus: buildBus, machine: buildMachine, air: buildMachine }[TYPES[recipe.type].build]; if (other) return other(recipe, LODS[recipe.lod ?? 0]); // no car's skin on these
+  const other = { rail: buildRail, cart: buildCart, bus: buildBus, machine: buildMachine, air: buildMachine, water: buildMachine }[TYPES[recipe.type].build]; if (other) return other(recipe, LODS[recipe.lod ?? 0]); // no car's skin on these
   const d = design(recipe), lod = lodOf(d, recipe.lod ?? 0), opt = { interior: true, engine: true, ...recipe.include };
   const S = buildSkin(d, lod), M = S.mesh, X = S.idx, last = S.last, nF = S.nF, Z = S.z;
   const nodes = new Map([['Body', { name: 'Body', parent: null, pivot: [0, 0, 0] }]]);

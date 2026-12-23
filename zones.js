@@ -4,7 +4,7 @@
  * What the vehicle on screen doesn't have is left out, and so is a zone with nothing in it.
  */
 export const ZONES = {
-  whole: { label: 'Overall', view: [0.7, 0.24, 8.2], title: 'Size', main: ['length', 'width', 'height', 'wheelbase', 'clearance', 'windows'], more: ['frontOverhang'], options: {} },
+  whole: { label: 'Overall', view: [0.7, 0.24, 8.2], title: 'Size', main: ['length', 'width', 'height', 'wheelbase', 'clearance', 'draught', 'windows'], more: ['frontOverhang'], options: {} },
   front: { label: 'Front', view: [0.42, 0.2, 6.6], title: 'Shape', main: ['noseY', 'noseLean', 'noseRound', 'hoodArc'], more: ['cowlY', 'noseBow', 'noseCorner', 'hoodCrown', 'hoodPeak', 'hoodDome', 'lampBottom', 'lampTop', 'lampInner', 'bumperTop'], options: { lamps: 'Headlamps', grille: 'Grille', bumper: 'Bumpers', hood: 'Hood', cowl: 'Grille below the screen', scoop: 'Hood scoop', front: 'Cab front' } },
   cabin: { label: 'Cabin', view: [1.15, 0.34, 6.8], title: 'Shape', main: ['screenRun', 'rearRun', 'screenBase', 'cab'], more: ['rearBase', 'pillarB', 'roofPeak', 'roofDropR', 'tumblehome', 'pillarW'], options: { top: 'Roof', topper: 'On the roof', mirror: 'Mirrors', visor: 'Sun visor' } },
   sides: { label: 'Sides', view: [Math.PI / 2, 0.08, 7.4], title: 'Shape', main: ['charY', 'charRise', 'scallop', 'shoulderIn'], more: ['shoulderH', 'frontTaper', 'rearTaper', 'sillTuck'], options: { trim: 'Trim', spear: 'Flank chrome', skirts: 'Rear wheels', stack: 'Exhaust', fuel: 'Fuel tanks', locker: 'Lockers', gear: 'Behind the cab', current: 'Current from', under: 'Under the floor' } },

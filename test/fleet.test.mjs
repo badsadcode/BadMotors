@@ -12,7 +12,7 @@ test('rail vehicles and carts: closed, in budget, on the ground', () => {
   for (const type of share(others)) {
     const [a, b, c] = [0, 1, 2].map((lod) => buildCar(at(type, { lod }))); [a, b, c].forEach((x) => sound(x, type));
     assert.ok(a.stats.tris < 11500 && b.stats.tris < 6500 && c.stats.tris < 3000, `${type}: ${a.stats.tris}/${b.stats.tris}/${c.stats.tris}`);
-    const low = a.bounds.min[1]; assert.ok(low > -0.05 && low < 0.02, `${type} stands at ${low}`); // a flange hangs below the rail's top
+    const low = a.bounds.min[1] + (a.design.draught ?? 0); assert.ok(low > -0.05 && low < 0.02, `${type} stands at ${low}`); // a flange hangs below the rail's top
   }
 });
 test('no wall is missing or inside out', () => { for (const type of share([...others, ...trucks])) { const q = backs(buildCar(at(type))); assert.ok(q < (TYPES[type].build ? 0.06 : 0.15), `${type}: ${q.toFixed(3)}`); } });

@@ -4,6 +4,7 @@
  */
 import { lettering, legible } from './lettering.js'; import { rng } from './presets.js';
 
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const rect = (chart, a0, a1, b0, b1, ink, side) => ({ chart, side, box: [a0, a1, b0, b1], ink, at: (a, b) => Math.max(a0 - a, a - a1, b0 - b, b - b1) });
 const disc = (chart, a0, b0, r, ink, side) => ({ chart, side, box: [a0 - r, a0 + r, b0 - r, b0 + r], ink, at: (a, b) => Math.hypot(a - a0, b - b0) - r });
 /** Text centred on (a0, b0). It reads the right way round on both flanks, on the nose and on the tail; on top you read it from behind the car. */
@@ -18,7 +19,7 @@ const TRIO = { '20s': ['#e2d6b4', '#7a2a1c'], '30s': ['#e2d6b4', '#24476e'], '40
 /** What 'From the job' means for this vehicle. */
 export function schemeOf({ design: d, vehicle }) {
   if (d.livery !== 'auto') return d.livery; const text = legible(d.text), number = legible(d.number, 6);
-  return vehicle ? text ? 'company' : vehicle.on === 'rail' ? 'railway' : vehicle.on === 'air' ? 'registration' : number ? 'number' : 'plain' : { taxi: 'checks', police: 'police', rescue: 'rescue', rally: 'racing', military: 'army' }[d.purpose] ?? (text ? 'company' : number ? 'number' : 'plain');
+  return vehicle ? vehicle.on === 'water' ? 'boat' : text ? 'company' : vehicle.on === 'rail' ? 'railway' : vehicle.on === 'air' ? 'registration' : number ? 'number' : 'plain' : { taxi: 'checks', police: 'police', rescue: 'rescue', rally: 'racing', military: 'army' }[d.purpose] ?? (text ? 'company' : number ? 'number' : 'plain');
 }
 
 export function markings(car, find) {
@@ -47,6 +48,9 @@ export function markings(car, find) {
     const first = out.length; if (d.sign) place(d.sign, 0.42, { range: [-0.3 * L, 0.3 * L] }); place(number || (d.matte ? digits(3) : `BIW-${digits(3)}`), 0.045 * L, { range: [-0.62 * L, -0.12 * L] });
     if (d.tilt) for (const q of out.slice(first)) { const [a0, a1, b0, b1] = q.box, a = (a0 + a1) / 2, b = (b0 + b1) / 2, c = Math.cos(d.tilt), s = Math.sin(d.tilt), e = (a1 - a0) / 2 * s, at = q.at; q.box = [a0, a1, b0 - e, b1 + e]; q.at = (x, y, side) => at(a + (x - a) * c + (y - b) * s, b - (x - a) * s + (y - b) * c, side); }
   } // nobody's real prefix: Bad Ideas Works
+  if (kind === 'boat') { // her number on both bows, her name on the stern, or beside it where the stern is round
+    const name = text || d.sign, no = number || `BIW-${digits(2)}`; place(no, clamp(0.036 * L, 0.2, 0.7), { range: [0.08 * L, 0.47 * L], clear: [d.height * 0.3, 99], step: 0.35, bias: 0.3, mid: d.height * 0.16 }); if (name) { const q = find('rear', lettering(name).w + 0.5, 0.026 * L, { mid: d.height * 0.1 }); if (q) add(sign('rear', name, q.a, q.b, q.h * 0.75, ink)); else place(name, 0.026 * L, { range: [-0.47 * L, -0.12 * L], clear: [d.height * 0.3, 99], step: 0.35, bias: -0.32, mid: d.height * 0.08 }); }
+  }
   if (kind === 'racing') { const n = number || digits(2), R0 = door && Math.min(0.24, (door[1] - door[0]) * 0.36), q = door ? { a: (door[0] + door[1]) / 2 + 0.03, b: d.cowlY - 0.05 - R0, h: R0 / 0.48 } : find('side', 1.05, 0.9); if (q) { const R = q.h * 0.48; add(disc('side', q.a, q.b, R, '#17181a'), disc('side', q.a, q.b, R * 0.93, '#efede4'), sign('side', n, q.a, q.b, Math.min(R * 1.05, (R * 1.5) / lettering(n).w), '#17181a')); } if (isCar) add(disc('top', car.roofZ - 0.35, 0, 0.36, '#efede4'), sign('top', n, car.roofZ - 0.35, 0, Math.min(0.4, 0.5 / lettering(n).w), '#17181a')); if (text) place(text, 0.13, { clear: q && [q.b - q.h / 2, q.b + q.h / 2] }); }
   if (kind === 'army') { if (door) add(sign('side', number || digits(5), (door[0] + door[1]) / 2, Math.min(d.cowlY - 0.2, d.charY + 0.02), 0.1, ink)); }
   if (kind === 'number') { const n = number || digits(3); place(n, 0.42); for (const c of ['front', 'rear']) { const q = find(c, lettering(n).w + 0.5, 0.3); if (q) add(sign(c, n, q.a, q.b, q.h * 0.72, ink)); } }

@@ -13,7 +13,7 @@ test('no daylight in the cabin, whichever seat you look from', () => {
 test('nor with the sliders anywhere', () => {
   const r = rng(11);
   for (let k = 0; k < 80; k++) {
-    const set = {}; for (const [, key, , lo, hi] of CONTROLS) if (r() < 0.35) set[key] = lo + (hi - lo) * r();
+    const set = {}; for (const [, key, , lo, hi] of CONTROLS) if (key !== 'draught' && r() < 0.35) set[key] = lo + (hi - lo) * r();
     delete set.condition; Object.assign(set, whole(types[k % types.length])); if (!share(Array(80).keys().toArray()).includes(k)) continue; // a wreck may have lost a window: that's not a leak
     const recipe = { type: types[k % types.length], era: eras[(k * 7) % eras.length], set }, p = worst(recipe); assert.ok(p < (TYPES[recipe.type].own?.top === 'open' ? 0.2 : 0.1), `${p.toFixed(3)}% leaks: ${JSON.stringify(recipe)}`);
   }

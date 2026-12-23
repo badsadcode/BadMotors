@@ -13,7 +13,7 @@ import { turn } from './joints.js';
 import { tractor, backhoe } from './farm.js'; import { tank, carrier } from './armour.js'; import { motorbike } from './bikes.js'; import { plane, helicopter } from './air.js'; import { fighter, airliner, bizjet } from './jets.js'; import { warbird, cropduster, waterbomber } from './props.js'; import { gunship } from './gunship.js'; import { airlifter, heavylift } from './haul.js';
 import { SIDES, X, Y, beam, plate, pin, ram, fit, crawler, cab, scoop, hoop, spoked, helm, tyre } from './rig.js';
 
-import { semitrailer } from './trailers.js'; import { utility, caravan, boat, hauler } from './hitched.js';
+import { semitrailer } from './trailers.js'; import { motorboat, cutter, tug } from './boats.js'; import { utility, caravan, boat, hauler } from './hitched.js';
 
 export function buildMachine(recipe, lod) {
   const d = plainDesign(recipe), M = new Mesh(), nodes = new Map([['Body', { name: 'Body', parent: null, pivot: [0, 0, 0] }]]);
@@ -22,11 +22,11 @@ export function buildMachine(recipe, lod) {
   const k = { M, d, lod, nodes, node, claim, fine: lod.detail > 1, box: (c, s, mat, part = 'Body', o) => claim(M.box(c, s, mat, {}, o), part), slab: (x, y, z, mat, part = 'Body', o) => slab({ M, claim }, x, y, z, mat, part, o), tube: (pts, r, mat, part = 'Body', seg = 8, caps = true) => claim(tube({ M }, pts, r, mat, lod.detail > 1 ? seg : Math.max(4, Math.round(seg * 0.6)), caps), part) };
   const open = SHAPES[d.shape](k);
   fitSheet(M, d);
-  return finish({ M, nodes, d, recipe, colors: { Paint: d.paint, Paint2: d.paint2, Frame: d[d.frame ?? 'paint'] }, openEdges: open, vehicle: { on: k.on ?? 'tracks', gauge: k.gauge, ...(k.wheelbase && { wheelbase: +k.wheelbase.toFixed(3) }), joints: [...nodes.values()].filter((n) => n.joint).map((n) => n.name), mass: k.mass, ...(k.hold && { hold: k.hold }), ...(k.couple && { coupling: k.couple }) } });
+  return finish({ M, nodes, d, recipe, colors: { Paint: d.paint, Paint2: d.paint2, Frame: d[d.frame ?? 'paint'] }, openEdges: open, hull: k.hull && (() => k.hull), vehicle: { on: k.on ?? 'tracks', gauge: k.gauge, ...(k.wheelbase && { wheelbase: +k.wheelbase.toFixed(3) }), joints: [...nodes.values()].filter((n) => n.joint).map((n) => n.name), mass: k.mass, ...(k.draught && { draught: k.draught }), ...(k.hold && { hold: k.hold }), ...(k.couple && { coupling: k.couple }) } });
 }
 
 const SHAPES = {
-  semitrailer, utility, caravan, boat, hauler,
+  motorboat, cutter, tug, semitrailer, utility, caravan, boat, hauler,
   tractor, backhoe, tank, carrier, motorbike, plane, helicopter, fighter, airliner, bizjet, warbird, cropduster, waterbomber, gunship, airlifter, heavylift,
   /** Tracked excavator with a backhoe. Built with the bucket resting on the ground; the length slider stretches the boom. */
   excavator(k) {

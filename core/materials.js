@@ -22,12 +22,15 @@ export const MATS = {
   Frame: { color: '#888888', metalness: 0.2, roughness: 0.45 }, // painted steel that needs no template: lattice, rims. It takes the machine's colour
   Bin: { color: '#2f4a38', metalness: 0, roughness: 0.7 }, // household green plastic
   LensDead: { color: '#1b1c1c', metalness: 0, roughness: 0.6 }, Plate: { color: '#e9e6da', metalness: 0, roughness: 0.6 },
+  // boats
+  Antifoul: { color: '#6b2620', metalness: 0, roughness: 0.75 }, DeckGreen: { color: '#3f5a4c', metalness: 0, roughness: 0.85 }, Bronze: { color: '#a8813c', metalness: 0.9, roughness: 0.38 },
+  Net: { color: '#2f6a58', metalness: 0, roughness: 1 }, Rope: { color: '#c2b189', metalness: 0, roughness: 1 }, LifeRed: { color: '#c8371c', metalness: 0, roughness: 0.5 }, Crate: { color: '#2d6f95', metalness: 0, roughness: 0.7 },
 };
 
 const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16)), blend = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
 /** What age and dirt do to everything that isn't painted sheet metal: [colour, how far, extra roughness, loss of shine], once for age and once for dirt. */
 const AGE = { Chrome: ['#8a6a4c', 0.55, 0.4, 0.35], Rim: ['#6d4429', 0.7, 0.5, 0.6], Mechanical: ['#5c3a24', 0.7, 0.3, 0.5], Trim: ['#5b5a56', 0.4, 0.3, 0], Plastic: ['#6a6862', 0.45, 0.2, 0], Rubber: ['#55524c', 0.35, 0.1, 0], Glass: ['#565a50', 0.3, 0.15, 0], GlassDark: ['#454840', 0.3, 0.2, 0], LightHead: ['#b9ab7a', 0.5, 0.3, 0], Canvas: ['#8c8468', 0.4, 0, 0], Wood: ['#6f675c', 0.55, 0.3, 0], WoodPale: ['#7d7568', 0.4, 0.2, 0], Cargo: ['#6e3f28', 0.5, 0.3, 0], Scrap: ['#5a3523', 0.5, 0.15, 0.5], Roof: ['#6b4b37', 0.45, 0.2, 0], Frame: ['#6b4b37', 0.45, 0.35, 0.3], Interior: ['#4c443a', 0.35, 0, 0], Lining: ['#7d6f55', 0.5, 0, 0], Plate: ['#9c927a', 0.4, 0.2, 0] };
-const DUST = { Chrome: 0.35, Rim: 0.55, Mechanical: 0.5, Trim: 0.4, Plastic: 0.4, Rubber: 0.6, Glass: 0.45, GlassDark: 0.4, LightHead: 0.3, LightTail: 0.25, LightIndicator: 0.25, Canvas: 0.35, Wood: 0.3, Cargo: 0.35, Scrap: 0.35, Roof: 0.35, Frame: 0.4, Plate: 0.45, Underbody: 0.3 };
+const DUST = { Chrome: 0.35, Rim: 0.55, Mechanical: 0.5, Trim: 0.4, Plastic: 0.4, Rubber: 0.6, Glass: 0.45, GlassDark: 0.4, LightHead: 0.3, LightTail: 0.25, LightIndicator: 0.25, Canvas: 0.35, Wood: 0.3, Cargo: 0.35, Scrap: 0.35, Roof: 0.35, Frame: 0.4, Plate: 0.45, Underbody: 0.3, DeckGreen: 0.35, Net: 0.3, Rope: 0.35, LifeRed: 0.25, Crate: 0.35 };
 /** A slot as this vehicle wears it: its own colour, its age, its dirt. Preview and export both ask here. */
 export function worn(car, k) {
   const m = { ...matOf(car, k) }, d = car.design, w = 1 - (d.condition ?? 100) / 100, q = (d.dirt ?? 0) / 100; m.color = car.colors[k] ?? m.color; if (m.emissive && car.colors[k]) m.emissive = car.colors[k];

@@ -111,6 +111,7 @@ export const CONTROLS = [
   ['Arm', 'blade', 'Blade width', 2, 5, 0.01], ['Arm', 'mast', 'Mast height', 1.5, 3, 0.01],
   ['Air', 'chord', 'Wing chord', 0.8, 3, 0.01], ['Air', 'body', 'Cabin width', 0.8, 2, 0.01], ['Air', 'rotor', 'Rotor diameter', 6, 20, 0.05],
   ['Tail', 'fin', 'Tail fins', 0, 0.36, 0.005],
+  ['Size', 'draught', 'Depth below the water', 0.3, 4, 0.01],
 ];
 const RIG = { lift: 1, oversize: 1, fin: 1 }; // the seed leaves these alone
 export const OPTIONS = {
