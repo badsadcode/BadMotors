@@ -11,6 +11,7 @@ import { tube, slab } from './parts.js';
 import { lamp, spread } from './rail.js';
 
 const SIDES = [[1, 'L'], [-1, 'R']];
+const X = [1, 0, 0], Y = [0, 1, 0];
 
 export function buildBus(recipe, lod) {
   const d = plainDesign(recipe), M = new Mesh(), nodes = new Map([['Body', { name: 'Body', parent: null, pivot: [0, 0, 0] }]]);
@@ -18,7 +19,7 @@ export function buildBus(recipe, lod) {
   const claim = (faces, part) => { for (const f of faces) if (f) f.part = part; return faces; };
   const k = { M, d, lod, nodes, node, claim, fine: lod.detail > 1, box: (c, s, mat, part = 'Body', o) => claim(M.box(c, s, mat, {}, o), part), slab: (x, y, z, mat, part = 'Body', o) => slab({ M, claim }, x, y, z, mat, part, o), tube: (pts, r, mat, part = 'Body', seg = 8, caps = true) => claim(tube({ M }, pts, r, mat, lod.detail > 1 ? seg : Math.max(4, Math.round(seg * 0.6)), caps), part) };
   const open = SHAPES[d.shape](k);
-  return finish({ M, nodes, d, recipe, colors: { Paint: d.paint, Paint2: d.paint2 }, openEdges: open, vehicle: { on: 'road', drive: k.joint ? 'middle' : 'rear', ...(k.joint && { joint: k.joint }), wheelbase: +d.wheelbase.toFixed(3), mass: Math.round((d.length * 850) / 10) * 10 } });
+  return finish({ M, nodes, d, recipe, colors: { Paint: d.paint, Paint2: d.paint2 }, openEdges: open, vehicle: { on: 'road', drive: k.joint ? 'middle' : 'rear', ...(k.joint && { joint: k.joint }), ...(d.trolley && { power: 'wires', joints: [...nodes.values()].filter((n) => n.joint).map((n) => n.name) }), wheelbase: +d.wheelbase.toFixed(3), mass: Math.round((d.length * (d.trolley ? 900 : 850)) / 10) * 10 } });
 }
 
 /** The same toolbox, but whatever would hang on the body hangs on `root`. */
@@ -64,7 +65,7 @@ function figures(k, text, [x, y, z], h, s, part) {
 }
 
 const SHAPES = {
-  /** The square town bus of the seventies and eighties: two-leaf doors, high floor, engine under it. With `d.bendy` it goes on behind a joint. */
+  /** The square town bus of the seventies and eighties: two-leaf doors, high floor, engine under it. With `d.bendy` it goes on behind a joint, with `d.trolley` it runs on wires. */
   city(k) {
     const { d, fine, lod } = k, hw = d.width / 2, L = d.length, H = d.height, R = d.wheelRadius, y0 = d.clearance, ra = R + 0.085, aw = ra + 0.07, bendy = !!d.bendy, g = hw * 0.42, gate = 0.35; // g: half the gap at the joint, enough for the corners at full bend
     const low = R + ra + 0.06, belt = Math.max(1.4, low + 0.22), top = Math.max(belt + 0.6, H - 0.5), cant = lerp(top, H, 0.42), nose = 0.2;
@@ -101,12 +102,35 @@ const SHAPES = {
     // ---- tail
     const zt = (x) => tail - 0.05 * (1 - (x / hw) ** 2);
     for (const [m, s] of SIDES) { const part = T.node(`Taillight_${s}`, 'Body', [m * hw * 0.84, 1, tail], { light: 'tail' }), x = m * hw * 0.83; [['LightTail', 0], ['LightIndicator', 0.15], ['LightTail', 0.3]].forEach(([mat, y]) => { if (lod.detail || !y) k.box([x, yl - 0.12 + y, zt(x) - 0.006], [0.17, lod.detail ? 0.13 : 0.4, 0.05], mat, part, { chamfer: 0.012 }); }); }
-    if (lod.detail) { T.box([0, lerp(y0, low, 0.62), zt(0) - 0.004], [hw * 1.0, 0.34, 0.03], 'Trim'); if (fine) for (const q of spread(-0.15, 0.15, 5)) T.box([0, lerp(y0, low, 0.62) + q, zt(0) - 0.024], [hw * 0.96, 0.03, 0.02], 'Paint'); T.box([0, low + 0.1, zt(0) - 0.004], [0.5, 0.12, 0.014], 'Plate'); }
+    if (d.trolley) trolley(k, { hw, H, L, low, tail });
+    if (lod.detail) { if (!d.trolley) T.box([0, lerp(y0, low, 0.62), zt(0) - 0.004], [hw * 1.0, 0.34, 0.03], 'Trim'); if (fine && !d.trolley) for (const q of spread(-0.15, 0.15, 5)) T.box([0, lerp(y0, low, 0.62) + q, zt(0) - 0.024], [hw * 0.96, 0.03, 0.02], 'Paint'); T.box([0, low + 0.1, zt(0) - 0.004], [0.5, 0.12, 0.014], 'Plate'); }
     if (fine) k.box([0, y0 + 0.1, face(0) + 0.07], [0.5, 0.12, 0.012], 'Plate', 'Bumper_Front');
     if (lod.detail) { const o = { hw, H, low, belt, top, face, y0, zR: zT, aw, tail }; outside(k, { ...o, zs, bays, cells: S.cells, nose: true, stern: !bendy }); if (bendy) outside(T, { ...o, zs: S2.zs, bays: bays2, cells: S2.cells, stern: true }); }
     return S.open + (S2?.open ?? 0);
   },
 };
+
+/**
+ * What makes a bus a trolleybus: two poles on turning bases, the gear box in front of them, hooks to park them on and a ladder up the back.
+ * Built with the poles on the wires. `Trolley_*` turns left and right, `Pole_*` on it goes up and down, and the shoe at the tip stays level by itself.
+ */
+function trolley(k, { hw, H, L, low, tail }) {
+  const { fine, lod } = k, zb = -L * 0.02, y = H + 0.42, wire = H + 2.5, tip = -L / 2 - 0.4, a = Math.atan2(wire - 0.14 - y, zb - tip), at = (s, x, o = 0) => [x, y + Math.sin(a) * s + Math.cos(a) * o, zb - Math.cos(a) * s + Math.sin(a) * o], len = (zb - tip) / Math.cos(a), low0 = +(0.01 - a).toFixed(3);
+  k.box([0, H + 0.07, zb], [1.25, 0.12, 0.95], 'Paint2', 'Body', { chamfer: 0.03 });
+  const z1 = L / 2 - 1.5, z0 = zb + 0.95, n = lod.detail ? 2 : 1, gap = 0.18, box = (z1 - z0 - gap * (n - 1)) / n; // resistors and switchgear, in two housings
+  for (let i = 0; i < n; i++) { const z = z0 + box / 2 + i * (box + gap); k.box([0, H + 0.16, z], [1.5, 0.34, box], 'Paint2', 'Body', { chamfer: 0.08 }); if (lod.detail) for (const m of [1, -1]) { k.box([m * 0.746, H + 0.15, z], [0.02, 0.16, box * 0.8], 'Trim'); if (fine) for (const q of spread(-box * 0.38, box * 0.38, 7)) k.box([m * 0.757, H + 0.15, z + q], [0.02, 0.15, 0.035], 'Paint2'); } }
+  if (lod.detail) for (const m of [1, -1]) k.box([m * 0.62, H - 0.01, lerp(zb - 0.6, tail + 0.7, 0.5)], [0.22, 0.05, zb - tail - 1.4], 'Mechanical'); // planks for the fitter
+  const zh = tail + 0.55; for (const m of [1, -1]) k.box([m * 0.31, H + 0.13, zh], [0.05, 0.46, 0.05], 'Trim'); k.box([0, H + 0.2, zh], [0.66, 0.04, 0.04], 'Trim'); if (lod.detail) for (const m of [1, -1]) for (const s of [1, -1]) k.box([m * 0.31 + s * 0.06, H + 0.39, zh], [0.025, 0.12, 0.05], 'Trim'); if (lod.detail) for (const m of [1, -1]) k.box([m * 0.31, H + 0.345, zh], [0.14, 0.025, 0.05], 'Trim');
+  for (const [m, s] of SIDES) {
+    const x = m * 0.31, base = k.node(`Trolley_${s}`, 'Body', [x, H + 0.13, zb], { part: 'trolley', joint: { axis: Y, min: -0.7, max: 0.7 }, cycle: [0, 0.07, 0.03, 0, 0, 0, 0, 0, 0, -0.07, -0.05] });
+    const pole = k.node(`Pole_${s}`, base, [x, y, zb], { part: 'pole', joint: { axis: X, min: low0, max: 0.12 }, cycle: m > 0 ? [0, 0.01, -0.01, low0, low0, low0, low0, 0, 0, 0.01, 0] : [0, 0.01, -0.01, 0, low0, low0, low0, low0, 0, 0.01, 0] }), shoe = k.node(`Shoe_${s}`, pole, at(len, x), { part: 'shoe', hang: true });
+    k.tube([[x, H + 0.1, zb], [x, H + 0.2, zb], [x, H + 0.21, zb], [x, H + 0.27, zb]], [0.15, 0.15, 0.11, 0.11], 'Trim', base, 12); for (const q of [1, -1]) k.box([x + q * 0.065, y - 0.05, zb], [0.02, 0.24, 0.2], 'Mechanical', base); k.tube([[x - 0.09, y, zb], [x + 0.09, y, zb]], 0.035, 'Mechanical', base, 8);
+    k.tube([at(-0.38, x), at(0.9, x), at(len, x)], [0.042, 0.04, 0.02], 'Trim', pole, 7);
+    if (lod.detail) { for (const q of [1, -1]) k.tube([at(-0.34, x + q * 0.1, -0.02), at(0.62, x + q * 0.1, -0.02)], 0.03, 'Mechanical', pole, 6); for (const e of [-0.34, 0.62]) k.tube([at(e, x - 0.13, -0.02), at(e, x + 0.13, -0.02)], 0.018, 'Mechanical', pole, 5); }
+    const [, yt, zt] = at(len, x); k.tube([[x, yt - 0.05, zt], [x, yt + 0.08, zt]], 0.03, 'Mechanical', shoe, 6); k.box([x, yt + 0.1, zt], [0.05, 0.06, 0.26], 'Mechanical', shoe); if (fine) for (const q of [1, -1]) k.box([x + q * 0.022, yt + 0.145, zt], [0.012, 0.05, 0.24], 'Chrome', shoe);
+  }
+  if (lod.detail) { const xl = hw * 0.45, z = tail - 0.1, w = 0.17; for (const q of [w, -w]) { k.tube([[xl + q, low, z], [xl + q, H + 0.16, z], [xl + q, H + 0.2, z + 0.08], [xl + q, H + 0.14, z + 0.5]], 0.016, 'Trim', 'Body', 5); for (const h of [low + 0.05, low + 0.55]) k.box([xl + q, h, z + 0.05], [0.025, 0.025, 0.12], 'Trim'); } if (fine) for (let h = low + 0.12; h < H + 0.1; h += 0.3) k.tube([[xl - w, h, z], [xl + w, h, z]], 0.013, 'Trim', 'Body', 5); }
+}
 
 /** Deck with steps at the doors, seats, poles, the driver's place. */
 function inside(k, { S, bays, hw, D, y0, top, from, driver, name = '' }) {
@@ -134,6 +158,7 @@ function outside(k, { hw, H, belt, low, top, face, zs, zR, aw, tail, y0, bays, c
     if (k.fine) for (const c of cells) if (c.m === m && c.kind === 'win') { const z = c.glass.flatMap((f) => f.v.map((v) => k.M.p[v][2])), y = top - 0.05 - (top - belt) * 0.24, a = Math.min(...z), b = Math.max(...z); if (b - a > (nose && stern ? 0.45 : 0.6)) k.box([m * (hw - 0.05), y, (a + b) / 2], [0.05, 0.028, b - a + 0.02], 'Trim'); }
     if (nose && k.fine) { const q = m * hw * 0.42; k.tube([[q - 0.32 * m, low + 0.02, face(q) + 0.012], [q + 0.1 * m, low + 0.42, face(q) - 0.004]], 0.012, 'Trim', 'Body', 4); }
   }
+  if (k.d.trolley) return; // no engine, no exhaust, and the roof is taken
   if (stern) { const ze = Math.max(tail + 0.75, zR - aw - 0.7), we = Math.min(1.0, (zR - aw - tail) * 0.6); if (we > 0.4) { k.box([hw, lerp(y0, low, 0.5), ze], [0.03, 0.34, we], 'Trim'); if (k.fine) for (const q of spread(-0.15, 0.15, 5)) k.box([hw + 0.016, lerp(y0, low, 0.5) + q, ze], [0.022, 0.03, we - 0.05], 'Paint'); } }
   for (const z of spread(zs[0] - 0.8, zs.at(-1) + 0.8, nose && stern ? 3 : 2)) k.box([0, H + 0.01, z], [0.72, 0.09, 0.72], 'Paint2', 'Body', nose && stern ? { chamfer: 0.03 } : undefined);
   if (stern) k.tube([[-hw * 0.5, y0 + 0.03, tail + 0.4], [-hw * 0.5, y0 + 0.03, tail - 0.04]], 0.05, 'Mechanical', 'Body', 8);
