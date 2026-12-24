@@ -1,0 +1,22 @@
+// Things that don't exist yet: legs that really walk, a claw that reaches the ground, a hold you can enter.
+import test from 'node:test'; import { assert, buildCar, TYPES, CONTROLS, sound, rng } from './helpers.mjs'; import { limits } from '../core/presets.js'; import { place, cycle, turn } from '../core/joints.js';
+const SCIFI = ['hovercar', 'rover', 'walker', 'dropship'], make = (type, set = {}, lod = 0) => buildCar({ type, era: TYPES[type].home, set, lod }), points = (n) => Object.values(n.prims).flatMap((g) => Array.from({ length: g.pos.length / 3 }, (_, i) => [0, 1, 2].map((a) => g.pos[i * 3 + a])));
+const sizes = (type) => { const r = rng(3), keys = CONTROLS.map(([, k]) => k).filter((k) => k in TYPES[type] && k !== 'condition' && k !== 'dirt'); return [{}, ...Array.from({ length: 20 }, (_, i) => Object.fromEntries(keys.map((k, j) => { const [a, b] = limits(type, k); return [k, i < 8 ? [a, b][(i >> (j % 3)) & 1] : a + (b - a) * r()]; })))]; };
+const lowest = (c, name, moves) => { const n = c.nodes.find((q) => q.name === name), at = place(c, moves)[name]; let y = Infinity; for (const [, py, pz] of points(n)) y = Math.min(y, at.p[1] + turn([pz, py], at.from + at.own)[1]); return y; };
+
+test('the size it says, on the ground, light enough at every distance', () => {
+  for (const type of SCIFI) for (const set of sizes(type)) for (const lod of [0, 1, 2]) { const c = make(type, set, lod), id = JSON.stringify({ type, set, lod }), [a, b] = [c.bounds.min, c.bounds.max], d = c.design; sound(c, id); assert.ok(c.stats.tris < [9000, 5000, 2900][lod], `${id}: ${c.stats.tris}`); assert.ok(Math.abs(a[1]) < 0.03, `${id} stands at ${a[1]}`); if (!lod) { assert.ok(Math.abs(b[2] - a[2] - d.length) < 0.35, `${id} is ${b[2] - a[2]} long`); assert.ok(Math.abs(b[0] - a[0] - d.width) < 0.2, `${id} is ${b[0] - a[0]} wide`); assert.ok(Math.abs(b[1] - d.height) < 0.25, `${id} is ${b[1]} tall`); } }
+});
+test('the walker walks: one foot is always flat on the ground and slides back evenly, the other clears it', () => {
+  for (const set of sizes('walker')) { const c = make('walker', set), id = JSON.stringify(set), u = c.design.height / 4.5, feet = ['Foot_L', 'Foot_R']; let high = 0; const slip = []; // setting down and lifting off are rounded a little
+    for (let beat = 0; beat < 3; beat += 0.05) { const m = cycle(c, beat), m2 = cycle(c, beat + 0.05), at = place(c, m), next = place(c, m2), low = feet.map((f) => lowest(c, f, m)); assert.ok(Math.min(...low) > -0.035 * u && Math.min(...low) < 0.035 * u, `${id}: the lowest foot is at ${Math.min(...low).toFixed(3)} at beat ${beat.toFixed(2)}`); high = Math.max(high, ...low);
+      feet.forEach((f, i) => { assert.ok(Math.abs(at[f].from + at[f].own) < 0.05, `${id}: ${f} tilts ${(at[f].from + at[f].own).toFixed(3)}`); if (low[i] < 0.004 && lowest(c, f, m2) < 0.004) slip.push(next[f].p[0] - at[f].p[0]); }); }
+    assert.ok(high > 0.3 * u, `${id}: feet lift ${high}`); assert.ok(slip.length > 40 && slip.every((v) => v < 0), id); slip.sort((p, q) => p - q); const [fast, slow] = [0.1, 0.9].map((q) => slip[Math.floor(q * slip.length)]); assert.ok(fast / slow < 1.25, `${id}: a foot skids, ${fast}…${slow}`); }
+});
+test('the walk is one smooth loop', () => { const c = make('walker'); for (const n of c.nodes.filter((q) => q.stride)) for (let b = 0; b < 3; b += 0.02) assert.ok(Math.abs(cycle(c, b + 0.02)[n.name] - cycle(c, b)[n.name]) < 0.09, `${n.name} jumps at ${b}`); assert.ok(Math.abs(cycle(c, 3).Thigh_L - cycle(c, 0).Thigh_L) < 1e-9); assert.equal(Math.abs(cycle(c, 1, 0).Thigh_L), 0); });
+test('the claw of the rover comes down close to the ground in front of it, never into it', () => {
+  for (const set of sizes('rover')) { const c = make('rover', set); let low = Infinity; for (let b = 0; b < 8; b += 0.1) low = Math.min(low, lowest(c, 'Claw', cycle(c, b))); assert.ok(low > -0.02 && low < 0.45, `${JSON.stringify(set)}: ${low}`); }
+});
+test('the ramp of the dropship reaches the ground, its engines swing clear of it, and its legs fold', () => {
+  for (const set of sizes('dropship')) { const c = make('dropship', set), id = JSON.stringify(set), r = c.nodes.find((n) => n.name === 'Ramp'), low = Math.min(...points(r).map(([, y, z]) => r.pivot[1] + turn([z, y], r.hinge.max)[1])); assert.ok(low > -0.12 && low < 0.15, `${id}: ramp ends at ${low}`); for (let b = 0; b < 8; b += 0.25) for (const n of ['FL', 'RR']) assert.ok(lowest(c, `Engine_${n}`, cycle(c, b)) > 0.3, id); assert.ok(lowest(c, 'Leg_FL', cycle(c, 3)) > 0.3, id); }
+});

@@ -34,12 +34,14 @@ export function pose(car, moves) {
   }
   return out;
 }
+/** A smooth loop through all the keys (Catmull-Rom). */
+const glide = ({ beats, keys }, beat) => { const N = keys.length, u = (((beat / beats) % 1) + 1) % 1 * N, i = Math.floor(u), t = u - i, [a, b, c, d] = [-1, 0, 1, 2].map((q) => keys[(i + q + N) % N]); return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))); };
 /**
  * The working day of a machine. A node with `cycle` has as many key positions as all the others, one a beat, and the last leads back to the first;
- * one with `run` just keeps turning, that many radians a beat. `amount` 0…1 blends between rest and work.
+ * one with `run` just keeps turning, that many radians a beat; one with `stride` { beats, keys } glides through its keys without stopping at any of them, again and again: legs. `amount` 0…1 blends between rest and work.
  */
 export function cycle(car, beat, amount = 1) {
-  const out = {}; for (const n of car.nodes) if (n.cycle) { const c = n.cycle, i = Math.floor(beat) % c.length, t = beat % 1, s = t * t * (3 - 2 * t); out[n.name] = (c[i] + (c[(i + 1) % c.length] - c[i]) * s) * amount; } else if (n.run) { const a = beat * n.run; out[n.name] = amount === 1 ? a : (a - Math.round(a / Math.PI / 2) * Math.PI * 2) * amount; } return out; // stopping takes the shortest way back
+  const out = {}; for (const n of car.nodes) if (n.stride) out[n.name] = glide(n.stride, beat) * amount; else if (n.cycle) { const c = n.cycle, i = Math.floor(beat) % c.length, t = beat % 1, s = t * t * (3 - 2 * t); out[n.name] = (c[i] + (c[(i + 1) % c.length] - c[i]) * s) * amount; } else if (n.run) { const a = beat * n.run; out[n.name] = amount === 1 ? a : (a - Math.round(a / Math.PI / 2) * Math.PI * 2) * amount; } return out; // stopping takes the shortest way back
 }
 /** How deep a submarine is at this beat, from 0 on the surface to 1 at periscope depth, and which way she tips: 1 is nose down. Sixteen beats, like everything that moves on her. */
 const DEPTH = [0, 0, 0.05, 0.3, 0.65, 0.92, 1, 1, 1, 1, 1, 0.9, 0.55, 0.2, 0, 0];

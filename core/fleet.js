@@ -86,4 +86,8 @@ export const FLEET = {
   halftrack: T('Half-track', 'Military', '40s', 'machine', 'halftrack', { work: 'Aim', matte: true, length: 6.2, width: 2.15, height: 2.25, wheelbase: 3.5, wheelRadius: 0.45, shoe: 0.32, paints: ['#4b5036', '#5a5a3c', '#8a7a58', '#43483f', '#6a6243', '#5b6166'], paint2: '#3b3f2c' }),
   hovercraft: T('Small hovercraft', 'Boats', '90s', 'machine', 'hovercraft', { work: 'Hover', length: 4.3, width: 2.2, height: 1.95, paints: ['#c7371c', '#1f5a86', '#e0a516', '#2d6a4a', '#23272b', '#3f8f9c'], paint2: '#f0eee6' }),
   lander: T('Landing hovercraft', 'Military', '80s', 'machine', 'lander', { work: 'Hover', matte: true, length: 26.5, width: 14.2, height: 7.4, paints: ['#5b6166', '#4b5036', '#6b7378', '#8a7a58', '#43483f', '#4a5a66'], paint2: '#33383b' }),
+  hovercar: T('Hover car', 'Sci-fi', 'modern', 'machine', 'hovercar', { work: 'Hover', length: 4.7, width: 2.05, height: 1.16, paints: ['#2b3f8c', '#c8341c', '#d9dcdc', '#23272b', '#d99a16', '#3f8f7c'], paint2: '#23272b' }),
+  rover: T('Moon rover', 'Sci-fi', 'modern', 'machine', 'rover', { work: 'Explore', length: 6.4, width: 3.6, height: 3.7, wheelRadius: 0.6, paints: ['#e6e3da', '#d9d6cc', '#c9ccce', '#d9a23a', '#c25a1c', '#8fa3ad'], paint2: '#c25a1c' }),
+  walker: T('Walker', 'Sci-fi', 'modern', 'machine', 'walker', { work: 'Walk', matte: true, length: 3.4, width: 3.5, height: 4.6, paints: ['#5b6166', '#4b5036', '#8a7a58', '#6b7378', '#7a3b28', '#43483f'], paint2: '#33383b' }),
+  dropship: T('Dropship', 'Sci-fi', 'modern', 'machine', 'dropship', { work: 'Fly', numbered: false, matte: true, length: 13.0, width: 9.4, height: 4.4, paints: ['#4b5036', '#5b6166', '#6b7378', '#8a7a58', '#3f4a52', '#43483f'], paint2: '#33383b' }),
 };

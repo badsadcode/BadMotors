@@ -45,7 +45,7 @@ export function markings(car, find) {
   }
   if (kind === 'rescue') { place(text || 'RESCUE', d.panelVan || d.load ? 0.36 : 0.2); add(sign('top', number || digits(2), car.roofZ - 0.35, 0, 0.42, ink)); }
   if (kind === 'registration') { // behind the cabin, along the fuselage even when the tail rests on the ground
-    const first = out.length; if (d.sign) place(d.sign, 0.42, { range: [-0.3 * L, 0.3 * L] }); place(number || (d.matte ? digits(3) : `BIW-${digits(3)}`), 0.045 * L, { range: [-0.62 * L, -0.12 * L] });
+    const first = out.length; if (d.sign) place(d.sign, 0.42, { range: [-0.3 * L, 0.3 * L] }); if (number || d.numbered !== false) place(number || (d.matte ? digits(3) : `BIW-${digits(3)}`), 0.045 * L, { range: [-0.62 * L, -0.12 * L] });
     if (d.tilt) for (const q of out.slice(first)) { const [a0, a1, b0, b1] = q.box, a = (a0 + a1) / 2, b = (b0 + b1) / 2, c = Math.cos(d.tilt), s = Math.sin(d.tilt), e = (a1 - a0) / 2 * s, at = q.at; q.box = [a0, a1, b0 - e, b1 + e]; q.at = (x, y, side) => at(a + (x - a) * c + (y - b) * s, b - (x - a) * s + (y - b) * c, side); }
   } // nobody's real prefix: Bad Ideas Works
   if (kind === 'boat') { // her number on both bows, her name on the stern, or beside it where the stern is round

@@ -39,7 +39,7 @@ function frame() {
 }
 function pose() {
   if (!scene3) return; if (car.vehicle?.on === 'water') { const q = work * Math.min(1, 6 / long(car)); scene3.root.rotation.set(Math.sin(beat * 1.3) * 0.03 * q, 0, Math.sin(beat * 0.9 + 1) * 0.055 * q - (car.vehicle.heel ?? 0) * work * (0.8 + 0.2 * Math.sin(beat * 0.7))); scene3.root.position.y = Math.sin(beat * 1.1) * 0.05 * work; if (car.vehicle.dive) { const q = depth(beat); scene3.root.rotation.x += q.tip * 0.35 * work; scene3.root.rotation.z *= 1 - q.down; scene3.root.position.y -= q.down * car.vehicle.dive * work; } }
-  if (car.vehicle?.on === 'cushion') { const q = work * Math.min(1, 6 / long(car)); scene3.root.position.y = (0.03 + 0.02 * Math.sin(beat * 2.1)) * work; scene3.root.rotation.set(Math.sin(beat * 1.7) * 0.012 * q, 0, Math.sin(beat * 1.1) * 0.018 * q); } // a hovercraft lifts off a little and wobbles
+  if (car.vehicle?.on === 'cushion' || car.vehicle?.float) { const q = work * Math.min(1, 6 / long(car)); scene3.root.position.y = ((car.vehicle.float ?? 0.03) + 0.02 * Math.sin(beat * 2.1)) * work; scene3.root.rotation.set(Math.sin(beat * 1.7) * 0.012 * q, 0, Math.sin(beat * 1.1) * 0.018 * q); } // what hovers lifts off and wobbles
   R.shadowMap.needsUpdate = true; const a = new THREE.Vector3(), arm = car.joints && poseArm(car, cycle(car, beat, work));
   for (const n of car.nodes) {
     const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
@@ -112,7 +112,7 @@ function setting() { // light, fog and ground follow the size; rail vehicles get
 const BACK = { workshop: ['#aeb2b0', '#868b88', '#fff6e8', 2, 1], desert: ['#d9b98c', '#b98a58', '#ffe2b0', 2.6, 0.85], night: ['#1b2229', '#2b3238', '#a9c0e6', 1.5, 0.6] };
 let scenery = recall('backdrop'); if (!Object.hasOwn(BACK, scenery ?? '')) scenery = 'auto';
 function backdrop() { const id = scenery !== 'auto' ? scenery : TYPES[recipe.type].group === 'Wasteland' || (recipe.purpose === 'wasteland' && !TYPES[recipe.type].build) ? 'desert' : 'workshop', [sky, floor, light, power, env] = BACK[id]; S.background.set(sky); S.fog.color.set(sky); ground.material.color.set(floor); sun.color.set(light); sun.intensity = power; S.environmentIntensity = env; $('stage').dataset.tone = id; }
-const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon', 'LightGreen']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; };
+const lights = () => { for (const k of ['LightHead', 'LightTail', 'LightIndicator', 'LightBeacon', 'LightGreen']) mats[k].emissiveIntensity = show.lights ? (k === 'LightHead' ? 2.4 : 1.6) : 0.12; mats.LightGlow.emissiveIntensity = show.lights ? 1.8 : 0.9; };
 const wires = () => scene3.root.traverse((o) => { if (o.isMesh && !o.userData.w) { o.userData.w = 1; o.add(new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry), new THREE.LineBasicMaterial({ color: '#000', transparent: true, opacity: 0.4 }))); } });
 let timer, next = 0; const SURFACE = new Set(['condition', 'dirt', 'paint', 'ink', 'text', 'number', 'art']);
 /** While a hand is on a slider: one build per frame at most. Paint is only redone, roughly, when paint is what changes; the full thing follows when the hand rests. */
