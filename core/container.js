@@ -2,6 +2,7 @@
  * A container ship with her own cranes. y = 0 is the water, bow +Z. The ship stretches with the sliders, the boxes never do: they are always 12.19 m,
  * so a longer ship gets more bays, a wider one more rows, and a higher bridge lets them pile up higher.
  */
+import { space } from './holds.js';
 import { place } from './seats.js';
 import { lerp, clamp } from './mesh.js';
 import { SIDES, X, Y, beam, plate, pin, ram } from './rig.js'; import { spread } from './rail.js'; import { loft } from './vintage.js'; import { nav } from './wings.js';
@@ -67,6 +68,7 @@ export function containership(k) {
     let c = Math.floor((Math.min(edge(zb + BOX.L / 2), edge(zb - BOX.L / 2)) * 2 - 0.3) / BOX.pitch); if (c % 2 === 0) c--; const T = tiers - (i === n - 1 && !held.includes(i) ? 2 : i === n - 2 && !held.includes(i) ? 1 : 0), mid = (c - 1) / 2;
     const tall = Array.from({ length: c }, (_, q) => (held.includes(i) && q === mid ? tiers - 1 : Math.max(1, T - (chance(i, q, 90) < 0.22 ? 1 : 0) - (chance(i, q, 91) < 0.07 ? 1 : 0)))), hw = Math.min(edge(zb + BOX.L / 2), w) - 1.5;
     k.box([0, (yd + yh) / 2 - 0.2, zb], [hw * 2, yh - yd - 0.3, BOX.L - 0.1], 'Paint2'); k.box([0, yh - 0.2, zb], [hw * 2 + 0.3, 0.32, BOX.L + 0.2], 'DeckGrey'); stacks(k, i + 1, zb, yh, tall, [...(i === 0 ? [-1] : []), ...(i === n - 1 ? [1] : [])], folds, !lod.detail || boxes > 380);
+    space(k, 'Body', { w: c * BOX.pitch, y: yh, h: tiers * BOX.up, z0: zb - BOX.L / 2, z1: zb + BOX.L / 2 }, { kind: 'container', exact: true, open: true });
     if (fine) for (const m of [1, -1]) for (const q of [-1, 1]) k.box([m * ((c / 2) * BOX.pitch - 0.5), (yd + yh) / 2, zb + q * (BOX.L / 2 - 0.35)], [0.45, yh - yd, 0.5], 'Mechanical'); // the outer row stands on posts
     if (lod.detail && i + 1 < n && !cr.includes(i)) { const zg = zb + BOX.L / 2 + gap / 2, x = (c / 2) * BOX.pitch - 0.3, y2 = yh + BOX.up * Math.min(2, tiers - 1); for (const m of [1, -1]) k.box([m * x, (yd + y2) / 2, zg], [0.4, y2 - yd, 0.7], 'Paint2'); for (const y of [yh + BOX.up, y2]) k.box([0, y, zg], [x * 2, 0.18, 0.8], 'Paint2'); }
   });

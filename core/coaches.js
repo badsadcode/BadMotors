@@ -2,6 +2,7 @@
  * Two more buses for bus.js: the touring coach with holds under its floor, and the school bus with a bonnet and a STOP sign.
  * Each gets bus.js's own toolbox, its `wheel` and its `inside`. y = 0 is the road, nose +Z, doors on the right.
  */
+import { space } from './holds.js';
 import { lerp } from './mesh.js';
 import { shell, row } from './shell.js';
 import { lamp, spread } from './rail.js';
@@ -30,9 +31,10 @@ export function touring(k, wheel, inside) {
   const zs = S.zs, tail = zs.at(-1), face = (x) => z0 + bow * (1 - (x / hw) ** 2), back = (x) => tail - 0.05 * (1 - (x / hw) ** 2), yl = lerp(y0, low, 0.6);
   axles(k, wheel, hw, R, zF, zR);
   // ---- the flaps over the holds
-  if (lod.detail) bays.forEach((q, i) => { if (!q.hold) return; const w = zs[i] - zs[i + 1] - 0.05, z = (zs[i] + zs[i + 1]) / 2, h = [y0 + 0.03, low - 0.03]; for (const [m, s] of SIDES) { const part = k.node(`Flap_${i - 4}${s}`, 'Body', [m * hw, h[1], z], { part: 'luggage flap', hinge: { axis: Z, max: m * 1.45 } }); k.box([m * (hw + 0.004), (h[0] + h[1]) / 2, z], [0.032, h[1] - h[0], w], 'Paint2', part); if (fine) k.box([m * (hw + 0.024), h[0] + 0.1, z], [0.012, 0.035, 0.16], 'Trim', part); } });
+  if (lod.detail) bays.forEach((q, i) => { if (!q.hold) return; const w = zs[i] - zs[i + 1] - 0.05, z = (zs[i] + zs[i + 1]) / 2, h = [y0 + 0.03, low - 0.03]; for (const [m, s] of SIDES) { const part = k.node(`Flap_${i - 4}${s}`, 'Body', [m * hw, h[1], z], { part: 'luggage flap', hinge: { axis: Z, max: m * 1.45 } }); if (lod.open) space(k, 'Body', { x: m * hw * 0.64, w: hw * 0.72, y: y0, h: low - y0, z0: z - w / 2, z1: z + w / 2 }, { kind: 'trunk', doors: [part] }); k.box([m * (hw + 0.004), (h[0] + h[1]) / 2, z], [0.032, h[1] - h[0], w], 'Paint2', part); if (fine) k.box([m * (hw + 0.024), h[0] + 0.1, z], [0.012, 0.035, 0.16], 'Trim', part); } });
   if (lod.open) { // somebody's bags, in every other hold
-    bays.forEach((q, i) => { if (q.hold && i % 2) for (const m of [1, -1]) [['Seat', 0.42, 0.5], ['Cargo', 0.3, 0.36]].forEach(([mat, h, w], j) => k.box([m * (hw - 0.36), y0 + 0.07 + h / 2, (zs[i] + zs[i + 1]) / 2 + (j ? -0.27 : 0.17)], [0.3, h, w * Math.min(1, q.L)], mat, 'Body', fine ? { chamfer: 0.03 } : undefined)); });
+    const bags = k.node('Luggage', 'Body', [0, y0, 0], { part: 'cargo' });
+    bays.forEach((q, i) => { if (q.hold && i % 2) for (const m of [1, -1]) [['Seat', 0.42, 0.5], ['Cargo', 0.3, 0.36]].forEach(([mat, h, w], j) => k.box([m * (hw - 0.36), y0 + 0.07 + h / 2, (zs[i] + zs[i + 1]) / 2 + (j ? -0.27 : 0.17)], [0.3, h, w * Math.min(1, q.L)], mat, bags, fine ? { chamfer: 0.03 } : undefined)); });
     inside(k, { S, bays, hw, D, y0, top, from: zF + aw - 0.35, driver: true, high: true });
   }
   // ---- nose

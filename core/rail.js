@@ -3,6 +3,7 @@
  * Bogies turn about Y (`Bogie_F`, `Bogie_R`), wheelsets spin about X (`Axle_1`…), and `Coupler_F`/`Coupler_R` sit where the next vehicle hooks on.
  * To add one: a line in fleet.js and a function in SHAPES.
  */
+import { space } from './holds.js';
 import { place } from './seats.js';
 import { Mesh, lerp } from './mesh.js';
 import { plainDesign } from './presets.js';
@@ -174,7 +175,7 @@ const SHAPES = {
     dome(lerp(sm, zc1, 0.24), 0.27, 0.5, 'Paint'); dome(lerp(sm, zc1, 0.6), 0.32, 0.58, 'Paint'); if (k.fine) for (const m of [0.1, -0.1]) k.tube([[m, ty - 0.02, zc1 + 0.35], [m, ty + 0.34, zc1 + 0.35]], [0.05, 0.035], 'Chrome', 'Body', 7);
     const S = shell(k, { z0: zc1, prof: section(hw - 0.06, y + 0.03, y + 1.16, y + 1.98, y + 2.08, H - 0.14), win: [2, 3], bays: [{ L: 0.3 }, { L: 0.8, kind: 'win' }, { L: 0.68, kind: 'door' }, { L: cabL - 1.78 }], front: { cuts: [-1, -0.6, 0.6, 1], win: [0, 2] }, rear: { cuts: [-1, -0.6, 0.6, 1], win: [0, 2] }, mat: (r) => (r < 4 ? 'Paint' : 'Roof'), lined: true, frame: 0.09, hinged: true });
     for (const [m, role] of [[-1, 'driver'], [1, 'crew']]) place(k, 'Body', [m * 0.55, y + 0.03, zc1 - 0.75], { role, pose: 'stand' });
-    const bun = k.node('Bunker', 'Body', [0, y, zc0 - 0.5], { part: 'bunker' }), bz = -f + 0.3; for (const m of [1, -1]) k.slab([m * (hw - 0.12), m * (hw - 0.06)], [y + 0.03, y + 1.32], [bz, zc0], 'Paint', bun); k.slab([-hw + 0.12, hw - 0.12], [y + 0.03, y + 1.32], [bz, bz + 0.06], 'Paint', bun); cargo(k, 'coal', { w: d.width - 0.25, L: zc0 - bz - 0.07, y: y + 0.03, mid: (bz + 0.06 + zc0) / 2, h: 1.4 }, bun);
+    const bun = k.node('Bunker', 'Body', [0, y, zc0 - 0.5], { part: 'bunker' }), bz = -f + 0.3; for (const m of [1, -1]) k.slab([m * (hw - 0.12), m * (hw - 0.06)], [y + 0.03, y + 1.32], [bz, zc0], 'Paint', bun); k.slab([-hw + 0.12, hw - 0.12], [y + 0.03, y + 1.32], [bz, bz + 0.06], 'Paint', bun); cargo(k, 'coal', { w: d.width - 0.25, L: zc0 - bz - 0.07, y: y + 0.03, mid: (bz + 0.06 + zc0) / 2, h: 1.4, mark: false }, bun);
     const ax = [f - 2.75, f - 2.75 - R * 2.55, f - 2.75 - R * 5.1]; ax.forEach((z) => wheelset(k, z, R, 'Body', { spokes: k.fine ? 11 : 7 })); wheelset(k, -f + 1.5, R * 0.66);
     for (const m of [1, -1]) { // cylinder, piston rod, coupling and connecting rods
       const x = m * 0.97, cy = R + 0.02, zcyl = f - 1.35, crank = R * 0.42; k.tube([[m * 1.06, cy + 0.06, zcyl + 0.48], [m * 1.06, cy + 0.06, zcyl + 0.42], [m * 1.06, cy + 0.06, zcyl - 0.42], [m * 1.06, cy + 0.06, zcyl - 0.48]], [0.2, 0.26, 0.26, 0.2], 'Paint', 'Body', 14); k.box([m * 0.98, cy + 0.36, zcyl], [0.36, 0.3, 0.72], 'Paint', 'Body', { chamfer: 0.06 });
@@ -187,7 +188,7 @@ const SHAPES = {
   boxcar(k) {
     const { d } = k, hw = d.width / 2, L = d.length - 1.1, y0 = 1.22, H = d.height, cant = H - 0.62, prof = [[hw, y0], [hw, y0 + 0.4], [hw, cant - 0.32], [hw, cant], [hw * 0.86, lerp(cant, H, 0.55)], [hw * 0.5, lerp(cant, H, 0.88)], [0, H]], door = Math.min(1.9, L * 0.22), side = (L - door) / 2, flat = { cuts: [-1, 1] };
     const S = shell(k, { z0: L / 2, prof, win: [2, 3], bays: [{ L: side * 0.72 }, { L: side * 0.28, kind: 'vent' }, { L: door, kind: 'gate' }, { L: side * 0.28, kind: 'vent' }, { L: side * 0.72 }], front: flat, rear: flat, mat: (r) => (r < 3 ? 'Paint' : 'Roof'), lined: true, inside: 'Wood', frame: 0.06, doorPop: 0.09 });
-    frame(k, y0, d.width - 0.06, L, 'Trim'); axle2(k, L * 0.58, d.wheelRadius); buffers(k, L / 2);
+    space(k, 'Body', { w: d.width - 0.06, y: y0, h: cant - y0, z0: -L / 2, z1: L / 2 }); frame(k, y0, d.width - 0.06, L, 'Trim'); axle2(k, L * 0.58, d.wheelRadius); buffers(k, L / 2);
     if (k.lod.detail) for (const m of [1, -1]) {
       for (const [a, b] of [[L / 2, door / 2], [-door / 2, -L / 2]]) { const n = 3; for (let i = 0; i <= n; i++) k.box([m * (hw + 0.018), (y0 + cant) / 2, lerp(a, b, i / n) + (i === 0 ? -1 : i === n ? 1 : 0) * 0.04], [0.05, cant - y0, 0.07], 'Paint'); if (k.fine) strut(k, [m * (hw + 0.012), y0 + 0.05, a > 0 ? a - 0.1 : b + 0.1], [m * (hw + 0.012), cant - 0.4, a > 0 ? b + 0.35 : a - 0.35], [0.03, 0.07], 'Paint'); }
       k.box([m * (hw + 0.1), y0 + 0.02, -door / 2], [0.05, 0.05, door * 2.05], 'Mechanical'); k.box([m * (hw + 0.1), cant - 0.24, -door / 2], [0.05, 0.05, door * 2.05], 'Mechanical'); const part = m > 0 ? 'Door_1L' : 'Door_2R'; if (k.nodes.has(part)) { for (const e of [-0.3, 0.3]) k.box([m * (hw + 0.02), (y0 + cant) / 2 - 0.1, e * door], [0.035, cant - y0 - 0.45, 0.06], 'Paint', part); k.box([m * (hw + 0.03), y0 + 1.1, door * 0.42], [0.05, 0.3, 0.05], 'Chrome', part); }
@@ -214,7 +215,7 @@ const SHAPES = {
     buffers(k, L / 2); cargo(k, d.cargo, { w: d.width - T * 2 - 0.01, L: (f - T) * 2 - 0.01, y: yb, mid: 0, h: H - yb });
   },
   tankcar(k) {
-    const { d } = k, hw = d.width / 2, L = d.length - 1.1, y = 1.24, H = d.height, r = Math.min(hw * 0.94, (H - 0.42 - y - 0.1) / 2), cy = y + 0.1 + r, e = L / 2 - 0.42, part = k.node('Tank', 'Body', [0, cy, 0], { part: 'tank' }), seg = 22; frame(k, y, d.width - 0.3, L);
+    const { d } = k, hw = d.width / 2, L = d.length - 1.1, y = 1.24, H = d.height, r = Math.min(hw * 0.94, (H - 0.42 - y - 0.1) / 2), cy = y + 0.1 + r, e = L / 2 - 0.42, part = k.node('Tank', 'Body', [0, cy, 0], { part: 'tank' }), seg = 22; space(k, 'Body', { w: r * 2, y: cy - r, h: r * 2, z0: -e, z1: e }, { kind: 'tank', exact: true, open: false, fill: 0.76 }); frame(k, y, d.width - 0.3, L);
     const prof = [[e, 0.32], [e - 0.05, 0.62], [e - 0.16, 0.88], [e - 0.34, 1]]; k.tube([...prof.map(([z]) => [0, cy, z]), ...[...prof].reverse().map(([z]) => [0, cy, -z])], [...prof.map(([, q]) => q * r), ...[...prof].reverse().map(([, q]) => q * r)], 'Paint', part, seg); if (k.lod.detail) k.tube([[0, cy, 0.24], [0, cy, -0.24]], r + 0.008, 'Paint2', part, seg);
     k.tube([[0, cy + r - 0.08, 0], [0, H - 0.12, 0], [0, H - 0.04, 0], [0, H, 0]], [0.42, 0.4, 0.34, 0.16], 'Paint', part, 14); for (const s of [1, -1]) { k.box([0, y + 0.22, s * e * 0.72], [d.width * 0.72, 0.44, 0.22], 'Trim'); if (k.lod.detail) k.tube([[0, cy, s * e * 0.72 + 0.04], [0, cy, s * e * 0.72 - 0.04]], r + 0.012, 'Trim', part, seg); }
     if (k.lod.detail) { for (const m of [1, -1]) { ladder(k, m * (r + 0.1), 0, y, cy + r * 0.82, 0.4, 'Trim'); strut(k, [m * (r + 0.1), cy + r * 0.82, 0], [m * 0.35, cy + r + 0.02, 0], [0.4, 0.03], 'Trim', 'Body'); k.box([m * 0.62, cy + r * 0.9 + 0.04, 0], [0.34, 0.03, L * 0.5], 'Mechanical'); handrail(k, [[m * 0.8, cy + r * 0.9 + 0.55, -L / 4], [m * 0.8, cy + r * 0.9 + 0.55, L / 4]], spread(-L / 4, L / 4, 3).map((z) => [m * 0.8, cy + r * 0.9 + 0.55, z]), cy + r * 0.8, 'Trim'); } k.tube([[0, y + 0.14, 0.3], [0, 0.72, 0.3]], 0.1, 'Mechanical', 'Body', 8); k.tube([[-hw * 0.7, 0.76, 0.3], [hw * 0.7, 0.76, 0.3]], 0.06, 'Mechanical', 'Body', 8); }

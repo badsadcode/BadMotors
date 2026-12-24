@@ -2,6 +2,7 @@
  * What an ordinary car pulls: a small box, a caravan, a boat, a trailer for another car. All hang on a ball BALL metres above the road.
  * The coupling is the foremost point and stands on its jockey wheel. Drawn for machines.js; side views are [z, y].
  */
+import { space } from './holds.js';
 import { place } from './seats.js';
 import { lerp } from './mesh.js';
 import { SIDES, X, Y, beam, plate, tyre } from './rig.js';
@@ -82,5 +83,5 @@ export function hauler(k) {
   }
   for (const z of spread(zf - 0.04, z0 + 0.04, lod.detail ? 6 : 3)) k.box([0, y - 0.05, z], [hw * 2, 0.07, 0.07], 'Paint'); k.box([0, y + 0.13, zf - 0.02], [hw * 1.9, 0.22, 0.04], 'Paint');
   const zv = zf - 0.12; k.box([0, y + 0.18, zv], [0.12, 0.36, 0.12], 'Mechanical'); k.tube([[-0.13, y + 0.36, zv], [0.13, y + 0.36, zv]], 0.075, 'Trim', 'Body', 10); if (fine) { k.tube([[0.13, y + 0.36, zv], [0.17, y + 0.36, zv], [0.17, y + 0.56, zv + 0.08]], 0.012, 'Rim', 'Body', 5); }
-  lamps(k, hw, y - 0.12, z0 + 0.02); k.hold = { floor: +(y + 0.03).toFixed(3), width: +(hw * 2 - 0.04).toFixed(3), front: +(zv - 0.1).toFixed(3), rear: +z0.toFixed(3) }; k.mass = 640; k.wheelbase = z1 - zw; return 0;
+  lamps(k, hw, y - 0.12, z0 + 0.02); space(k, 'Body', { w: hw * 2 - 0.04, y: y + 0.03, h: 2, z0, z1: zv - 0.1 }, { kind: 'deck' }); k.hold = { floor: +(y + 0.03).toFixed(3), width: +(hw * 2 - 0.04).toFixed(3), front: +(zv - 0.1).toFixed(3), rear: +z0.toFixed(3) }; k.mass = 640; k.wheelbase = z1 - zw; return 0;
 }

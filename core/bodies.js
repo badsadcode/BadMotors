@@ -2,6 +2,7 @@
  * Truck bodies that work with joints: refuse press, fire ladder, rocket launcher. extras.js (cargoBed) calls them like the ones in loads.js.
  * Each may return { part, y, z }: where the tail lamps go when the body covers their usual place. Side views are [z, y], as in rig.js.
  */
+import { space } from './holds.js';
 import { place } from './seats.js';
 import { lerp } from './mesh.js';
 import { tube, slab } from './parts.js';
@@ -20,6 +21,7 @@ export function refuse(k0, box, { w, y, L, front, back, fine: f }) {
   // ---- the body: hollow, ribbed, a little rounded at the top
   const tub = node('Bed', 'Body', [0, y, mid], { part: 'bed' }); box([0, y0, mid], [hw * 2, 0.08, len], 'Trim', tub); box([0, top - 0.05, mid], [hw * 2, 0.1, len], 'Paint2', tub, { chamfer: 0.06 }); box([0, (y0 + top) / 2, front - T / 2], [hw * 2 - T * 2, top - y0 - 0.12, T], 'Paint2', tub);
   for (const m of [1, -1]) { box([m * (hw - T / 2), (y0 + top) / 2 - 0.03, mid], [T, top - y0 - 0.06, len], 'Paint2', tub); if (lod.detail) { if (fine) for (const z of [front - 0.05, zs + 0.05]) box([m * (hw + 0.02), (y0 + top) / 2 - 0.02, z], [0.06, top - y0 - 0.1, 0.1], 'Paint2', tub); box([m * (hw + 0.02), y0 + 0.02, mid], [0.06, 0.12, len], 'Trim', tub); for (const h of [0.2, 0.86]) box([m * (hw + 0.015), lerp(y0, top, h), mid], [0.05, 0.07, len - 0.18], 'Paint2', tub); if (fine) for (let i = 1; i < 4; i++) for (const [a, b] of [[0.04, 0.2], [0.86, 0.96]]) box([m * (hw + 0.012), lerp(y0, top, (a + b) / 2), lerp(front, zs, i / 4)], [0.04, (top - y0) * (b - a), 0.07], 'Paint2', tub); } }
+  space(k, tub, { w: (hw - T) * 2, y: y0 + 0.04, h: top - y0 - 0.14, z0: zs, z1: front - T });
   // ---- the tailgate, as [z, y]
   const P = [zs - 0.68 * q, y + (low ? 0.95 : 1.24) * q], R = 1.2 * q, hub = [zs, top - 0.05], sill = [back, P[1] - R * 0.72], cover = P[1] + 0.52 * q, n = lod.detail ? 7 : 3, arc = Array.from({ length: n + 1 }, (_, i) => { const a = lerp(Math.asin((P[0] - back) / R), -Math.asin(Math.min(0.95, (zs - P[0]) / R)), i / n); return [P[0] - Math.sin(a) * R, P[1] - Math.cos(a) * R]; }), knee = [zs - 0.62 * q, top];
   const a0 = [zs + 0.3 * q, y + 0.5 * q], b0 = [zs - 0.22 * q, y + 1.15 * q], open = fit(a0, b0, hub, [0, 1.3]);

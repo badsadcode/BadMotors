@@ -2,6 +2,7 @@
  * Boats and ships, drawn through machines.js on hulls from ships.js. y = 0 is the water, bow +Z.
  * Each is drawn at one size and stretched: s along, b across, h above the deck. `height` counts from the water to the masthead, `draught` from the water down.
  */
+import { space } from './holds.js';
 import { place } from './seats.js';
 import { lerp } from './mesh.js';
 import { SIDES, Y, plate, helm, hoop } from './rig.js';
@@ -67,7 +68,7 @@ export function cutter(k) {
   const back = zw - wl - 0.1; if (lod.detail && back - a0 > 0.9) { raft(k, [0.7 * b, y1, (back + a0) / 2]); } k.tube([[-0.8 * b, y1, a0 + 0.55], [-0.8 * b, top + 0.55, a0 + 0.55], [-0.8 * b, top + 0.72, a0 + 0.38]], 0.13, 'Trim', 'Body', 10); if (lod.detail) k.tube([[-0.8 * b, y1, a0 + 0.55], [-0.8 * b, y1 + 1.2, a0 + 0.55]], 0.19, 'Paint', 'Body', 12);
   radar(k, [0.45, top + 0.02, zw - 1.2], 1.3); lamp(k, [-0.55, top + 0.16, zw - 0.25], 'Headlight_Search', 'LightHead', 0.12); if (fine) for (const x of [-0.9, 0.95]) k.tube([[x * b, top - 0.05, zw - wl + 0.2], [x * b, top + 2.2 * h, zw - wl]], [0.02, 0.006], 'Trim', 'Body', 4); for (const m of [1, -1]) nav(k, m, [m * (ww + 0.12), top - 0.2, zw - 0.35], 'Body');
   // ---- the hold with its hatch, the winch, crates of fish
-  const zh = 0.11 * L, yh = deck(zh); k.box([0, yh + 0.26, zh], [1.7 * b, 0.6, 1.7 * s], 'Paint'); k.box([0, yh + 0.59, zh], [1.8 * b, 0.08, 1.8 * s], 'WoodPale'); if (fine) for (const x of spread(-0.85, 0.85, 4)) k.box([x * b, yh + 0.64, zh], [0.04, 0.03, 1.7 * s], 'Trim');
+  const zh = 0.11 * L, yh = deck(zh); space(k, 'Body', { w: d.width * 0.8, y: -D * 0.3, h: yh - 0.1 + D * 0.3, z0: zh - 2.4 * s, z1: zh + 2.4 * s }, { kind: 'hold', open: false }); k.box([0, yh + 0.26, zh], [1.7 * b, 0.6, 1.7 * s], 'Paint'); k.box([0, yh + 0.59, zh], [1.8 * b, 0.08, 1.8 * s], 'WoodPale'); if (fine) for (const x of spread(-0.85, 0.85, 4)) k.box([x * b, yh + 0.64, zh], [0.04, 0.03, 1.7 * s], 'Trim');
   if (lod.detail) { const zc = a1 + 0.42; const yc = deck(zc), W = k.node('Winch', 'Body', [0, yc + 0.42, zc], { part: 'winch', spin: { axis: [1, 0, 0] }, run: 1.2 }); k.tube([[-0.62, yc + 0.42, zc], [0.62, yc + 0.42, zc]], 0.15, 'Mechanical', W, 10); for (const x of [-0.62, -0.02, 0.02, 0.62]) k.tube([[x - 0.02, yc + 0.42, zc], [x + 0.02, yc + 0.42, zc]], 0.27, 'Frame', W, 10); for (const m of [1, -1]) k.box([m * 0.74, yc + 0.25, zc], [0.1, 0.56, 0.4], 'Frame'); }
   if (lod.detail) for (const [x, z, n] of [[-1.45, 0.17, 3], [-1.42, 0.125, 2], [1.45, 0.16, 2]]) for (let i = 0; i < (fine ? n : 1); i++) { const zz = z * L, X = Math.sign(x) * Math.min(Math.abs(x) * b, V.half(zz, deck(zz)) - 0.45), y = deck(zz) + 0.16 + i * 0.27; k.box([X, y, zz], [0.5, 0.25, 0.74], 'Crate', 'Body'); if (i + 1 === n) k.box([X, y + 0.115, zz], [0.42, 0.035, 0.66], 'Rim'); }
   // ---- mast, boom, stays

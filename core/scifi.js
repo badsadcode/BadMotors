@@ -2,6 +2,7 @@
  * Things that don't exist yet: a hover car, a moon rover and a dropship (the walker is in walker.js). Nobody's in particular.
  * body() pulls one skin over half sections from nose to tail; the hard edges are where the sections have corners. y = 0 is the ground they rest on.
  */
+import { space } from './holds.js';
 import { place } from './seats.js';
 import { add, sub, mul, dot, lerp, clamp, norm } from './mesh.js';
 import { lamp, spread } from './rail.js';
@@ -98,6 +99,7 @@ export function dropship(k) {
   // ---- hold: ramp, benches
   const hy = 0.95 * h, hz = zt * s - 0.02, out = S[6].p.map(([x, y]) => [x * 0.985, y]), shut = [...out.slice(1, 5), ...out.slice(1, 5).reverse().map(([x, y]) => [-x, y])], L = (2.82 - 0.95) * h, R = k.node('Ramp', 'Body', [0, hy, hz], { part: 'ramp', hinge: { axis: X, max: -+(Math.PI / 2 + Math.asin(Math.min(0.95, (hy - 0.03) / L))).toFixed(3) } }); plate(k, shut, [hz - 0.05, hz + 0.05], 'Paint', R, 'front');
   if (lod.detail) { k.box([0, hy + L * 0.5, hz - 0.06], [1.5 * bw, L * 0.7, 0.03], 'Paint2', R); if (fine) for (const q of spread(0.06, 0.86, 6)) k.box([0, hy + L * q, hz + 0.058], [1.5 * bw, 0.04, 0.02], 'Mechanical', R); for (const [m, id] of SIDES) { const x = m * 0.86 * bw, q = k.node(`Seat_Bench${id}`, 'Body', [x, hy, -2 * s], { part: 'seat' }); k.box([x, hy + 0.42, -2 * s], [0.42, 0.08, 5.6 * s], 'Canvas', q); k.box([m * 1.1 * bw, hy + 0.8, -2 * s], [0.07, 0.5, 5.6 * s], 'Canvas', q); for (const z of [-4.4, -2, 0.4]) k.box([x, hy + 0.2, z * s], [0.34, 0.4, 0.05], 'Mechanical', q); } }
+  space(k, 'Body', { w: 2 * bw, y: hy, h: 1.8 * h, z0: hz + 0.06, z1: 1.55 * s });
   // ---- stub wings and engines
   const ye = 2.72 * h, r = Math.min(0.86 * b, 0.86 * h, 1.05), xe = d.width / 2 - r - 0.02;
   for (const [m, id] of SIDES) for (const [f, z0] of [['F', 2.75], ['R', -3.55]]) {

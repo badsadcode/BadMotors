@@ -1,4 +1,5 @@
 /** Aircraft with a hold you can drive a car into: a four-engined cargo plane and a helicopter with two rotors. `car.vehicle.hold` says how much fits. */
+import { space } from './holds.js';
 import { lerp } from './mesh.js';
 import { strut } from './parts.js';
 import { pod } from './bikes.js';
@@ -15,7 +16,7 @@ function hold(k, B, { y, w, h, z0, z1, zr, zw = z0 }) { // zw: where the flat wa
   if (k.lod.open) { const F = k.node('Hold_Floor', 'Body', [0, y, (z0 + z1) / 2], { part: 'hold' }); k.box([0, y - 0.03, (z0 + z1) / 2], [w, 0.05, z0 - z1], 'Roof', F); for (const m of [1, -1]) k.box([m * w * 0.27, y + 0.004, (z0 + z1) / 2], [0.5, 0.012, z0 - z1 - 0.1], 'Mechanical', F);
     const a = [0, y - 0.03, z1 - 0.03], b = [0, B.y(zr, -1)[1] + (y - B.y(z1, -1)[1]) * 0.6, zr + 0.12]; strut(k, a, b, [w * 0.94, 0.045], 'Roof', 'Ramp'); if (k.fine) for (let i = 1; i < 9; i++) { const t = i / 9; k.box([0, lerp(a[1], b[1], t) + 0.035, lerp(a[2], b[2], t)], [w * 0.86, 0.025, 0.05], 'Mechanical', 'Ramp'); } }
   if (k.lod.open) { const W = k.node('Hold_Walls', 'Body', [0, y, (zw + z1) / 2], { part: 'hold' }), z = (zw + z1) / 2, L = zw - z1; for (const m of [1, -1]) k.box([m * (w / 2 + 0.015), y + h / 2, z], [0.03, h, L], 'Lining', W); k.box([0, y + h + 0.015, z], [w + 0.06, 0.03, L], 'Lining', W); if (k.fine) for (let i = 1; i < 6; i++) k.box([0, y + h - 0.012, lerp(zw, z1, i / 6)], [w * 0.5, 0.025, 0.1], 'Roof', W); }
-  k.hold = { floor: +y.toFixed(3), width: +w.toFixed(3), height: +h.toFixed(3), front: +z0.toFixed(3), rear: +z1.toFixed(3) };
+  space(k, 'Body', { w, y, h, z0: z1, z1: z0 }); k.hold = { floor: +y.toFixed(3), width: +w.toFixed(3), height: +h.toFixed(3), front: +z0.toFixed(3), rear: +z1.toFixed(3) };
 }
 /** Wheels one behind the other that go straight up into a bulge on the flank. */
 function bogie(k, id, x, zs, r, w, up, y) { const m = Math.sign(x), G = k.node(`Gear_${id}`, 'Body', [x, y, (zs[0] + zs.at(-1)) / 2], { part: 'gear', joint: { axis: [0, 1, 0], min: 0, max: +up.toFixed(3), slide: true }, cycle: times(GEAR, up) }); zs.forEach((z, i) => { k.tube([[x - m * w * 0.7, y, z], [x - m * w * 0.7, r, z], [x, r, z]], 0.09, 'Mechanical', G, 9); tyre(k, `Wheel_${id}${i + 1}`, G, [x, r, z], r, w, { axle: i + 1, plain: true }); }); }

@@ -57,6 +57,15 @@ export function people(car, by) {
   for (const g of made) g.traverse((o) => { o.castShadow = true; o.raycast = () => {}; }); return made; // a click goes through them
 }
 
+const KIND = { trunk: '#e0a02c', bed: '#3f8fd0', hold: '#4aa36a', deck: '#8a6fd0', tank: '#c23b4e', container: '#e8622c' };
+/** A see-through box in every cargo space, as big as the space. Only for the preview. */
+export function boxes(car, by) {
+  for (const n of car.spaces ?? []) {
+    const c = KIND[n.cargo.kind], g = new THREE.BoxGeometry(...n.cargo.size), o = new THREE.Mesh(g, (skins[c + '~'] ??= new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.32, depthWrite: false }))), e = new THREE.LineSegments(new THREE.EdgesGeometry(g), (skins[c + '-'] ??= new THREE.LineBasicMaterial({ color: c, depthTest: false })));
+    for (const q of [o, e]) { q.position.y = n.cargo.size[1] / 2; q.raycast = () => {}; q.renderOrder = 5; by[n.name].add(q); }
+  }
+}
+
 /** The sea round a boat, for the preview: clear enough to see her keel. Never exported. */
 export function sea(r, thick = 0.8) {
   const n = 128, px = new Uint8Array(n * n * 4), h = (x, y) => { let v = 0; for (const [a, b, s, p] of [[1, 2, 1, 0], [-2, 1, 0.8, 1.7], [3, 1, 0.5, 4.1], [1, -4, 0.4, 2.2], [5, 3, 0.25, 0.6], [-4, 6, 0.2, 3.3]]) v += s * Math.sin(((a * x + b * y) / n) * Math.PI * 2 + p); return v; }; // waves that repeat without a seam

@@ -1,4 +1,5 @@
 /** River traffic: a barge without an engine, and the pusher that shoves it along with two tall knees. y = 0 is the water, bow +Z. */
+import { space } from './holds.js';
 import { lerp } from './mesh.js';
 import { SIDES, X, Y, plate } from './rig.js'; import { spread } from './rail.js'; import { nav } from './wings.js'; import { cargo } from './parts.js'; import { TYPES } from './presets.js';
 import { vessel, posts, guard, port, screw, bumper, bollard, buoy, radar, anchor, raft, TURN } from './ships.js'; import { afloat, house, sash, door, bridge, lamp } from './boats.js';
@@ -23,7 +24,8 @@ function hold(k, { L, W, H, D, zr, freight }) {
   const x = w - side, t = 0.14, top = H, yc = yr - 0.02; for (const m of [1, -1]) { k.box([m * (x + t / 2), (yc + top) / 2, (a + e) / 2], [t, top - yc, e - a + 2 * t], 'Paint2'); if (lod.detail) { k.box([m * (x + t / 2 + 0.03), top - 0.06, (a + e) / 2], [t + 0.12, 0.09, e - a + 2 * t], 'Paint'); for (const z of spread(a, e, fine ? 14 : 7)) k.box([m * (x + t + 0.05), (yc + top) / 2 - 0.05, z], [0.1, top - yc - 0.1, 0.08], 'Paint2'); } }
   for (const [z, q] of [[a, -1], [e, 1]]) { k.box([0, (yc + top) / 2, z + (q * t) / 2], [2 * x, top - yc, t], 'Paint2'); if (lod.detail) k.box([0, top - 0.06, z + q * (t / 2 + 0.03)], [2 * x, 0.09, t + 0.12], 'Paint'); }
   // ---- what is in it
-  if (['coal', 'sand', 'gravel'].includes(freight)) { const n = 3, l = (e - a) / n; for (let i = 0; i < n; i++) cargo(k, freight, { w: 2 * x - 0.02, L: l, y: floor, mid: a + (i + 0.5) * l, h: (top - floor - 0.95) / 0.62, peak: 0.88 }); }
+  if (['coal', 'sand', 'gravel'].includes(freight)) { const n = 3, l = (e - a) / n; for (let i = 0; i < n; i++) cargo(k, freight, { w: 2 * x - 0.02, L: l, y: floor, mid: a + (i + 0.5) * l, h: (top - floor - 0.95) / 0.62, peak: 0.88, mark: false }); }
+  space(k, 'Body', { w: 2 * x, y: floor, h: top - floor + 0.05, z0: a, z1: e });
   if (freight === 'covered') { const n = 6, l = (e - a) / n; for (let i = 0; i < n; i++) { const z = a + (i + 0.5) * l, hi = i % 2, y = top + 0.01 + (hi ? 0.2 : 0), N = k.node(`Hatch_${i + 1}`, 'Body', [0, y, z], { part: 'hatch', ...(!hi && { joint: { axis: [0, 0, 1], min: 0, max: l, slide: true }, cycle: [0, 0, 0.5, 1, 1, 1, 0.5, 0].map((q) => q * l) }) }), c = x + t + (hi ? 0.1 : 0.02), g = l / 2 + (hi ? 0.1 : -0.01);
     plate(k, [[-c, y - (hi ? 0.2 : 0)], [c, y - (hi ? 0.2 : 0)], [c, y + 0.06], [c * 0.55, y + 0.15], [-c * 0.55, y + 0.15], [-c, y + 0.06]], [z - g, z + g], 'Rim', N, 'front'); } }
   // ---- fore and aft: bollards, winch, anchors, a lamp at each corner

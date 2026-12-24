@@ -2,6 +2,7 @@
  * Pieces that anything can carry or be built from: bars, barrels of any profile, and cargo.
  * Used by trucks (extras.js, loads.js), rail vehicles (rail.js) and carts (carts.js). The toolbox `k` needs { M, lod, node, claim }.
  */
+import { space } from './holds.js';
 import { add, sub, mul, dot, cross, norm, lerp } from './mesh.js';
 
 /** Round bar through points. `r` is one radius or one per point. */
@@ -28,9 +29,10 @@ export const strut = ({ M, claim }, a, b, t, mat, part, up = [0, 1, 0]) => { con
 
 const noise = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-/** What it carries. `at` = { w, L, y, mid, h }: inside width, length, floor height, middle (z), height of the sides (0 = none). */
-export function cargo(k, kind, { w, L, y, mid, h = 0, peak }, parent = 'Body') {
-  if (!kind || kind === 'none' || w < 0.2 || L < 0.3) return;
+/** What it carries. `at` = { w, L, y, mid, h }: inside width, length, floor height, middle (z), height of the sides (0 = none). `mark: false` = fuel, or a part of a bigger load: no space of its own. */
+export function cargo(k, kind, { w, L, y, mid, h = 0, peak, mark = true }, parent = 'Body') {
+  if (w < 0.2 || L < 0.3) return; if (mark) space(k, parent, { w, y, h: Math.max(h, Math.min(4 - y, w * 1.1)), z0: mid - L / 2, z1: mid + L / 2 }); // stacked no higher than it is wide
+  if (!kind || kind === 'none') return;
   const { M, lod, node, claim } = k, fine = lod.detail > 1, part = node('Cargo', parent, [0, y, mid], { part: 'cargo' }), box = (c, s, mat, o) => claim(M.box(c, s, mat, {}, o), part);
   if (['gravel', 'coal', 'sand'].includes(kind)) { // a heap: one welded surface, down to the walls all round
     const mat = { gravel: 'Gravel', coal: 'Coal', sand: 'Sand' }[kind], nx = lod.detail ? 6 : 3, nz = Math.max(3, Math.round((L / w) * nx * 0.8)), base = y + Math.max(0.03, h * 0.62), rise = peak ?? Math.min(0.42, w * 0.2), rough = kind === 'sand' ? 0.02 : 0.07 * Math.min(1, w);
@@ -68,6 +70,7 @@ export function container(k, { z, y, w, h, L, id }, parent) {
   }
   S([-w / 2 + P, w / 2 - P], [y + h - 0.08, y + h], [z1 - 0.06, z1], 'Cargo'); S([-w / 2 + P, w / 2 - P], [y, y + 0.14], [z1 - 0.06, z1], 'Cargo'); S([-w / 2 + P, w / 2 - P], [y + h - 0.08, y + h], [z0, z0 + 0.06], 'Cargo');
   S([-w / 2 + 0.03, w / 2 - 0.03], [y + 0.05, y + 0.12], [z0 + 0.02, z1 - 0.03], 'Wood');
+  space(k, part, { w: w - 0.06, y: y + 0.1, h: h - 0.15, z0: z0 + 0.04, z1 });
   const wave = (a, b, put, inn) => { // corrugated sheet from a to b; `put(t, depth, hi)` places a point
     const n = fine ? Math.max(4, Math.round((b - a) / 0.3)) : 0, line = n ? Array.from({ length: n }, (_, i) => [0, 0.3, 0.5, 0.8].map((q, j) => [a + ((b - a) * (i + q)) / n, j === 1 || j === 2 ? 0.036 : 0])).flat().concat([[b, 0]]) : [[a, 0], [b, 0]];
     for (const side of lod.detail ? [1, -1] : [1]) { const v = line.map(([t, dp]) => [0, 1].map((hi) => M.loose(put(t, dp + (side < 0 ? 0.012 : 0.008), hi)))); for (let i = 0; i + 1 < v.length; i++) { const f = M.face([v[i][0], v[i][1], v[i + 1][1], v[i + 1][0]], 'Cargo', {}); if (dot(M.areaNormal(f), inn) * side > 0) f.v.reverse(); claim([f], part); } }

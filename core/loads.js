@@ -2,6 +2,7 @@
  * Working gear for trucks: tipping body, concrete drum, crane, and the bolt-ons between the cab and the wheels.
  * extras.js (cargoBed) calls these with its own `box` helper and `at` = { w, y, h, L, mid, front, back, fine, railY }.
  */
+import { space } from './holds.js';
 import { lerp } from './mesh.js';
 import { tube, strut, cargo } from './parts.js';
 import { middleAxle } from './extras.js';
@@ -26,7 +27,7 @@ export function dumpBody(k, box, { w, y, h, L, mid, front, back, fine }) {
 /** Concrete drum on its stands, with a hopper on top and a chute behind. */
 export function mixerDrum(k, box, { w, y, L, front, back, fine }) {
   const { node, claim, lod } = k, R = Math.min(w * 0.47, L * 0.27), seg = lod.detail > 1 ? 16 : lod.detail ? 10 : 7, zf = front - 0.42, zb = back + 0.62, len = zf - zb, cy = y + R + 0.1, tilt = 0.17;
-  const at = (t) => [0, cy + (t - 0.45) * len * tilt, lerp(zf, zb, t)], drum = node('Drum', 'Body', at(0.5), { spin: { axis: [0, tilt, -1].map((x) => x / Math.hypot(1, tilt)) }, part: 'drum' });
+  const at = (t) => [0, cy + (t - 0.45) * len * tilt, lerp(zf, zb, t)], store = space(k, 'Body', { w: R * 2, y: cy - R, h: R * 2, z0: zb, z1: zf }, { kind: 'tank', exact: true, open: false, fill: 0.55 }), drum = node('Drum', 'Body', at(0.5), { spin: { axis: [0, tilt, -1].map((x) => x / Math.hypot(1, tilt)) }, part: 'drum' });
   const prof = [[0, 0.46], [0.04, 0.6], [0.24, 0.95], [0.4, 1], [0.58, 0.95], [0.94, 0.5], [1, 0.44]], fs = claim(tube(k, prof.map(([t]) => at(t)), prof.map(([, r]) => r * R), 'Paint2', seg), drum);
   for (const f of fs) if (fs.indexOf(f) >= seg * 2 && fs.indexOf(f) < seg * 4) f.mat = 'Paint';
   if (lod.detail) claim(tube(k, [at(0.865), at(0.895)], R * 0.72, 'Mechanical', seg), drum);

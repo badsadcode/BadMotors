@@ -2,6 +2,7 @@
  * The flatbed tow truck (`load: 'slide'`): a deck that slides back along a tilting frame and then tips until its tail lies on the road, and the car that stands on it.
  * extras.js (cargoBed) calls it like the bodies in bodies.js. Side views are [z, y], as in rig.js.
  */
+import { space } from './holds.js';
 import { lerp } from './mesh.js';
 import { tools } from './bodies.js';
 import { X, plate, pin, ram, fit } from './rig.js';
@@ -26,6 +27,7 @@ export function slideBed(k0, box, { w, y, L, front, back, railY, fine }) {
   box([0, y - 0.04, mid], [w, 0.08, len], 'Rim', bed); plate(k, [[zw, y], [back, y - 0.055], [back, y - 0.085], [zw, y - 0.08]], [-hw, hw], 'Rim', bed);
   for (const m of [1, -1]) { box([m * (hw - 0.02), y - 0.015, mid], [0.07, 0.17, len - 0.01], 'Paint', bed); if (fine) for (const q of spread(zw + 0.3, front - 0.4, 3)) box([m * (hw + 0.018), y - 0.03, q], [0.012, 0.05, 0.1], 'LightIndicator', bed); }
   if (lod.detail) { for (const z of spread(zw + 0.1, front - 0.7, fine ? 9 : 5)) box([0, y + 0.004, z], [w - 0.16, 0.012, 0.035], 'Mechanical', bed); for (const m of [1, -1]) box([m * hw * 0.52, y + 0.006, mid], [0.05, 0.014, len - 0.7], 'Trim', bed); } // ribs to grip, slots for the straps
+  space(k, bed, { w: w - 0.1, y, h: 2.2, z0: zw, z1: front - 0.5 }, { kind: 'deck' });
   // ---- a guard behind the cab
   const top = Math.min(d.height - 0.2, y + 0.95), zg = front - 0.05, bar = (a, b, r = 0.03) => k.tube([a, b], r, 'Paint', bed, 6);
   for (const m of [1, -1]) { bar([m * (hw - 0.1), y, zg], [m * (hw - 0.1), top, zg]); if (lod.detail) bar([m * (hw - 0.1), top - 0.1, zg], [m * (hw - 0.1), y, zg - 0.45]); } bar([-hw + 0.07, top, zg], [hw - 0.07, top, zg], 0.036);

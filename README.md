@@ -85,6 +85,7 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/farm.js`, `core/armour.js`, `core/bikes.js` | More machines: tractors, armoured vehicles, motorbikes |
 | `core/bodies.js` | Truck bodies that work with joints: refuse press, fire ladder, rocket launcher |
 | `core/seats.js` | Where everybody sits, stands or lies, through which door they get out and where they then stand |
+| `core/holds.js` | Every space that can carry something: where it is, how big, what opens it |
 | `core/recovery.js` | The tow truck's sliding, tipping deck, and the car that stands on it |
 | `core/rig.js` | What machines are bolted together from: beams, rams, tracks, tyres, cabs, buckets |
 | `core/batch.js`, `app/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
@@ -103,6 +104,11 @@ Every place for a person is an empty node with `marker: 'seat'` (LOD0 only, like
 It sits on the top of the cushion, or on the floor for `pose: 'stand'`, and its +Z is where the person looks. Its parent is what carries it, so a tank's gunner turns with the `Turret`.
 `role` is `driver` (also a pilot or a helmsman), `copilot`, `gunner`, `commander`, `loader`, `operator`, `crew` or `passenger`; `pose` is `sit`, `stand`, `ride` or `lie`. `door` is the node to open first, if there is one.
 `exit` is where they stand afterwards, in metres from the vehicle's origin, not from the seat: clear ground outside the door, or the deck on a boat. It is meant for the vehicle at rest: turn it along with the vehicle, and check your own walls. "People" (N) in the preview shows them all.
+
+Every space that can carry something is an empty node with `marker: 'cargo'` (LOD0 only): `Space_Trunk`, `Space_Bed`, `Space_Hold`, `Space_Hold_2`… (`_T` behind it on a towed trailer). `vehicle.spaces` is how many there are.
+`kind` is `trunk`, `bed` (open on top), `hold` (roofed), `deck` (drive on), `tank` or `container`. The node sits in the middle of the floor; `size` is width, height and length in metres, `volume` is in m³ (a tank's is less than its box, tanks are round).
+`doors` names the nodes that open it; a space without `doors` has nothing that moves in the way. `open: true` means it has no roof, and then the height is only a sensible limit for a load.
+The box is measured against the model, so nothing drawn stands in it, but it is one straight box: corners beside wheel arches are left out. A load drawn by the generator does not count as taken room. "Cargo" (G) in the preview shows them all.
 
 Sliding doors have `opens: 'slide'` in `extras.noor` (`axis`, `max` in metres), parts that turn all the way round have `marker: 'spin'` (`axis`): wheelsets, bogies, the mixer's drum, the crane.
 A long bus bends with `marker: 'bend'`: turn each such node by angle × `share`. A trolleybus has `Trolley_L/R` (turn left and right) > `Pole_L/R` (up and down) > `Shoe_L/R` (keep upright), exported with the poles on the wires; at `min` a pole lies in its hook.

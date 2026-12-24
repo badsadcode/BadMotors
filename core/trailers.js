@@ -3,6 +3,7 @@
  * Every one couples at the same height, COUPLE metres, unless its wheels need more room. The kingpin is NOSE metres behind the front wall.
  * Side views are drawn as [z, y].
  */
+import { space } from './holds.js';
 import { lerp } from './mesh.js';
 import { SIDES, X, Y, beam, ram } from './rig.js';
 import { loft } from './vintage.js'; import { cargo } from './parts.js'; import { spread } from './rail.js';
@@ -51,7 +52,7 @@ function chassis(t, o) {
 /** Four walls, a roof and two doors at the back. Close up it is hollow; from afar one block. */
 function closedBox(t, o, y0, y1) {
   const { lod, fine } = t, { W, z1, z0, soft } = o, hw = W / 2, T = 0.035, zb = z0 + 0.07, L = z1 - zb, zm = (z1 + zb) / 2;
-  t.slab([-hw + 0.01, hw - 0.01], [y0 - 0.1, y0], [z0 + 0.02, z1 - 0.01], 'Trim');
+  t.slab([-hw + 0.01, hw - 0.01], [y0 - 0.1, y0], [z0 + 0.02, z1 - 0.01], 'Trim'); space(t, 'Body', { w: W - T * 2, y: y0 + 0.02, h: y1 - T - y0 - 0.02, z0: zb, z1: z1 - T });
   if (!lod.open) t.slab([-hw, hw], [y0, y1], [zb, z1], 'Paint');
   else {
     t.slab([-hw + T, hw - T], [y0, y0 + 0.02], [zb, z1 - T], 'Wood'); for (const m of [1, -1]) t.slab([m * (hw - T), m * hw], [y0, y1 - T], [zb, z1 - T], 'Paint');
@@ -83,7 +84,7 @@ const BODIES = {
     cargo(t, o.cargo, { w: W - (o.cargo === 'logs' ? 0.22 : 0.12), L: L - (o.cargo === 'container' ? 0.05 : 0.35), y: y + 0.012, mid: zm - (o.cargo === 'container' ? 0 : 0.06) }, 'Body');
   },
   tank(t, o) {
-    const y = chassis(t, o), { M, lod, claim, fine } = t, { W, z1, z0, H } = o, n = [8, 12, 18][lod.detail], ry = (H - 0.16 - y - 0.02) / 2, rx = Math.min(W / 2 - 0.02, ry * 1.32), cy = y + 0.02 + ry, L = z1 - z0 - 0.35, a = z1 - 0.02, ring = (z, s) => Array.from({ length: n }, (_, i) => { const q = ((i + 0.5) / n) * Math.PI * 2; return [Math.cos(q) * rx * s, cy + Math.sin(q) * ry * s, z]; });
+    const y = chassis(t, o), { M, lod, claim, fine } = t, { W, z1, z0, H } = o, n = [8, 12, 18][lod.detail], ry = (H - 0.16 - y - 0.02) / 2, rx = Math.min(W / 2 - 0.02, ry * 1.32), cy = y + 0.02 + ry, L = z1 - z0 - 0.35, a = z1 - 0.02, store = space(t, 'Body', { w: rx * 2, y: cy - ry, h: ry * 2, z0: a - L, z1: a }, { kind: 'tank', exact: true, open: false, fill: 0.76 }), ring = (z, s) => Array.from({ length: n }, (_, i) => { const q = ((i + 0.5) / n) * Math.PI * 2; return [Math.cos(q) * rx * s, cy + Math.sin(q) * ry * s, z]; });
     claim(loft(M, [ring(a, 0.45), ring(a - 0.1, 0.84), ring(a - 0.26, 1), ring(a - L + 0.26, 1), ring(a - L + 0.1, 0.84), ring(a - L, 0.45)], () => 'Paint', 50), 'Body');
     for (const z of [a - 0.9, a - L * 0.5, a - L + 0.9]) { t.box([0, y + 0.05, z], [rx * 1.5, 0.3, 0.14], 'Trim'); }
     if (lod.detail) for (const z of spread(a - 0.4, a - L + 0.4, 5)) claim(loft(M, [ring(z + 0.03, 1.006), ring(z + 0.025, 1.014), ring(z - 0.025, 1.014), ring(z - 0.03, 1.006)], () => 'Paint2', 50), 'Body');
@@ -105,6 +106,7 @@ const BODIES = {
     t.slab([-W / 2 + 0.12, W / 2 - 0.12], [y + 0.2, y + 0.25], [neck + 0.1, z1], 'Mechanical'); t.box([0, y + 0.5, z1 - 0.4], [1.5, 0.5, 0.5], 'Paint', 'Body', { chamfer: 0.03 }); if (t.fine) t.tube([[0.4, y + 0.85, z1 - 0.4], [-0.4, y + 0.85, z1 - 0.4]], 0.11, 'Mechanical', 'Body', 9);
     t.slab([-W / 2 + 0.06, W / 2 - 0.06], [D - 0.01, D + 0.05], [end, foot + 0.02], 'Wood'); for (const m of [1, -1]) { t.box([m * (W / 2 - 0.02), D - 0.04, (end + foot) / 2], [0.1, 0.2, foot - end], 'Paint'); if (t.fine) for (const z of spread(foot - 0.4, end + 0.4, 8)) t.box([m * (W / 2 + 0.035), D - 0.05, z], [0.03, 0.08, 0.1], 'Mechanical'); }
     for (const [m, s] of SIDES) { const x = m * (W / 2 - 0.42), q = t.node(`Ramp_${s}`, 'Body', [x, D, end], { part: 'ramp', hinge: { axis: X, max: -(Math.PI / 2 + Math.asin((D - 0.01) / 1.95)) } }); t.box([x, D + 0.97, end - 0.05], [0.7, 1.94, 0.09], 'Paint', q); if (t.fine) for (const h of spread(0.2, 1.8, 9)) t.box([x, D + h, end - 0.002], [0.62, 0.05, 0.03], 'Mechanical', q); }
+    space(t, 'Body', { w: W - 0.12, y: D + 0.05, h: 4 - D, z0: end, z1: foot }, { kind: 'deck' });
     if (t.lod.detail) for (const m of [1, -1]) t.box([m * (W / 2 - 0.35), D + 0.02, z0 + 0.12], [0.5, 0.04, 0.3], 'LightTail'); if (!rig) t.hold = { floor: +(D + 0.05).toFixed(3), width: +(W - 0.12).toFixed(3), front: +foot.toFixed(3), rear: +end.toFixed(3) };
   },
   cars(t, o) { // two decks for cars, posts between them, ramps at the back
@@ -114,6 +116,7 @@ const BODIES = {
     tracks([[z1 - 0.1, U + 0.06], [end + 0.05, U + 0.06]]); tracks([[z1 - 0.1, y + 0.22], [neck, y + 0.22], [foot, D + 0.03], [end, D + 0.03]]);
     for (const [zs, h] of [[spread(z1 - 0.3, end + 0.3, 7), U], [spread(foot - 0.2, end + 0.2, 4), D - 0.06]]) for (const z of zs) t.box([0, h, z], [W - 0.14, 0.07, 0.1], 'Trim');
     for (const [m, s] of SIDES) { const x = m * 0.68, q = t.node(`Ramp_${s}`, 'Body', [x, D + 0.03, end], { part: 'ramp', hinge: { axis: X, max: -(Math.PI / 2 + Math.asin((D + 0.01) / 1.95)) } }); t.box([x, D + 0.98, end - 0.05], [0.54, 1.9, 0.07], 'Rim', q); }
+    space(t, 'Body', { w: W - 0.2, y: D + 0.05, h: U - D - 0.12, z0: end, z1: foot }, { kind: 'deck' }); space(t, 'Body', { w: W - 0.2, y: U + 0.08, h: 1.7, z0: end, z1: z1 - 0.1 }, { kind: 'deck', doors: [] });
     if (!rig) t.hold = { floor: +(D + 0.05).toFixed(3), width: +(W - 0.24).toFixed(3), height: +(U - D - 0.12).toFixed(3), front: +foot.toFixed(3), rear: +end.toFixed(3), upper: +(U + 0.08).toFixed(3) };
   },
 };

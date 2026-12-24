@@ -1,4 +1,5 @@
 /** A double-ended car ferry: drive on at one end, off at the other. y = 0 is the water; both ends are alike, the wheelhouse looks to +Z. */
+import { space } from './holds.js';
 import { lerp } from './mesh.js';
 import { SIDES, X, Y, plate } from './rig.js'; import { spread } from './rail.js'; import { loft } from './vintage.js'; import { nav } from './wings.js';
 import { vessel, pane, posts, guard, port, screw, bollard, buoy, radar, raft, TURN } from './ships.js'; import { sheet, decal } from './sails.js';
@@ -37,6 +38,6 @@ export function ferry(k) {
   const yr = yb + Hb, zm = zb - Lb * 0.55; k.tube([[0, yr - 0.05, zm], [0, d.height - 0.2, zm]], [0.11, 0.06], 'Plate', 'Body', 8); lamp(k, [0, d.height - 0.09, zm], 'Light_Mast', 'LightHead', 0.09); radar(k, [0, yr, zb - 1.0 * s], 1.9); if (lod.detail) k.box([0, lerp(yr, d.height, 0.6), zm], [1.8, 0.07, 0.07], 'Plate'); for (const m of [1, -1]) { nav(k, m, [m * (wb + 0.16), yr - 0.4, zb - 0.6], 'Body'); lamp(k, [m * wb * 0.7, yr + 0.12, zb - 0.1], `Headlight_Search_${m > 0 ? 'L' : 'R'}`, 'LightHead', 0.13); }
   // ---- a thruster under each end: the whole leg turns, so she goes sideways as easily as forwards
   for (const [e, id] of ENDS) { const z = e * (E - 4.4 * s), r = Math.min(0.8, D * 0.29), y = -D + r + 0.06, N = k.node(`Thruster_${id}`, 'Body', [0, y, z], { part: 'thruster', joint: { axis: Y, min: -Math.PI, max: Math.PI }, cycle: TURN.map((q) => q * 0.7 * e + 0) }); k.tube([[0, y, z], [0, 0.35, z]], [0.2, 0.34], 'Antifoul', N, 9); k.tube([[0, y, z + 0.62], [0, y, z + 0.35], [0, y, z - 0.5]], [0.08, 0.27, 0.2], 'Antifoul', N, 9); screw(k, `_${id}`, [0, y, z - 0.56], r, { shaft: 0, rudder: 0, parent: N }); }
-  const g = edge(E) - 0.38; k.hold = { floor: +y0.toFixed(3), width: +(Math.min(lane - 0.1, g) * 2).toFixed(3), height: +(top - y0 - 0.08).toFixed(3), front: +(E - 0.4).toFixed(3), rear: +(-E + 0.4).toFixed(3) };
+  const g = edge(E) - 0.38; space(k, 'Body', { w: Math.min(lane - 0.1, g) * 2, y: y0, h: top - y0 - 0.08, z0: -E + 0.4, z1: E - 0.4 }, { kind: 'deck' }); k.hold = { floor: +y0.toFixed(3), width: +(Math.min(lane - 0.1, g) * 2).toFixed(3), height: +(top - y0 - 0.08).toFixed(3), front: +(E - 0.4).toFixed(3), rear: +(-E + 0.4).toFixed(3) };
   return afloat(k, V, 0.6);
 }

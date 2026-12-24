@@ -4,6 +4,7 @@
  *   { M mesh, S skin, X column indices, Z key positions, d design, lod, node, claim, pick, wheel }
  * To add a feature: write a function here, give it an option in presets.js, call it from car.js.
  */
+import { space } from './holds.js';
 import * as prewar from './prewar.js'; import { home } from './campers.js';
 import { add, sub, mul, dot, cross, norm, lerp, mix, clamp } from './mesh.js';
 import { tube, cargo } from './parts.js';
@@ -94,6 +95,7 @@ export const middleAxle = (d, Z) => Z.R + d.wheelRadius * 2 + 0.14;
 /** A closed box: ambulance, delivery truck. Hollow, with two doors at the back. */
 function boxBody(box, d, node, { w, y, L, mid, front, back, fine }) {
   const top = d.loadTop ?? Math.max(d.height + 0.35, y + 1.7), T = 0.045, h = top - y, cy = y + h / 2, part = node('Box', 'Body', [0, y, mid], { part: 'box' }), r = 0.05;
+  space({ node, nodes: { size: 'Box' } }, 'Box', { w: w - T * 2, y, h: h - 0.06, z0: back + T, z1: front - T });
   for (const m of [1, -1]) box([m * (w / 2 - T / 2), cy, mid], [T, h - r, L], 'Paint', part);
   box([0, cy, front - T / 2], [w - T * 2, h - r, T], 'Paint', part);
   box([0, top - 0.03, mid], [w, 0.06, L], 'Paint', part, { chamfer: 0.045 });
@@ -108,7 +110,7 @@ function boxBody(box, d, node, { w, y, L, mid, front, back, fine }) {
 
 /** Oval tank with filler caps and a walkway. */
 function tank(k, box, { w, y, L, mid, front, back, fine }) {
-  const { M, lod, node, claim } = k, part = node('Tank', 'Body', [0, y, mid], { part: 'tank' }), rx = w * 0.47, ry = 0.56, cy = y + ry + 0.06, n = lod.detail ? 16 : 8;
+  const { M, lod, node, claim } = k, part = node('Tank', 'Body', [0, y, mid], { part: 'tank' }), rx = w * 0.47, ry = 0.56, cy = y + ry + 0.06, n = lod.detail ? 16 : 8; space({ node, nodes: { size: 'Tank' } }, 'Body', { w: rx * 2, y: cy - ry, h: ry * 2, z0: back + 0.06, z1: front - 0.06 }, { kind: 'tank', exact: true, open: false, fill: 0.85 });
   const at = (z, s) => Array.from({ length: n }, (_, i) => { const a = ((i + 0.5) / n) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), e = (Math.abs(c) ** 2.6 + Math.abs(q) ** 2.6) ** (-1 / 2.6); return M.loose([c * e * rx * s, cy + q * e * ry * s, z]); });
   const R = [[front - 0.04, 0.5], [front - 0.09, 0.86], [front - 0.17, 1], [back + 0.17, 1], [back + 0.09, 0.86], [back + 0.04, 0.5]].map(([z, s]) => at(z, s)), fs = [];
   for (let i = 0; i + 1 < R.length; i++) for (let j = 0; j < n; j++) { const q = (j + 1) % n; fs.push(M.face([R[i][j], R[i + 1][j], R[i + 1][q], R[i][q]], 'Paint', {})); }

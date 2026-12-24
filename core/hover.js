@@ -2,6 +2,7 @@
  * Hovercraft: a small open one and a landing craft that carries a tank. They stand on the ground at y = 0 on a full skirt, nose +Z, and cross water the same way.
  * ring(): a rounded outline whose points keep their place when it grows, shrinks or changes shape, so loops of it join into one skin. skirt() and duct() are made of such loops.
  */
+import { space } from './holds.js';
 import { add, sub, mul, cross, dot, norm, lerp, clamp } from './mesh.js';
 import { lamp, spread } from './rail.js';
 import { SIDES, X, Y, plate, helm } from './rig.js';
@@ -75,7 +76,7 @@ export function lander(k) {
   skin(k, [[-0.1, S - 0.2], [0, S - 0.06], [0, D - 0.12], [0.05, D - 0.1], [0.05, D - 0.02], [0, D]].map(([o, y]) => ring(P, pts, o, y)), ['Paint', 'Paint', 'Trim', 'Trim', 'Trim'], { caps: ['Underbody', 'DeckGrey'], crease: 30 });
   // ---- how it's shared out: lane in the middle, rooms beside it, fans behind the rooms
   const mw = clamp(w * 0.3, 1.35, 2.1), xo = w - 0.22, xi = xo - mw, r = Math.min((H - 1.0 - D - 0.35) / 2, w * 0.3, 2.0), wall = r * 0.1, fx = w - 0.1 - r - wall, fy = D + 0.3 + r + wall, fz = -e + r * 0.72 + 0.75, z0 = fz + r * 0.4 + 0.5, z1 = e - 2.5, yr = D + Math.min(2.15, (H - D) * 0.42), slant = 0.42;
-  k.hold = { floor: +(D + 0.02).toFixed(3), width: +(2 * xi - 0.3).toFixed(3), height: 9, front: +(e - 1.5).toFixed(3), rear: +(z0 + 0.7).toFixed(3) };
+  space(k, 'Body', { w: 2 * xi - 0.3, y: D + 0.02, h: 5, z0: z0 + 0.7, z1: e - 1.5 }, { kind: 'deck', doors: ['Ramp_F', 'Ramp_R'] }); k.hold = { floor: +(D + 0.02).toFixed(3), width: +(2 * xi - 0.3).toFixed(3), height: 9, front: +(e - 1.5).toFixed(3), rear: +(z0 + 0.7).toFixed(3) };
   for (const [m, s] of SIDES) {
     const X0 = (x) => m * x, room = [[X0(xi), D - 0.02], [X0(xo), D - 0.02], [X0(xo), yr - 0.6], [X0(xo - slant), yr], [X0(xi), yr]]; plate(k, room, [z0, z1], 'Paint', 'Body', 'front');
     // the front of the row leans back towards the thruster
