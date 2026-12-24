@@ -86,6 +86,7 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/bodies.js` | Truck bodies that work with joints: refuse press, fire ladder, rocket launcher |
 | `core/seats.js` | Where everybody sits, stands or lies, through which door they get out and where they then stand |
 | `core/holds.js` | Every space that can carry something: where it is, how big, what opens it |
+| `core/controls.js` | What there is to work, which seat works it, and the animations for it |
 | `core/recovery.js` | The tow truck's sliding, tipping deck, and the car that stands on it |
 | `core/rig.js` | What machines are bolted together from: beams, rams, tracks, tyres, cabs, buckets |
 | `core/batch.js`, `app/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
@@ -109,6 +110,12 @@ Every space that can carry something is an empty node with `marker: 'cargo'` (LO
 `kind` is `trunk`, `bed` (open on top), `hold` (roofed), `deck` (drive on), `tank` or `container`. The node sits in the middle of the floor; `size` is width, height and length in metres, `volume` is in m³ (a tank's is less than its box, tanks are round).
 `doors` names the nodes that open it; a space without `doors` has nothing that moves in the way. `open: true` means it has no roof, and then the height is only a sensible limit for a load.
 The box is measured against the model, so nothing drawn stands in it, but it is one straight box: corners beside wheel arches are left out. A load drawn by the generator does not count as taken room. "Cargo" (G) in the preview shows them all.
+
+`vehicle.controls` lists everything that can be worked. Each control has an `id` (`Boom`, `Turret`, `Gear`…), a `use` (`steer`, `drive`, `flight`, `roll`, `pitch`, `aim`, `fire`, `tool`, `gear`, `ramp`, `support`, `sail`) and a `kind`: `turn`, `slide` or `spin`.
+`by` names the places it is worked from, the usual one first; the seat's own node lists the same ids in `controls`. What is worked from outside has `at` instead, a spot to stand, in metres from the vehicle's origin like `exit`.
+The value of a control is 0 at rest and 1 at the far end; `range` starts at -1 if it goes the other way too. 1 is up for arms and guns, left for steering and turrets, nose up for elevators. `free: true` turns all the way round. `nodes` gives each part's position at -1 and 1 in radians or metres; for `spin` it is how fast each part turns beside the others.
+Every control has a glTF animation of the same name with its rams and ropes already following: go to second `value - range[0]` instead of playing it. Animations of `spin` controls are one full turn, to be looped. Machines also have `Work`, their whole working day as a loop (`extras.noor.loop` marks both). All three detail levels carry the animations; `by` and `at` are in LOD0 only.
+Plain wheel steering, ordinary doors and turning road wheels are not in the list: use the `vehicle.wheel`, `door` and `spin` markers. "Controls" (J) in the preview gives you the levers.
 
 Sliding doors have `opens: 'slide'` in `extras.noor` (`axis`, `max` in metres), parts that turn all the way round have `marker: 'spin'` (`axis`): wheelsets, bogies, the mixer's drum, the crane.
 A long bus bends with `marker: 'bend'`: turn each such node by angle × `share`. A trolleybus has `Trolley_L/R` (turn left and right) > `Pole_L/R` (up and down) > `Shoe_L/R` (keep upright), exported with the poles on the wires; at `min` a pole lies in its hook.

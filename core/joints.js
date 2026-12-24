@@ -30,7 +30,7 @@ export function pose(car, moves) {
     else if (n.aim) out[n.name] = { turn: way(now, n.name, n.aim) - way(rest, n.name, n.aim) - now[n.name].from, axis: X };
     else if (n.hang) out[n.name] = { turn: now[n.name].own, axis: X };
     else if (n.stretch) out[n.name] = { stretch: far(now, n.name, n.stretch) / far(rest, n.name, n.stretch) };
-    else if (moves[n.name] !== undefined) out[n.name] = { turn: moves[n.name], axis: n.spin?.axis ?? X }; // a house, a roller, a wheel
+    else if (moves[n.name] !== undefined) out[n.name] = { [n.slide ? 'move' : 'turn']: moves[n.name], axis: (n.spin ?? n.hinge ?? n.slide)?.axis ?? X }; // a house, a roller, a wheel
   }
   return out;
 }

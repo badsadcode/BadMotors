@@ -1,4 +1,5 @@
 /** The last step for everything we build: faces sorted into nodes, then into buffers per material. */
+import { controls } from './controls.js';
 import { seating } from './seats.js'; import { stowage } from './holds.js';
 import { dot, sub, len } from './mesh.js';
 
@@ -37,7 +38,8 @@ export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, coupli
   if (lift) { for (const n of out) n.pivot = [n.pivot[0], n.pivot[1] + lift, n.pivot[2]]; box.min[1] += lift; box.max[1] += lift; } // everything was built as if it stood on its own wheels: the pivots do the lifting
   const places = recipe.lod ? [] : seating(out, d, vehicle), spaces = recipe.lod ? [] : stowage(out); for (let i = out.length - 1; i >= 0; i--) if (out[i].seat || out[i].cargo) out.splice(i, 1); out.push(...places, ...spaces); // only up close, like the collision shape
   const joints = vehicle?.joints ?? out.filter((n) => n.joint).map((n) => n.name);
-  return { design: d, vehicle, places, spaces, joints: joints.length ? joints : undefined, recipe, odd, coupling, lift, colors, nodes: out, bounds: box, hull: hull?.() ?? boxHull(box), stats: { tris, nodes: out.length - places.length - spaces.length, openEdges } };
+  const works = controls(out, places, vehicle, recipe.lod); for (const p of places) { const own = works.filter((c) => c.by?.includes(p.name)).map((c) => c.id); if (own.length) p.seat.controls = own; }
+  return { design: d, vehicle, places, spaces, controls: works, joints: joints.length ? joints : undefined, recipe, odd, coupling, lift, colors, nodes: out, bounds: box, hull: hull?.() ?? boxHull(box), stats: { tris, nodes: out.length - places.length - spaces.length, openEdges } };
 }
 
 const boxHull = ({ min, max }) => { const pos = []; for (const y of [Math.max(0, min[1]), max[1]]) for (const [x, z] of [[min[0], max[2]], [max[0], max[2]], [max[0], min[2]], [min[0], min[2]]]) pos.push(x, y, z); return { pos: new Float32Array(pos), idx: new Uint16Array([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7]) }; };

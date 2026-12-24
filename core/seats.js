@@ -45,12 +45,17 @@ const CREW = {
 };
 
 const DOOR = /^(door|hatch|canopy|ramp)$/, NOT = /^(Trunk|Water_|Container|Door_B[LR]|Door_T[LR]$|Hatch_Rear|Ramp_Upper)/, PERSON = 0.25;
-/** The way outside from every place: its door, unless it has one, and the nearest spot beside that door where somebody can stand. */
-function exits(list, out, { on, half }) {
-  const water = on === 'water', doors = out.filter((n) => DOOR.test(n.part) && (n.hinge || n.slide || n.joint) && (!NOT.test(n.name) || n.parent === 'Turret')).map((n) => ({ n, ...extent(n) })), found = new Map(), walls = [];
+/** The ground round a vehicle: `walk` finds the nearest spot to `p` where somebody can stand, going away along [x, z]. */
+export function ground(out) {
+  const walls = [];
   const solid = (base) => (walls[base] ??= (() => { const b = []; for (const n of out) if (!n.seat && !n.cargo) each(n, (t) => { const ys = t.map((p) => p[1]); if (Math.max(...ys) > base + 0.3 && Math.min(...ys) < base + 1.7) b.push([Math.min(t[0][0], t[1][0], t[2][0]), Math.max(t[0][0], t[1][0], t[2][0]), Math.min(t[0][2], t[1][2], t[2][2]), Math.max(t[0][2], t[1][2], t[2][2])]); }); return b; })());
   const clear = ([x, y, z]) => !solid(y).some((b) => b[0] < x + PERSON && b[1] > x - PERSON && b[2] < z + PERSON && b[3] > z - PERSON);
   const walk = (p, [ox, oz]) => { for (const [o, a] of STEPS) { const q = [p[0] + ox * o + oz * a, p[1], p[2] + oz * o + ox * a]; if (clear(q)) return q; } return p; };
+  return { walk };
+}
+/** The way outside from every place: its door, unless it has one, and the nearest spot beside that door where somebody can stand. */
+function exits(list, out, { on, half }) {
+  const water = on === 'water', doors = out.filter((n) => DOOR.test(n.part) && (n.hinge || n.slide || n.joint) && (!NOT.test(n.name) || n.parent === 'Turret')).map((n) => ({ n, ...extent(n) })), found = new Map(), { walk } = ground(out);
   for (const { seat: s, pivot: p } of list) {
     const d = s.door === false ? null : s.door ? doors.find((q) => q.n.name === s.door) : doors.reduce((b, q) => { const l = Math.hypot(q.mid[0] - p[0], q.mid[1] - p[1] - 0.3, q.mid[2] - p[2]); return l < (b?.l ?? 1e9) ? { ...q, l } : b; }, null); s.door = d?.n.name;
     if (s.exit) continue; const top = d && /hatch|canopy/.test(d.n.part), way = [top || !d ? p[0] : d.mid[0], d?.mid[0] ?? 0].find((v) => Math.abs(v) > 0.05) ?? 1, m = Math.sign(way), key = d ? d.n.name + (top ? m : '') : `${m} ${p[2].toFixed(1)}`;
