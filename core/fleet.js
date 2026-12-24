@@ -90,4 +90,6 @@ export const FLEET = {
   rover: T('Moon rover', 'Sci-fi', 'modern', 'machine', 'rover', { work: 'Explore', length: 6.4, width: 3.6, height: 3.7, wheelRadius: 0.6, paints: ['#e6e3da', '#d9d6cc', '#c9ccce', '#d9a23a', '#c25a1c', '#8fa3ad'], paint2: '#c25a1c' }),
   walker: T('Walker', 'Sci-fi', 'modern', 'machine', 'walker', { work: 'Walk', matte: true, length: 3.4, width: 3.5, height: 4.6, paints: ['#5b6166', '#4b5036', '#8a7a58', '#6b7378', '#7a3b28', '#43483f'], paint2: '#33383b' }),
   dropship: T('Dropship', 'Sci-fi', 'modern', 'machine', 'dropship', { work: 'Fly', numbered: false, matte: true, length: 13.0, width: 9.4, height: 4.4, paints: ['#4b5036', '#5b6166', '#6b7378', '#8a7a58', '#3f4a52', '#43483f'], paint2: '#33383b' }),
+  touring: T('Touring coach', 'Buses', '90s', 'bus', 'touring', { sign: 'DALEKA DROGA', length: 12.2, width: 2.55, height: 3.62, wheelbase: 6.2, frontOverhang: 2.75, clearance: 0.32, wheelRadius: 0.5, windows: 6, paints: ['#e4e2da', '#1f3f6b', '#7a1f22', '#c9a227', '#2f5a48', '#8d949a'], paint2: '#24476e' }),
+  schoolbus: T('School bus', 'Buses', '90s', 'bus', 'school', { work: 'Stop', sign: 'SCHOOL BUS', length: 10.4, width: 2.44, height: 3.12, wheelbase: 6.1, frontOverhang: 0.95, clearance: 0.42, wheelRadius: 0.48, windows: 9, paints: ['#e0a010', '#d98c14', '#e4e2da', '#2f5a86', '#2f6b4a', '#a8231f'], paint2: '#17181a' }),
 };

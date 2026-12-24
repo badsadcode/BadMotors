@@ -19,7 +19,7 @@ const TRIO = { '20s': ['#e2d6b4', '#7a2a1c'], '30s': ['#e2d6b4', '#24476e'], '40
 /** What 'From the job' means for this vehicle. */
 export function schemeOf({ design: d, vehicle }) {
   if (d.livery !== 'auto') return d.livery; const text = legible(d.text), number = legible(d.number, 6);
-  return vehicle ? vehicle.on === 'water' ? 'boat' : text ? 'company' : vehicle.on === 'rail' ? 'railway' : vehicle.on === 'air' ? 'registration' : number ? 'number' : 'plain' : { taxi: 'checks', police: 'police', rescue: 'rescue', rally: 'racing', military: 'army' }[d.purpose] ?? (text ? 'company' : number ? 'number' : 'plain');
+  return vehicle ? vehicle.on === 'water' ? 'boat' : text || d.sign ? 'company' : vehicle.on === 'rail' ? 'railway' : vehicle.on === 'air' ? 'registration' : number ? 'number' : 'plain' : { taxi: 'checks', police: 'police', rescue: 'rescue', rally: 'racing', military: 'army' }[d.purpose] ?? (text ? 'company' : number ? 'number' : 'plain');
 }
 
 export function markings(car, find) {
@@ -34,7 +34,8 @@ export function markings(car, find) {
   const line = (y0, y1, c) => belt && { chart: 'side', box: [-L, L, y0 - 0.15, y1 + 0.15], ink: c, at: (a, b) => { const q = b - belt.rise * (a / L); return Math.max(y0 - q, q - y1); } };
   const checks = (y, s = 0.075) => { if (belt) add(line(y - s, y + s, '#eceae2'), { chart: 'side', box: [-L, L, y - s * 1.5, y + s * 1.5], ink: '#17181a', at: (a, b) => { const q = b - belt.rise * (a / L) - y, u = a / s, k = Math.floor(u) + (q > 0 ? 1 : 0), e = Math.min(u - Math.floor(u), 1 - u + Math.floor(u)) * s; return Math.max(Math.abs(q) - s, (k & 1 ? -1 : 1) * Math.min(e, Math.abs(q))); } }); };
 
-  if (kind === 'company') { const s = text || 'TRANSPORT', p = place(s, isCar && !d.load && !d.panelVan ? 0.24 : 0.62); if (p) { add(rect('side', p.a - p.w / 2, p.a + p.w / 2, p.b - p.h * 0.62, p.b - p.h * 0.54, ink)); } if (number) { const q = find('rear', lettering(number).w + 0.4, 0.3); if (q) add(sign('rear', number, q.a, q.b, q.h * 0.75, ink)); } }
+  if (kind === 'company') { const s = text || d.sign || 'TRANSPORT', p = place(s, isCar && !d.load && !d.panelVan ? 0.24 : 0.62, d.shape === 'school' ? { range: [-0.42 * L, 0.1 * L] } : {}); // clear of the STOP sign
+    if (p) { add(rect('side', p.a - p.w / 2, p.a + p.w / 2, p.b - p.h * 0.62, p.b - p.h * 0.54, ink)); } if (number) { const q = find('rear', lettering(number).w + 0.4, 0.3); if (q) add(sign('rear', number, q.a, q.b, q.h * 0.75, ink)); } }
   if (kind === 'stripes' && belt) { const c = d.ink ? [d.ink] : TRIO[d.era] ?? TRIO['70s'], h = isCar ? 0.045 : 0.09; c.forEach((q, i) => add(line(belt.y - (i + 1) * h * 1.25, belt.y - i * h * 1.25 - h * 0.25, q))); if (text) place(text, 0.2); }
   if (kind === 'checks') { if (belt) checks(isCar ? belt.y - 0.06 : belt.y); const s = text || (isCar ? 'TAXI' : ''); if (s) place(s, isCar ? 0.2 : 0.4, { clear: belt && [belt.y - 0.22, belt.y + 0.1] }); if (number) add(sign('top', number, 0, 0, 0.5, ink)); }
   if (kind === 'blocks' && belt) { const h = isCar ? 0.15 : 0.3, s = h * 1.7, c = d.ink ?? '#1c4fa0'; add(line(belt.y - h * 2, belt.y, '#e8e337'), { chart: 'side', box: [-L, L, belt.y - h * 2.6, belt.y + h * 0.6], ink: c, at: (a, b) => { const q = b - belt.rise * (a / L) - (belt.y - h), u = a / s, k = Math.floor(u) + (q > 0 ? 1 : 0), e = Math.min(u - Math.floor(u), 1 - u + Math.floor(u)) * s; return Math.max(Math.abs(q) - h, (k & 1 ? -1 : 1) * Math.min(e, Math.abs(q))); } }); }

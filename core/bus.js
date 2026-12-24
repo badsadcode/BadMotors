@@ -8,7 +8,7 @@ import { plainDesign } from './presets.js';
 import { finish } from './pack.js';
 import { shell, row } from './shell.js';
 import { tube, slab } from './parts.js';
-import { lamp, spread } from './rail.js'; import { land } from './campers.js';
+import { lamp, spread } from './rail.js'; import { land } from './campers.js'; import { touring, school } from './coaches.js';
 
 const SIDES = [[1, 'L'], [-1, 'R']];
 const X = [1, 0, 0], Y = [0, 1, 0];
@@ -65,7 +65,7 @@ function figures(k, text, [x, y, z], h, s, part) {
 }
 
 const SHAPES = {
-  land: (k) => land(k, wheel),
+  land: (k) => land(k, wheel), touring: (k) => touring(k, wheel, inside), school: (k) => school(k, wheel, inside),
   /** The square town bus of the seventies and eighties: two-leaf doors, high floor, engine under it. With `d.bendy` it goes on behind a joint, with `d.trolley` it runs on wires. */
   city(k) {
     const { d, fine, lod } = k, hw = d.width / 2, L = d.length, H = d.height, R = d.wheelRadius, y0 = d.clearance, ra = R + 0.085, aw = ra + 0.07, bendy = !!d.bendy, g = hw * 0.42, gate = 0.35; // g: half the gap at the joint, enough for the corners at full bend
@@ -133,13 +133,13 @@ function trolley(k, { hw, H, L, low, tail }) {
   if (lod.detail) { const xl = hw * 0.45, z = tail - 0.1, w = 0.17; for (const q of [w, -w]) { k.tube([[xl + q, low, z], [xl + q, H + 0.16, z], [xl + q, H + 0.2, z + 0.08], [xl + q, H + 0.14, z + 0.5]], 0.016, 'Trim', 'Body', 5); for (const h of [low + 0.05, low + 0.55]) k.box([xl + q, h, z + 0.05], [0.025, 0.025, 0.12], 'Trim'); } if (fine) for (let h = low + 0.12; h < H + 0.1; h += 0.3) k.tube([[xl - w, h, z], [xl + w, h, z]], 0.013, 'Trim', 'Body', 5); }
 }
 
-/** Deck with steps at the doors, seats, poles, the driver's place. */
-function inside(k, { S, bays, hw, D, y0, top, from, driver, name = '' }) {
+/** Deck with steps at the doors, seats, poles, the driver's place. `high`: a thin floor above the wheels, more steps, and benches for two. */
+function inside(k, { S, bays, hw, D, y0, top, from, driver, name = '', high }) {
   const zs = S.zs, wi = hw - 0.08, f = y0 + 0.05, isDoor = (b) => b.kind?.r === 'door', seats = k.node(`Seats${name}`, 'Body', [0, D, 0], { part: 'interior' }), run = [];
   bays.forEach((b, i) => { const door = isDoor(b), q = run.at(-1); if (q && q.door === door) q.z1 = zs[i + 1]; else run.push({ door, z0: zs[i], z1: zs[i + 1], i }); });
   run[0].z0 -= 0.05; run.at(-1).z1 += 0.05;
-  for (const q of run) { k.slab([q.door ? -wi + 0.55 : -wi, wi], [f, D], [q.z1, q.z0], 'Plastic'); if (q.door) k.slab([-wi + 0.27, -wi + 0.55], [f, lerp(f, D, 0.5)], [q.z1, q.z0], 'Plastic'); }
-  const seat = (x, z) => { k.slab([x - 0.2, x + 0.2], [D + 0.38, D + 0.44], [z - 0.2, z + 0.2], 'Seat', seats); k.slab([x - 0.2, x + 0.2], [D + 0.44, D + 0.86], [z - 0.24, z - 0.19], 'Seat', seats); k.slab([x - 0.04, x + 0.04], [D, D + 0.38], [z - 0.05, z + 0.05], 'Mechanical', seats); };
+  for (const q of run) { k.slab([q.door ? -wi + 0.55 : -wi, wi], [high && !q.door ? D - 0.05 : f, D], [q.z1, q.z0], 'Plastic'); if (q.door) for (const i of high ? [1, 2] : [1]) k.slab([-wi + (high ? 0.18 * i : 0.27), -wi + 0.55], [f + (i - 1) * (D - f) / 3, lerp(f, D, high ? i / 3 : 0.5)], [q.z1, q.z0], 'Plastic'); if (high && q.door) for (const z of [q.z1, q.z0 - 0.02]) k.slab([-wi, -wi + 0.55], [f, D], [z, z + 0.02], 'Plastic'); }
+  const seat = (x, z) => { if (high) { const w = Math.min(0.45, (wi - 0.24) / 2), c = Math.sign(x) * (wi - 0.02 - w); k.slab([c - w, c + w], [D + 0.3, D + 0.44], [z - 0.2, z + 0.22], 'Seat', seats); k.slab([c - w, c + w], [D + 0.36, D + 1.04], [z - 0.27, z - 0.19], 'Seat', seats); k.slab([c - w + 0.05, c + w - 0.05], [D, D + 0.3], [z - 0.1, z + 0.1], 'Mechanical', seats); return; } k.slab([x - 0.2, x + 0.2], [D + 0.38, D + 0.44], [z - 0.2, z + 0.2], 'Seat', seats); k.slab([x - 0.2, x + 0.2], [D + 0.44, D + 0.86], [z - 0.24, z - 0.19], 'Seat', seats); k.slab([x - 0.04, x + 0.04], [D, D + 0.38], [z - 0.05, z + 0.05], 'Mechanical', seats); };
   const to = zs.at(-1) + 0.45, N = Math.max(2, Math.floor((from - to) / 0.78)); for (const z of spread(from, to, N)) for (const m of [1, -1]) if (m > 0 || !run.some((q) => q.door && z < q.z0 + 0.3 && z > q.z1 - 0.3)) { seat(m * (hw - 0.33), z); }
   if (k.fine) { for (const q of run) if (q.door) for (const z of [q.z0 + 0.04, q.z1 - 0.04]) k.tube([[-wi + 0.6, D, z], [-wi + 0.6, top + 0.12, z]], 0.018, 'Chrome', seats, 5, false); for (const m of [1, -1]) k.tube([[m * 0.42, top + 0.06, from + 0.25], [m * 0.42, top + 0.06, zs.at(-1) + 0.3]], 0.016, 'Chrome', seats, 5); }
   if (!driver) return;

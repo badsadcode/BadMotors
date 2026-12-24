@@ -8,6 +8,7 @@ import { add, sub, mul, dot } from './mesh.js';
  * prof   [[half width, y]…] from the sill up to the ridge; the last half width is 0
  * win    [a, b]: window rows, as indices into prof
  * bays   [{ L, kind | {l, r}, s }…] from the front back; kinds: wall, win, door, gate (a door without glass), vent. `s` = width factor at its front edge
+ * `hold` = depth: the lowest row opens into a luggage hold that deep, where the inside can be seen at all; the flap over it is the caller's.
  * An end with `gap` has a hole where its window would be, to walk through.
  * `join`: its window is one pane with the one before it.
  * A bay with `arch` = { z, y, r, xi } gets an opening round a hub at (z, y) in its lowest row, and a closed well up to xi from the middle.
@@ -15,7 +16,7 @@ import { add, sub, mul, dot } from './mesh.js';
  * mat    (row, kind) -> material
  */
 export function shell(k, { z0, prof, win, bays, front, rear, mat, lined = false, frame = 0.07, name = '', doorPop = 0.07, hinged = false, doorRow = 0, doorWin = win, crease = 34, inside = 'Interior' }) {
-  const { M, lod, node, claim } = k, n = bays.length, R = prof.length, ids = new Map(), skin = [], cells = [], ymid = (prof[0][1] + prof[win[1]][1]) / 2;
+  const { M, lod, node, claim } = k, n = bays.length, R = prof.length, ids = new Map(), skin = [], cells = [], holds = [], ymid = (prof[0][1] + prof[win[1]][1]) / 2;
   const id = (p) => { const q = p.map((x) => Math.round(x * 1e4)).join(); if (!ids.has(q)) ids.set(q, M.loose(p)); return ids.get(q); };
   const zs = [z0]; for (const b of bays) zs.push(zs.at(-1) - b.L); const sc = [...bays.map((b) => b.s ?? 1), rear.s ?? 1];
   const zoff = (i, r) => (i === 0 ? -(front.rake?.(r) ?? 0) : i === n ? rear.rake?.(r) ?? 0 : 0);
@@ -27,7 +28,7 @@ export function shell(k, { z0, prof, win, bays, front, rear, mat, lined = false,
     for (const m of [1, -1]) {
       const kind = typeof bays[i].kind === 'object' ? bays[i].kind[m > 0 ? 'l' : 'r'] : bays[i].kind ?? 'wall', one = bays[i].join && kind === 'win' && cells.findLast((c) => c.m === m), cell = one?.kind === 'win' ? one : { kind, i, m, faces: [], glass: [], z: [zs[i], zs[i + 1]] }; if (cell !== one) cells.push(cell);
       const [w0, w1] = kind === 'door' ? doorWin : win; if (bays[i].arch) archSide(i, m);
-      for (let r = bays[i].arch ? 1 : 0; r + 1 < R; r++) { const q = [P(i, r, m), P(i + 1, r, m), P(i + 1, r + 1, m), P(i, r + 1, m)], c = mul(q.reduce(add), 0.25), f = quad(q, mat(r, kind), [c[0], c[1] - ymid, 0], r >= doorRow && r < win[1] ? cell : null); if (f && r >= w0 && r < w1 && ['win', 'door', 'vent'].includes(kind)) cell.glass.push(f); }
+      for (let r = bays[i].arch ? 1 : 0; r + 1 < R; r++) { const q = [P(i, r, m), P(i + 1, r, m), P(i + 1, r + 1, m), P(i, r + 1, m)], c = mul(q.reduce(add), 0.25), f = quad(q, mat(r, kind), [c[0], c[1] - ymid, 0], r >= doorRow && r < win[1] ? cell : null); if (f && r === 0 && bays[i].hold) holds.push([f, bays[i].hold]); if (f && r >= w0 && r < w1 && ['win', 'door', 'vent'].includes(kind)) cell.glass.push(f); }
     }
     if (!bays[i].arch) quad([P(i, 0, 1), P(i + 1, 0, 1), P(i + 1, 0, -1), P(i, 0, -1)], 'Underbody', [0, -1, 0]);
   }
@@ -58,7 +59,9 @@ export function shell(k, { z0, prof, win, bays, front, rear, mat, lined = false,
     for (const f of c.glass) f.mat = c.kind === 'vent' || (c.kind === 'gap' && !clear) ? 'Trim' : clear ? 'Glass' : 'GlassDark';
     if (c.kind === 'vent') { if (lod.detail > 1) slats(k, c, prof, win, w); } else if (c.kind !== 'gap') c.pane = `Window${name}_${++nw}`;
   }
-  const src = clear ? skin.filter((f) => f.mat !== 'Glass') : [], sunk = (f) => !f.n, L = clear ? M.lining(src.filter((f) => !sunk(f)), src.filter(sunk), 0.045, 'Interior', {}) : null;
+  const dug = new Set(); if (clear) for (const [f] of holds) { skin.push(...M.inset([f], 0.05, 0, f.mat), ...M.inset([f], 0.02, 0.018, 'Trim', 'Trim')); f.mat = 'Underbody'; dug.add(f); } // first like a window, so the lining stops at its edge
+  const src = clear ? skin.filter((f) => f.mat !== 'Glass' && !dug.has(f)) : [], sunk = (f) => !f.n, L = clear ? M.lining(src.filter((f) => !sunk(f)), src.filter(sunk), 0.045, 'Interior', {}) : null;
+  if (clear) for (const [f, deep] of holds) M.inset([f], 0, deep, 'Underbody', 'Underbody');
   if (clear) { const gone = new Set(cells.filter((c) => c.kind === 'gap').flatMap((c) => c.glass)); if (gone.size) M.f = M.f.filter((f) => !gone.has(f)); }
   let nd = 0; const pairs = hinged === 'pair'; // two leaves that part in the middle and swing out
   for (const c of cells) if (isDoor(c.kind)) {

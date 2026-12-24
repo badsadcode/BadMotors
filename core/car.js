@@ -227,7 +227,7 @@ export function buildCar(recipe) {
     const part = `Door_${id}${s}`;
     const region = S.skin.filter((f) => f.tag.side === m && ((f.tag.patch === 'band' && f.tag.i >= a && f.tag.i < b && f.tag.j >= 1) || (f.tag.patch === 'side' && f.tag.i >= col(a) && f.tag.i < col(b) && f.tag.j <= 2)));
     const hingeP = a === X.A ? S.house[0][0] : S.band[a][3]; // always at the door's foremost edge, or it would swing into the car
-    node(part, 'Body', [hingeP[0] * m - 0.03 * m, hingeP[1], hingeP[2] - 0.01], { ...(only ? { slide: sideways(m, S.band[a][3][2] - S.band[b][3][2]) } : { hinge: { axis: [0, 1, 0], max: -m * 1.15 } }), part: 'door' });
+    node(part, 'Body', [hingeP[0] * m - 0.03 * m, hingeP[1], hingeP[2] - 0.01], { ...(only || (d.sliders && id === 'R') ? { slide: sideways(m, S.band[a][3][2] - S.band[b][3][2]) } : { hinge: { axis: [0, 1, 0], max: -m * 1.15 } }), part: 'door' });
     region.forEach((f) => { if (!f.part) f.part = part; });
     if (lod.detail) cutPanel(region, part); node(`Window_${id}${s}`, part, [0, 0, 0]);
     doorParts[part] = [a, b, m];
