@@ -2,6 +2,7 @@
  * Truck bodies that work with joints: refuse press, fire ladder, rocket launcher. extras.js (cargoBed) calls them like the ones in loads.js.
  * Each may return { part, y, z }: where the tail lamps go when the body covers their usual place. Side views are [z, y], as in rig.js.
  */
+import { place } from './seats.js';
 import { lerp } from './mesh.js';
 import { tube, slab } from './parts.js';
 import { spread } from './rail.js';
@@ -58,7 +59,7 @@ export function fireLadder(k0, box, { w, y, L, front, back, fine: f }) {
   const zt = back + Math.min(0.85, L * 0.24), yL = Math.max(d.height + 0.3, top + 0.62), hub = [zt - 0.42, yL], tip = d.length / 2 - 0.05, reach = tip - hub[0], a0 = [hub[0] + 0.12, yL - 0.44], b0 = [hub[0] + 1.15, yL - 0.05], lim = fit(a0, b0, hub, [-1.22, 0]), far = +(reach * 0.72).toFixed(3);
   k.tube([[0, top - 0.02, zt], [0, top + 0.12, zt]], 0.62, 'Trim', body, 20); const T = node('Turntable', 'Body', [0, top + 0.12, zt], { part: 'turntable', joint: { axis: Y, min: -Math.PI, max: Math.PI }, cycle: [0, 0, 0, 0, 1.2, 1.2, 1.2, 1.2, 0, 0, 0, 0] });
   k.tube([[0, top + 0.12, zt], [0, top + 0.2, zt]], 0.6, 'Paint2', T, 20); for (const m of [1, -1]) plate(k, [[hub[0] - 0.12, top + 0.18], [zt + 0.42, top + 0.18], [hub[0] + 0.14, yL + 0.1], [hub[0] - 0.12, yL + 0.1]], [m * 0.36, m * 0.41], 'Paint2', T); pin(k, hub, 0.44, 0.05, T);
-  if (lod.detail) { const x = 0.56; box([x, top + 0.42, zt - 0.1], [0.26, 0.42, 0.24], 'Trim', T, { chamfer: 0.03 }); box([x, top + 0.26, zt - 0.42], [0.34, 0.1, 0.32], 'Seat', T); box([x, top + 0.5, zt - 0.57], [0.34, 0.42, 0.07], 'Seat', T); }
+  if (lod.detail) { const x = 0.56; if (lod.open) place(k, T, [x, top + 0.31, zt - 0.4], { role: 'operator' }); box([x, top + 0.42, zt - 0.1], [0.26, 0.42, 0.24], 'Trim', T, { chamfer: 0.03 }); box([x, top + 0.26, zt - 0.42], [0.34, 0.1, 0.32], 'Seat', T); box([x, top + 0.5, zt - 0.57], [0.34, 0.42, 0.07], 'Seat', T); }
   const legs = [[0.31, 0], [0.25, 0.035], [0.19, 0.07]]; let up = T;
   legs.forEach(([x, h], i) => { const z0 = hub[0] + (i ? 0.25 + i * 0.12 : -0.1), z1 = tip - (2 - i) * 0.12, yb = yL + h, name = i ? `Ladder_${i + 1}` : 'Ladder', part = node(name, up, [0, i ? yb : hub[1], i ? z0 : hub[0]], i ? { part: 'ladder', joint: { axis: Z, slide: true, min: 0, max: far }, cycle: [0, 0, 0, 0, 0, far, far, 0, 0, 0, 0, 0] } : { part: 'ladder', joint: { axis: X, min: lim[0], max: 0 }, cycle: [0, 0, lim[0] * 0.5, lim[0] * 0.85, lim[0] * 0.85, lim[0] * 0.85, lim[0] * 0.85, lim[0] * 0.85, lim[0] * 0.85, lim[0] * 0.4, 0, 0] }), mat = 'Rim', zm = (z0 + z1) / 2; up = part;
     for (const m of [1, -1]) { box([m * x, yb, zm], [0.04, 0.07, z1 - z0], mat, part); if (lod.detail) { box([m * x, yb + 0.26 - i * 0.02, zm], [0.03, 0.035, z1 - z0 - 0.1], mat, part); const n = fine ? 10 : 2; for (let j = 0; j <= n; j++) box([m * x, yb + 0.13, lerp(z0 + 0.07, z1 - 0.07, j / n)], [0.022, 0.24, 0.022], mat, part); } }

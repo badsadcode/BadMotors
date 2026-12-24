@@ -309,6 +309,8 @@ export function buildCar(recipe) {
     if (!isVan && !rearEngine) claim(M.box([0, y + h * 0.5, Math.min(Z.nose - 0.22, z + 0.36)], [d.fender ? Math.min(0.62, S.band[X.noseEnd][3][0] * 1.7) : 0.62, h * 0.95, 0.05], 'Trim', {}), 'Engine');
     const bz = z + (rearEngine && d.round ? 0.1 : -0.12), bx = d.fender ? Math.min(fw - 0.12, S.band[X.archF][3][0] - 0.16) - (d.round ? 0.1 : 0) : fw - 0.12 - (d.round ? 0.18 : 0); node('Battery', 'Body', [bx, y + h * 0.75, bz], { part: 'battery' }); claim(M.box([bx, y + h * 0.7, bz], [0.17, 0.19, 0.25], 'Trim', {}, { chamfer: 0.01 }), 'Battery');
   }
+  /** Where the front seats and the bench behind them go. In a very short car the front ones move up a little and the bench back over the axle, until there is room for knees. */
+  function rows2(zs) { const zb = Math.max(zs - 0.82, Z.R + (hatch ? 0.32 : 0.42)), tight = d.seats > 2 && !crew && !d.rows ? Math.max(0, 0.58 - (zs - zb)) : 0, fore = Math.min(d.top === 'open' ? 0.16 : 0.12, tight); return [zs + fore, zb - Math.min(0.27, tight - fore)]; }
   function buildInterior() {
     const hide = (d.leather ?? 'none') === 'none' ? 'Interior' : 'Leather';
     const fy = S.floorY + 0.06, w = d.width / 2 - 0.13;
@@ -323,8 +325,8 @@ export function buildCar(recipe) {
       claim(M.box([x, seatH, z], [wd, 0.16, 0.5], hide, {}, { chamfer: 0.035 }), name);
       claim(M.box(add([x, seatH + 0.04 + hTop / 2, z - 0.26], [0, 0, -tilt * hTop * 0.4]), [wd * 0.96, hTop, 0.13], hide, {}, { chamfer: 0.06, frame: fr }), name);
     };
-    seat(bx, zs, 0.5, 'Seat_FL', low); seat(-bx, zs, 0.5, 'Seat_FR', low);
-    if ((!isVan || d.glazed) && (!isPickup || crew) && d.seats > 2) for (let q = 0; q < (d.rows ?? 1); q++) seat(0, crew ? Math.max(zs - 0.9, Z.C + 0.42) : d.rows ? lerp(zs - 0.86, Math.min(zs - 1.0, Z.tail + 0.52), q / Math.max(1, d.rows - 1)) : Math.max(zs - 0.82, Z.R + (hatch ? 0.32 : 0.42)), Math.min(w * 1.75, S.wellX * 2 - 0.07), q ? `Seat_Row_${q + 2}` : 'Seat_Rear', 0.5);
+    const [zf, zr] = rows2(zs); seat(bx, zf, 0.5, 'Seat_FL', low); seat(-bx, zf, 0.5, 'Seat_FR', low);
+    if ((!isVan || d.glazed) && (!isPickup || crew) && d.seats > 2) for (let q = 0; q < (d.rows ?? 1); q++) seat(0, crew ? Math.max(zs - 0.9, Z.C + 0.42) : d.rows ? lerp(zs - 0.86, Math.min(zs - 1.0, Z.tail + 0.52), q / Math.max(1, d.rows - 1)) : zr, Math.min(w * 1.75, S.wellX * 2 - 0.07), q ? `Seat_Row_${q + 2}` : 'Seat_Rear', 0.5);
     if (d.galley) campers.vanLife(k, { fy, w, zs });
     const sw = [bx, d.cowlY - 0.03, dz - 0.27]; node('SteeringWheel', 'Body', sw, { part: 'steering' });
     if (lod.detail > 1) {
@@ -385,7 +387,7 @@ export function buildCar(recipe) {
   if (d.fin > 0.02) fifties.fins(k); if (d.skirts === 'covers') fifties.skirts(k);
   if (d.spare === 'fender' && lod.detail) prewar.sideMounts(k, wheel);
   if (airy) {
-    more.openRails(k, doorSpans, 'Trunk'); const bx = (d.width / 2 - 0.13) / 2, zs = nodes.get('Seat_FL')?.pivot[2] ?? S.topZ(front) - 0.82, zb = nodes.get('Seat_Rear')?.pivot[2] ?? (d.seats > 2 ? Math.max(zs - 0.82, Z.R + (hatch ? 0.32 : 0.42)) : zs);
+    more.openRails(k, doorSpans, 'Trunk'); const bx = (d.width / 2 - 0.13) / 2, [zf, zr] = rows2(S.topZ(front) - 0.82), zs = nodes.get('Seat_FL')?.pivot[2] ?? zf, zb = nodes.get('Seat_Rear')?.pivot[2] ?? (d.seats > 2 ? zr : zs);
     if (!(opt.interior && lod.open)) open.tub(k, zb, zs, bx);
     if (d.top === 'targa') open.hoop(k); else if (d.fender) prewar.folded(k); else open.cover(k, zb, bx);
   }

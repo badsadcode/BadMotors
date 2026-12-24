@@ -2,6 +2,7 @@
  * Everything to sleep in: a roof that pops up, a high roof, the living box of a motorhome, a camper or a canopy on a pickup, an awning,
  * and the big American motorhome that bus.js puts on its wheels. The boxes are shells (shell.js), so their windows are real and there is a home behind them.
  */
+import { place } from './seats.js';
 import { lerp } from './mesh.js';
 import { shell } from './shell.js'; import { tools } from './bodies.js'; import { lamp, spread } from './rail.js';
 
@@ -54,8 +55,8 @@ function alcove(k, { w, y, H, z0, z1, mat = 'Paint' }) {
   if (k.fine) for (const x of [-0.55, 0, 0.55]) k.box([x * w, H - 0.055, z1 - 0.2], [0.09, 0.035, 0.05], 'LightIndicator');
 }
 /** Furniture. All of it stands on `D`; `hw` is the wall. */
-const bed = (k, { x = 0, z, w, l, D, h = 0.42 }) => { k.box([x, D + h / 2, z], [w, h, l], 'WoodPale'); k.box([x, D + h + 0.07, z], [w - 0.02, 0.14, l - 0.02], 'Seat', 'Body', { chamfer: 0.04 }); };
-const bench = (k, x, z, w, l, D, back = 0) => { k.box([x, D + 0.2, z], [w, 0.4, l], 'WoodPale'); k.box([x, D + 0.45, z], [w, 0.1, l], 'Seat'); if (back) k.box([x, D + 0.72, z + back * (l / 2 - 0.05)], [w, 0.46, 0.1], 'Seat', 'Body', { chamfer: 0.03 }); };
+const bed = (k, { x = 0, z, w, l, D, h = 0.42 }) => { const long = l > w; for (const q of Math.min(w, l) > 1.1 ? [1, -1] : [0]) place(k, 'Body', [x + (long ? q * w * 0.25 : 0), D + h + 0.14, z + (long ? 0 : q * l * 0.25)], { pose: 'lie', turn: long ? 0 : Math.PI / 2 }); k.box([x, D + h / 2, z], [w, h, l], 'WoodPale'); k.box([x, D + h + 0.07, z], [w - 0.02, 0.14, l - 0.02], 'Seat', 'Body', { chamfer: 0.04 }); };
+const bench = (k, x, z, w, l, D, back = 0) => { const n = Math.max(1, Math.round(w / 0.55)); for (let i = 0; i < n; i++) place(k, 'Body', [x + (0.5 - (i + 0.5) / n) * w, D + 0.5, z - back * 0.05], { turn: back > 0 ? Math.PI : 0 }); k.box([x, D + 0.2, z], [w, 0.4, l], 'WoodPale'); k.box([x, D + 0.45, z], [w, 0.1, l], 'Seat'); if (back) k.box([x, D + 0.72, z + back * (l / 2 - 0.05)], [w, 0.46, 0.1], 'Seat', 'Body', { chamfer: 0.03 }); };
 const galley = (k, x, z, l, D, w = 0.5, h = 0.86) => { k.box([x, D + h / 2, z], [w, h, l], 'WoodPale'); k.box([x, D + h + 0.015, z], [w + 0.02, 0.03, l + 0.02], 'Rim'); if (k.fine) { for (const q of [0.12, 0.36]) k.tube([[x, D + h + 0.03, z + l * (0.5 - q)], [x, D + h + 0.042, z + l * (0.5 - q)]], 0.085, 'Trim', 'Body', 9); k.box([x, D + h + 0.032, z - l * 0.26], [w * 0.62, 0.012, l * 0.3], 'Mechanical'); } };
 const table = (k, x, z, w, l, D) => { k.box([x, D + 0.72, z], [w, 0.03, l], 'WoodPale'); k.tube([[x, D, z], [x, D + 0.71, z]], 0.03, 'Rim', 'Body', 6); };
 
@@ -95,7 +96,7 @@ export function onBed(k0) {
   alcove(k, { w: hw - 0.004, y: Math.max(S.roofY(zc), S.roofY(Z.RF), d.height) + 0.04, H: H - 0.022, z0: zc - 0.03, z1: Math.min(Z.RF + 0.25, zc + 1.75) });
   if (!lod.detail) return; const dw = 0.6, dh = H - y0 - 0.16, door = k.node('Door_Camper', 'Body', [-dw / 2, y0, z1], { part: 'door', hinge: { axis: Y, max: 1.75 } }), yd = y0 + 0.03 + dh / 2; k.box([0, yd, z1 - 0.004], [dw - 0.06, dh - 0.06, 0.012], 'Interior'); k.box([0, yd, z1 - 0.024], [dw, dh, 0.026], 'Paint', door);
   if (lod.detail) { pane(k, [0, y0 + dh * 0.7, z1 - 0.026], [0.36, 0.34], false, door); k.box([0, lerp(s0, belt, 0.5), z1 - 0.026], [dw - 0.004, belt - s0, 0.028], 'Paint2', door); k.box([dw / 2 - 0.07, y0 + dh * 0.4, z1 - 0.045], [0.05, 0.09, 0.03], 'Chrome', door); for (const m of [1, -1]) k.box([m * (hw - 0.14), H - 0.2, z1 - 0.008], [0.12, 0.06, 0.03], 'LightTail'); }
-  if (lod.open) { k.box([hw - 0.42, y0 + 0.2, lerp(zc, z1, 0.5)], [0.52, 0.3, b - 0.5], 'Seat'); galley(k, -hw + 0.36, lerp(zc, z1, 0.32), b * 0.4, y0 + 0.04, 0.42, 0.32); }
+  if (lod.open) { place(k, 'Body', [hw - 0.42, y0 + 0.35, lerp(zc, z1, 0.5)], { pose: 'lie' }); k.box([hw - 0.42, y0 + 0.2, lerp(zc, z1, 0.5)], [0.52, 0.3, b - 0.5], 'Seat'); galley(k, -hw + 0.36, lerp(zc, z1, 0.32), b * 0.4, y0 + 0.04, 0.42, 0.32); }
   if (lod.detail) { vent(k, H - 0.005, lerp(zc, z1, 0.3)); vent(k, H - 0.005, lerp(zc, z1, 0.78)); for (const m of [1, -1]) for (const z of [zc - 0.12, z1 + 0.14]) { k.box([m * (hw + 0.03), y0 + 0.12, z], [0.07, 0.3, 0.09], 'Mechanical'); k.tube([[m * (hw + 0.03), y0 + 0.02, z], [m * (hw + 0.03), y0 - 0.2, z]], 0.025, 'Rim', 'Body', 6); } } // the jacks it stands on without the truck
   awning(k, { x: -hw, y: H - 0.16, z0: zc - 0.05, z1: z1 + 0.1, ground: -(d.lift ?? 0) });
 }

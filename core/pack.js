@@ -1,4 +1,5 @@
 /** The last step for everything we build: faces sorted into nodes, then into buffers per material. */
+import { seating } from './seats.js';
 import { dot, sub, len } from './mesh.js';
 
 /** The size of the flat template in metres, and what lies in its middle. Machines bring their own: an arm sticks out at the front and over the roof. */
@@ -25,7 +26,7 @@ function behind(M, d, lays) {
 export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, coupling, openEdges = 0, lift = 0 }) {
   const lays = new Map(), back = behind(M, d, lays), byPart = new Map(); for (const f of M.f) { const k = f.part ?? 'Body'; if (!byPart.has(k)) byPart.set(k, []); byPart.get(k).push(f); }
   const box = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] }, out = []; let tris = 0;
-  const holds = new Set(); for (const n of nodes.values()) if (byPart.has(n.name)) for (let q = n; q; q = nodes.get(q.parent)) holds.add(q.name); // a node stays for its children's sake
+  const holds = new Set(); for (const n of nodes.values()) if (byPart.has(n.name) || (n.seat && !recipe.lod)) for (let q = n; q; q = nodes.get(q.parent)) holds.add(q.name); // a node stays for its children's sake
   for (const n of nodes.values()) {
     const fs = byPart.get(n.name) ?? []; if (!holds.has(n.name) && n.name !== 'Body') continue;
     const prims = pack(M, fs, n.pivot, d, back, lays), t = Object.values(prims).reduce((a, q) => a + q.idx.length / 3, 0); tris += t;
@@ -34,8 +35,9 @@ export function finish({ M, nodes, d, recipe, colors, hull, vehicle, odd, coupli
   }
   const orphan = [...byPart.keys()].filter((k) => !nodes.has(k)); if (orphan.length) throw new Error('Faces without a node: ' + orphan);
   if (lift) { for (const n of out) n.pivot = [n.pivot[0], n.pivot[1] + lift, n.pivot[2]]; box.min[1] += lift; box.max[1] += lift; } // everything was built as if it stood on its own wheels: the pivots do the lifting
+  const places = recipe.lod ? [] : seating(out, d, vehicle); for (let i = out.length - 1; i >= 0; i--) if (out[i].seat) out.splice(i, 1); out.push(...places); // only up close, like the collision shape
   const joints = vehicle?.joints ?? out.filter((n) => n.joint).map((n) => n.name);
-  return { design: d, vehicle, joints: joints.length ? joints : undefined, recipe, odd, coupling, lift, colors, nodes: out, bounds: box, hull: hull?.() ?? boxHull(box), stats: { tris, nodes: out.length, openEdges } };
+  return { design: d, vehicle, places, joints: joints.length ? joints : undefined, recipe, odd, coupling, lift, colors, nodes: out, bounds: box, hull: hull?.() ?? boxHull(box), stats: { tris, nodes: out.length - places.length, openEdges } };
 }
 
 const boxHull = ({ min, max }) => { const pos = []; for (const y of [Math.max(0, min[1]), max[1]]) for (const [x, z] of [[min[0], max[2]], [max[0], max[2]], [max[0], min[2]], [min[0], min[2]]]) pos.push(x, y, z); return { pos: new Float32Array(pos), idx: new Uint16Array([0, 1, 5, 0, 5, 4, 1, 2, 6, 1, 6, 5, 2, 3, 7, 2, 7, 6, 3, 0, 4, 3, 4, 7, 0, 3, 2, 0, 2, 1, 4, 5, 6, 4, 6, 7]) }; };

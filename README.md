@@ -84,6 +84,7 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 | `core/hull.js`, `core/wings.js` | What they're made of. `wings.js` has panels with flaps, propellers, jet pods, folding legs and rotors. `hull.js` makes round bodies (oval sections from nose to tail, windows and doors cut out) and wings, flaps and blades |
 | `core/farm.js`, `core/armour.js`, `core/bikes.js` | More machines: tractors, armoured vehicles, motorbikes |
 | `core/bodies.js` | Truck bodies that work with joints: refuse press, fire ladder, rocket launcher |
+| `core/seats.js` | Where everybody sits, stands or lies, through which door they get out and where they then stand |
 | `core/recovery.js` | The tow truck's sliding, tipping deck, and the car that stands on it |
 | `core/rig.js` | What machines are bolted together from: beams, rams, tracks, tyres, cabs, buckets |
 | `core/batch.js`, `app/batch.mjs` | Batch export for the page and the command line: plan, build, parts list, ZIP |
@@ -97,6 +98,11 @@ BadMotors makes **one continuous skin first** and cuts everything else out of it
 Metres, +Y up, nose +Z, origin on the ground. Part names follow Baltic Drive's `VEHICLE_ASSETS.md`: `Body`, `Door_FL`, `Hood`,
 `Trunk`, `Wheel_FL`, `Windshield`, `Window_FL`, `Engine`, `Battery`, `Seat_FL`… Doors and lids pivot on their hinge
 (`extras.noor.axis`, `max`; positive opens). A centre-hinged hood is two parts, `Hood` (left) and `Hood_R`. Six-wheelers add a middle axle, `Wheel_ML` and `Wheel_MR`; `Wheel_RL`/`Wheel_RR` stay the last one. The recipe is stored in the file, so every car can be rebuilt.
+
+Every place for a person is an empty node with `marker: 'seat'` (LOD0 only, like the collision shape): `Place_Driver`, `Place_Gunner`, `Place_1`, `Place_2`… (`_T` behind it on a towed trailer). `vehicle.seats` is how many there are.
+It sits on the top of the cushion, or on the floor for `pose: 'stand'`, and its +Z is where the person looks. Its parent is what carries it, so a tank's gunner turns with the `Turret`.
+`role` is `driver` (also a pilot or a helmsman), `copilot`, `gunner`, `commander`, `loader`, `operator`, `crew` or `passenger`; `pose` is `sit`, `stand`, `ride` or `lie`. `door` is the node to open first, if there is one.
+`exit` is where they stand afterwards, in metres from the vehicle's origin, not from the seat: clear ground outside the door, or the deck on a boat. It is meant for the vehicle at rest: turn it along with the vehicle, and check your own walls. "People" (N) in the preview shows them all.
 
 Sliding doors have `opens: 'slide'` in `extras.noor` (`axis`, `max` in metres), parts that turn all the way round have `marker: 'spin'` (`axis`): wheelsets, bogies, the mixer's drum, the crane.
 A long bus bends with `marker: 'bend'`: turn each such node by angle × `share`. A trolleybus has `Trolley_L/R` (turn left and right) > `Pole_L/R` (up and down) > `Shoe_L/R` (keep upright), exported with the poles on the wires; at `min` a pole lies in its hook.

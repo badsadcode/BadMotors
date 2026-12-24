@@ -3,6 +3,7 @@
  * Bogies turn about Y (`Bogie_F`, `Bogie_R`), wheelsets spin about X (`Axle_1`…), and `Coupler_F`/`Coupler_R` sit where the next vehicle hooks on.
  * To add one: a line in fleet.js and a function in SHAPES.
  */
+import { place } from './seats.js';
 import { Mesh, lerp } from './mesh.js';
 import { plainDesign } from './presets.js';
 import { finish } from './pack.js';
@@ -94,7 +95,7 @@ function current(k, y, z, dir = 1, id = '') {
 /** Seats down both sides, poles to hold on to. */
 function seats(k, y, hw, zs, facing = -1, aisle = 0.3, top = 0) {
   if (!k.lod.open) return; const part = k.node('Seats', 'Body', [0, y, 0], { part: 'interior' });
-  for (const z of zs) for (const m of [1, -1]) { const x0 = m * aisle, x1 = m * (hw - 0.08); k.slab([x0, x1], [y + 0.36, y + 0.44], [z - 0.21, z + 0.21], 'Plastic', part); k.slab([x0, x1], [y + 0.44, y + 0.92], [z + facing * 0.21, z + facing * 0.27], 'Plastic', part); k.slab([m * (aisle + 0.12), m * (aisle + 0.17)], [y, y + 0.36], [z - 0.05, z + 0.05], 'Mechanical', part); }
+  for (const z of zs) for (const m of [1, -1]) { const x0 = m * aisle, x1 = m * (hw - 0.08), n = Math.abs(x1 - x0) > 0.8 ? 2 : 1; for (let i = 0; i < n; i++) place(k, 'Body', [lerp(x0, x1, (i + 0.5) / n), y + 0.44, z], { turn: facing < 0 ? 0 : Math.PI }); k.slab([x0, x1], [y + 0.36, y + 0.44], [z - 0.21, z + 0.21], 'Plastic', part); k.slab([x0, x1], [y + 0.44, y + 0.92], [z + facing * 0.21, z + facing * 0.27], 'Plastic', part); k.slab([m * (aisle + 0.12), m * (aisle + 0.17)], [y, y + 0.36], [z - 0.05, z + 0.05], 'Mechanical', part); }
   if (top) for (const z of zs.filter((_, i) => i % 2 === 0)) for (const m of [1, -1]) k.tube([[m * aisle, y, z + facing * 0.24], [m * aisle, top, z + facing * 0.24]], 0.017, 'Chrome', part, 5, false);
 }
 function desk(k, y, hw, z, s, id = '') { if (!k.lod.open) return; const part = k.node(`Desk${id}`, 'Body', [0, y, z], { part: 'interior' }); k.box([0, y + 0.42, z], [hw * 1.5, 0.84, 0.34], 'Plastic', part, { chamfer: 0.05 }); k.box([hw * 0.1, y + 0.88, z - s * 0.03], [0.34, 0.1, 0.2], 'Trim', part); const st = k.node(`Seat_Driver${id}`, 'Body', [0, y, z - s * 0.62], { part: 'seat' }); k.box([0, y + 0.5, z - s * 0.62], [0.44, 0.09, 0.42], 'Plastic', st); k.box([0, y + 0.8, z - s * 0.82], [0.42, 0.55, 0.07], 'Plastic', st); k.tube([[0, y, z - s * 0.62], [0, y + 0.46, z - s * 0.62]], 0.05, 'Mechanical', st, 6); }
@@ -172,6 +173,7 @@ const SHAPES = {
     const ty = by + br, chim = k.node('Chimney', 'Body', [0, ty, f - 1.02], { part: 'chimney' }), dome = (z, r, h, mat) => k.tube([[0, ty - 0.12, z], [0, ty - 0.02, z], [0, ty + h * 0.6, z], [0, ty + h * 0.88, z], [0, ty + h, z]], [r * 1.25, r, r * 0.96, r * 0.7, r * 0.2], mat, 'Body', 14); k.tube([[0, ty - 0.1, f - 1.02], [0, ty + 0.06, f - 1.02], [0, H - 0.18, f - 1.02], [0, H - 0.14, f - 1.02], [0, H - 0.05, f - 1.02]], [0.3, 0.2, 0.23, 0.29, 0.28], 'Trim', chim, 14); k.tube([[0, H - 0.055, f - 1.02], [0, H - 0.045, f - 1.02]], 0.2, 'Underbody', chim, 12);
     dome(lerp(sm, zc1, 0.24), 0.27, 0.5, 'Paint'); dome(lerp(sm, zc1, 0.6), 0.32, 0.58, 'Paint'); if (k.fine) for (const m of [0.1, -0.1]) k.tube([[m, ty - 0.02, zc1 + 0.35], [m, ty + 0.34, zc1 + 0.35]], [0.05, 0.035], 'Chrome', 'Body', 7);
     const S = shell(k, { z0: zc1, prof: section(hw - 0.06, y + 0.03, y + 1.16, y + 1.98, y + 2.08, H - 0.14), win: [2, 3], bays: [{ L: 0.3 }, { L: 0.8, kind: 'win' }, { L: 0.68, kind: 'door' }, { L: cabL - 1.78 }], front: { cuts: [-1, -0.6, 0.6, 1], win: [0, 2] }, rear: { cuts: [-1, -0.6, 0.6, 1], win: [0, 2] }, mat: (r) => (r < 4 ? 'Paint' : 'Roof'), lined: true, frame: 0.09, hinged: true });
+    for (const [m, role] of [[-1, 'driver'], [1, 'crew']]) place(k, 'Body', [m * 0.55, y + 0.03, zc1 - 0.75], { role, pose: 'stand' });
     const bun = k.node('Bunker', 'Body', [0, y, zc0 - 0.5], { part: 'bunker' }), bz = -f + 0.3; for (const m of [1, -1]) k.slab([m * (hw - 0.12), m * (hw - 0.06)], [y + 0.03, y + 1.32], [bz, zc0], 'Paint', bun); k.slab([-hw + 0.12, hw - 0.12], [y + 0.03, y + 1.32], [bz, bz + 0.06], 'Paint', bun); cargo(k, 'coal', { w: d.width - 0.25, L: zc0 - bz - 0.07, y: y + 0.03, mid: (bz + 0.06 + zc0) / 2, h: 1.4 }, bun);
     const ax = [f - 2.75, f - 2.75 - R * 2.55, f - 2.75 - R * 5.1]; ax.forEach((z) => wheelset(k, z, R, 'Body', { spokes: k.fine ? 11 : 7 })); wheelset(k, -f + 1.5, R * 0.66);
     for (const m of [1, -1]) { // cylinder, piston rod, coupling and connecting rods
@@ -227,7 +229,7 @@ const SHAPES = {
     const { d } = k, L = d.length, y = d.wheelRadius * 2 + 0.16, hw = d.width / 2, H = d.height; for (const s of [1, -1]) { wheelset(k, s * L * 0.31, d.wheelRadius, 'Body', { spokes: k.fine ? 8 : 0 }); for (const m of [1, -1]) k.box([m * 0.58, d.wheelRadius + 0.02, s * L * 0.31], [0.1, 0.18, 0.16], 'Mechanical'); k.box([0, y - 0.09, s * (L / 2 - 0.1)], [d.width - 0.3, 0.1, 0.1], 'Paint'); }
     for (const m of [1, -1]) k.box([m * 0.58, y - 0.1, 0], [0.09, 0.13, L], 'Paint'); const n = k.fine ? 9 : 3; for (let i = 0; i < n; i++) k.box([0, y, lerp(-L / 2, L / 2, (i + 0.5) / n)], [d.width, 0.05, L / n - 0.012], 'Wood');
     for (const m of [1, -1]) { for (const s of [1, -1]) strut(k, [m * 0.2, y, s * 0.42], [m * 0.09, H - 0.32, 0], 0.055, 'Paint', 'Body'); } k.box([0, H - 0.3, 0], [0.3, 0.12, 0.14], 'Mechanical'); const beam = k.node('Pump', 'Body', [0, H - 0.26, 0], { hinge: { axis: [1, 0, 0], max: 0.3 }, part: 'pump' }); k.box([0, H - 0.22, 0], [0.07, 0.1, L * 0.76], 'Paint', beam); for (const s of [1, -1]) { k.tube([[-0.42, H - 0.2, s * L * 0.37], [0.42, H - 0.2, s * L * 0.37]], 0.022, 'Wood', beam, 8); } k.tube([[0.12, H - 0.24, 0.3], [0.12, d.wheelRadius + 0.05, L * 0.2]], 0.022, 'Mechanical', 'Body', 6);
-    k.hook = y - 0.1; void hw;
+    for (const s of [-1, 1]) place(k, 'Body', [0, y + 0.025, s * (L / 2 - 0.13)], { role: s < 0 ? 'driver' : 'crew', pose: 'stand', turn: s < 0 ? 0 : Math.PI }); k.hook = y - 0.1; void hw;
   },
   minecart(k) {
     const { d, M, claim } = k, L = d.length, w = d.width, R = d.wheelRadius, y = R * 2 + 0.1, H = d.height, T = 0.025; for (const s of [1, -1]) { wheelset(k, s * L * 0.22, R, 'Body'); k.box([0, y - 0.05, s * (L * 0.44)], [w * 0.5, 0.12, 0.1], 'Mechanical'); k.tube([[0, y - 0.05, s * L * 0.46], [0, y - 0.05, s * (L * 0.5 + 0.04)]], 0.05, 'Trim', 'Body', 8); } for (const m of [1, -1]) k.box([m * w * 0.23, y - 0.05, 0], [0.07, 0.1, L * 0.86], 'Trim');

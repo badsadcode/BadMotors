@@ -2,6 +2,7 @@
  * A container ship with her own cranes. y = 0 is the water, bow +Z. The ship stretches with the sliders, the boxes never do: they are always 12.19 m,
  * so a longer ship gets more bays, a wider one more rows, and a higher bridge lets them pile up higher.
  */
+import { place } from './seats.js';
 import { lerp, clamp } from './mesh.js';
 import { SIDES, X, Y, beam, plate, pin, ram } from './rig.js'; import { spread } from './rail.js'; import { loft } from './vintage.js'; import { nav } from './wings.js';
 import { vessel, plan, pane, posts, guard, screw, radar, anchor } from './ships.js'; import { decal } from './sails.js'; import { afloat, bridge, door, house, lamp } from './boats.js';
@@ -77,6 +78,7 @@ export function containership(k) {
   for (const m of [1, -1]) door(k, m, hw, zb1 - 2.5 * s, yd + 0.1, 2.1, 0.95);
   const zw = zb1 + 0.3 * s, Lw = 6.2 * s, ww = 6.6 * b, Hw = 2.95 * h, yr = yB + Hw; k.box([0, yB + 0.04, zw - Lw / 2 - 0.2], [w * 2 - 0.3, 0.24, Lw + 0.9], 'Paint2'); bridge({ ...k, lod: { ...lod, open: false } }, { z0: zw, L: Lw, w: ww, y0: yB + 0.15, H: Hw, sill: 1.0 * h, taper: 0, lean: 0.25, bow: 0.1, front: [-1, -0.97, -0.7, -0.42, -0.14, 0.14, 0.42, 0.7, 0.97, 1] });
   for (const [m, id] of SIDES) { const x1 = w - 0.2, xm = (ww + x1) / 2; k.box([m * (xm + 0.15), yB + 0.7, zw + 0.1], [x1 - ww - 0.3, 1.15, 0.12], 'Paint2'); k.box([m * x1, yB + 0.7, zw - 1.7 * s], [0.12, 1.15, 3.5 * s], 'Paint2'); plate(k, [[m * hw, yB], [m * (w - 1.2), yB], [m * hw, yB - 2.4 * h]], [zw - 1.9 * s, zw - 1.6 * s], 'Paint2', 'Body', 'front'); nav(k, m, [m * (w - 0.1), yB + 0.75, zw - 1.0 * s], 'Body'); lamp(k, [m * (x1 - 0.5), yB + 1.45, zw + 0.05], `Headlight_Search_${id}`, 'LightHead', 0.2); }
+  if (lod.open) place(k, 'Body', [0, yB + 0.17, zw - 1.6 * s], { role: 'driver', pose: 'stand' });
   // ---- mast, radars, funnel, the boat that slides off the stern
   const zm = zw - Lw * 0.6; k.tube([[0, yr - 0.1, zm], [0, d.height - 0.3, zm]], [0.42, 0.2], 'Paint2', 'Body', 8); lamp(k, [0, d.height - 0.15, zm], 'Light_Mast', 'LightHead', 0.15); if (lod.detail) for (const [f, q] of [[0.45, 3.4], [0.75, 2.2]]) k.box([0, lerp(yr, d.height, f), zm], [q * b, 0.14, 0.2], 'Paint2'); radar(k, [0, yr, zw - 1.4 * s], 4.2 * b); for (const m of [1, -1]) if (lod.detail) k.tube([[m * 3.6 * b, yr - 0.05, zm], [m * 3.6 * b, yr + 0.5, zm], [m * 3.6 * b, yr + 0.9, zm], [m * 3.6 * b, yr + 1.45, zm], [m * 3.6 * b, yr + 1.7, zm]], [0.2, 0.62, 0.75, 0.6, 0.1], 'Plate', 'Body', 10);
   const fz = zb0 - 4.6 * s, ring = [[-1, -0.7], [-0.6, -1], [0.6, -1], [1, -0.7], [1, 0.75], [0.6, 1], [-0.6, 1], [-1, 0.75]].map(([p, q]) => [p * 2.6 * b, fz + q * 2.7 * s]), yF = yB + 3.4 * h; for (const [a, c, mat] of [[yd - 0.05, yF - 4.4 * h, 'Paint2'], [yF - 4.4 * h, yF - 1.1 * h, 'Paint'], [yF - 1.1 * h, yF, 'Trim']]) plate(k, ring, [a, c], mat, 'Body', true); if (lod.detail) for (const [x, q] of [[-1, 0.4], [1, 0.4], [-0.9, -0.9], [0.9, -0.9]]) k.tube([[x * b, yF - 0.1, fz + q * s], [x * b, yF + 0.9 * h, fz + q * s]], 0.42, 'Mechanical', 'Body', 10);

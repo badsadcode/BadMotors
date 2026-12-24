@@ -2,6 +2,7 @@
  * Things that don't exist yet: a hover car, a moon rover and a dropship (the walker is in walker.js). Nobody's in particular.
  * body() pulls one skin over half sections from nose to tail; the hard edges are where the sections have corners. y = 0 is the ground they rest on.
  */
+import { place } from './seats.js';
 import { add, sub, mul, dot, lerp, clamp, norm } from './mesh.js';
 import { lamp, spread } from './rail.js';
 import { SIDES, X, Y, plate, spoked, pin } from './rig.js';
@@ -59,6 +60,7 @@ const strip2 = (k, pts, r, part) => { for (const [m] of SIDES) k.tube(pts.map(([
 /** Moon rover: a pressurised barrel on six wire wheels, with a dish, a sun panel that lifts and an arm that picks up rocks. */
 export function rover(k) {
   const { d, lod, fine } = k, e = d.length / 2, half = d.width / 2, R = Math.min(d.wheelRadius, d.length * 0.13), W = Math.min(0.46, d.width * 0.13), xw = half - W / 2, z1 = e - R, yf = R * 1.25 + 0.3, r = Math.min(half - W - 0.12, (d.height - yf - 0.75) / 2), yc = yf + r + 0.08, zr = -e * 0.36, zn = e - 0.1; k.on = 'road'; k.gauge = +(2 * xw).toFixed(3); k.wheelbase = 2 * z1;
+  if (lod.open) for (const [m, role] of [[1, 'driver'], [-1, 'passenger']]) place(k, 'Body', [m * Math.min(0.42, r * 0.45), yf + 0.45, e * 0.55], { role });
   // ---- frame, rocker arms, wheels
   k.box([0, yf - 0.02, 0], [r * 1.3, 0.2, d.length * 0.86], 'Mechanical', 'Body', { chamfer: 0.04 }); for (const [m, s] of SIDES) { const xi = xw - W / 2 - 0.07; for (const [a, b] of [[z1 * 0.45, z1], [z1 * 0.45, 0], [-z1 * 0.4, -z1], [-z1 * 0.4, z1 * 0.45]]) k.tube([[m * xi, yf - 0.02, a], [m * xi, Math.abs(b) < 0.01 || Math.abs(b) === z1 ? R : yf - 0.02, b]], 0.055, 'Paint2', 'Body', 8); for (const q of [z1 * 0.45, -z1 * 0.4]) k.tube([[m * r * 0.5, yf - 0.02, q], [m * (xi + 0.06), yf - 0.02, q]], 0.075, 'Mechanical', 'Body', 10);
     [z1, 0, -z1].forEach((z, i) => { const n = k.node(`Wheel_${'FMR'[i]}${s}`, 'Body', [m * xw, R, z], { part: 'wheel', wheel: { radius: +R.toFixed(3), width: +W.toFixed(3), side: m > 0 ? 'left' : 'right', axle: i, steer: [0.6, 0, -0.6][i] }, run: 1.4 }); spoked(k, [m * xw, R, z], { R: R - 0.018, r: R * 0.86, w: W / 2, n: 8, mats: ['Mechanical', 'Rim'], seg: 24, hub: 0.11 }, n); k.tube([[m * xi, R, z], [m * (xi + 0.12), R, z]], 0.07, 'Mechanical', 'Body', 8);
@@ -92,6 +94,7 @@ export function dropship(k) {
   const zt = -5.6, inner = [0.98, 1.2, 1.25, 1.16, 2.25, 0.74, 2.78, 2.82], S = [sec(6.5, 1.32, [0.42, 0.6, 1.46, 0.58, 1.72, 0.36, 1.86, 1.88]), sec(5.5, 1.0, [0.78, 1.08, 1.3, 1.04, 1.95, 0.66, 2.28, 2.32]), sec(4.15, 0.85, [0.98, 1.36, 1.25, 1.28, 2.32, 0.84, 3.05, 3.1]), sec(3.3, 0.8, [1.1, 1.5, 1.25, 1.42, 2.4, 0.98, 3.24, 3.28]), sec(-4.3, 0.8, [1.18, 1.56, 1.25, 1.5, 2.4, 1.02, 3.28, 3.32]), sec(zt, 0.82, [1.14, 1.42, 1.25, 1.36, 2.32, 0.92, 3.02, 3.06]), sec(zt, 0.95, inner), sec(1.6, 0.95, inner)];
   body(k, S, (i, j) => (i === 5 ? 'Trim' : i === 6 ? (j < 1 ? 'DeckGrey' : 'Interior') : i === 1 && j > 2 ? 'GlassDark' : j === 0 ? 'Paint2' : i === 0 && j < 2 ? 'Paint2' : 'Paint'), { caps: ['Trim', 'Interior'], crease: 20 });
   const at = (i, j, m = 1) => [m * S[i].p[j][0], S[i].p[j][1], S[i].z], mixp = (p, q, t) => p.map((v, a) => lerp(v, q[a], t)); if (lod.detail) { for (const m of [1, -1]) { for (const j of [3, 4]) k.tube([at(1, j, m), at(2, j, m)], 0.045, 'Paint', 'Body', 5); k.tube([mixp(at(1, 3, m), at(2, 3, m), 0.52), mixp(at(1, 4, m), at(2, 4, m), 0.52)], 0.035, 'Paint', 'Body', 5); } k.tube([at(1, 5), at(2, 5)], 0.035, 'Paint', 'Body', 5); }
+  if (lod.open) for (const [m, role] of [[1, 'driver'], [-1, 'copilot']]) place(k, 'Body', [m * 0.4 * bw, 1.42 * h, 4.05 * s], { role });
   // ---- hold: ramp, benches
   const hy = 0.95 * h, hz = zt * s - 0.02, out = S[6].p.map(([x, y]) => [x * 0.985, y]), shut = [...out.slice(1, 5), ...out.slice(1, 5).reverse().map(([x, y]) => [-x, y])], L = (2.82 - 0.95) * h, R = k.node('Ramp', 'Body', [0, hy, hz], { part: 'ramp', hinge: { axis: X, max: -+(Math.PI / 2 + Math.asin(Math.min(0.95, (hy - 0.03) / L))).toFixed(3) } }); plate(k, shut, [hz - 0.05, hz + 0.05], 'Paint', R, 'front');
   if (lod.detail) { k.box([0, hy + L * 0.5, hz - 0.06], [1.5 * bw, L * 0.7, 0.03], 'Paint2', R); if (fine) for (const q of spread(0.06, 0.86, 6)) k.box([0, hy + L * q, hz + 0.058], [1.5 * bw, 0.04, 0.02], 'Mechanical', R); for (const [m, id] of SIDES) { const x = m * 0.86 * bw, q = k.node(`Seat_Bench${id}`, 'Body', [x, hy, -2 * s], { part: 'seat' }); k.box([x, hy + 0.42, -2 * s], [0.42, 0.08, 5.6 * s], 'Canvas', q); k.box([m * 1.1 * bw, hy + 0.8, -2 * s], [0.07, 0.5, 5.6 * s], 'Canvas', q); for (const z of [-4.4, -2, 0.4]) k.box([x, hy + 0.2, z * s], [0.34, 0.4, 0.05], 'Mechanical', q); } }

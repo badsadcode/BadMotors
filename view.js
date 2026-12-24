@@ -32,7 +32,7 @@ export function toScene(car, mats) {
   for (const n of car.nodes) {
     const o = new THREE.Group(); o.name = n.name; o.userData = n; by[n.name] = o;
     const parent = by[n.parent] ?? root, pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
-    o.position.set(n.pivot[0] - pp[0], n.pivot[1] - pp[1], n.pivot[2] - pp[2]);
+    if (n.seat) o.rotation.y = n.seat.turn; o.position.set(n.pivot[0] - pp[0], n.pivot[1] - pp[1], n.pivot[2] - pp[2]);
     for (const [m, q] of Object.entries(n.prims)) {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nrm, 3)); g.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2)); if (q.idx) g.setIndex(new THREE.BufferAttribute(q.idx, 1));
       const mesh = new THREE.Mesh(g, mats[m]); mesh.castShadow = m !== 'Glass'; mesh.receiveShadow = true; o.add(mesh);
@@ -40,6 +40,21 @@ export function toScene(car, mats) {
     parent.add(o);
   }
   return { root, by };
+}
+
+const skins = {}, ROLE = { driver: '#e8622c', copilot: '#e0a02c', passenger: '#3f8fd0', crew: '#4aa36a' }, HOLD = '#c23b4e'; // whoever works a gun or a crane
+/** Plain figures in every place and a disc where each steps out: orange drives, blue rides along. Only for the preview. */
+export function people(car, by) {
+  const V = (y, z, x = 0) => new THREE.Vector3(x, y, z), up = V(1, 0), made = [], limb = (g, a, b, r, m) => { const l = a.distanceTo(b), o = new THREE.Mesh(new THREE.CapsuleGeometry(r, l, 3, 8), m); o.position.copy(a).lerp(b, 0.5); o.quaternion.setFromUnitVectors(up, b.clone().sub(a).normalize()); g.add(o); };
+  const dot = (g, r, p, m) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 8), m); o.position.copy(p); g.add(o); }, seen = new Set();
+  for (const n of car.places ?? []) {
+    const c = ROLE[n.seat.role] ?? HOLD, m = (skins[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: 0.7 })), g = new THREE.Group(), { pose, exit } = n.seat; made.push(g); by[n.name].add(g);
+    if (pose === 'stand') { for (const x of [0.09, -0.09]) limb(g, V(0.08, 0, x), V(0.86, 0, x), 0.075, m); limb(g, V(1.0, 0), V(1.36, 0), 0.15, m); dot(g, 0.115, V(1.66, 0.01), m); }
+    else if (pose === 'lie') { for (const x of [0.09, -0.09]) limb(g, V(0.1, -0.05, x), V(0.1, -0.78, x), 0.07, m); limb(g, V(0.14, 0.1), V(0.14, 0.45), 0.14, m); dot(g, 0.11, V(0.14, 0.74), m); }
+    else { const w = pose === 'ride' ? 0.17 : 0.09; for (const x of [w, -w]) { limb(g, V(0.09, 0, x * 0.6), V(pose === 'ride' ? -0.02 : 0.1, 0.42, x), 0.07, m); limb(g, V(pose === 'ride' ? -0.02 : 0.08, 0.42, x), V(-0.3, pose === 'ride' ? 0.2 : 0.46, x), 0.055, m); } limb(g, V(0.14, -0.03), V(0.42, -0.1), 0.135, m); dot(g, 0.105, V(0.68, -0.1), m); }
+    const key = exit.join(); if (seen.has(key) || pose === 'stand' && exit.every((v, a) => Math.abs(v - n.pivot[a]) < 0.01)) continue; seen.add(key); const o = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.02, 24), m); o.position.set(exit[0], exit[1] + 0.015, exit[2]); by.Body.parent.add(o); made.push(o);
+  }
+  for (const g of made) g.traverse((o) => { o.castShadow = true; o.raycast = () => {}; }); return made; // a click goes through them
 }
 
 /** The sea round a boat, for the preview: clear enough to see her keel. Never exported. */
