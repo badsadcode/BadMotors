@@ -131,7 +131,7 @@ export function buildSkin(d, lod) {
   idx.archF = arch(zF); idx.A = cols.length - 1;
   const doorF = Math.min(zF - Ra - lip - 0.07, zA + 0.1), doorE = zR + RaR + lip + (d.cab ? 0 : 0.06);
   const lastDoor = d.cab ? zC + 0.13 : doorE;
-  const zB = d.doors === 0 ? lerp(doorF, lastDoor, 0.5) : d.cab ? lastDoor + 0.07 : clamp(d.pillarB, lastDoor + 0.25, doorF - (d.forward ? 0.24 : 0.72));
+  const zB = d.doors === 0 ? lerp(doorF, lastDoor, 0.5) : d.cab ? (d.doors === 4 ? lerp(doorF, lastDoor, 0.53) : lastDoor + 0.07) : clamp(d.pillarB, lastDoor + 0.25, doorF - (d.forward ? 0.24 : 0.72));
   const side = (z, top = z) => cols.push({ z, top }) - 1;
   idx.doorF = side(doorF, Math.min(doorF + 0.02, zA - 0.05));
   side(lerp(doorF, zB, 0.5));

@@ -22,7 +22,7 @@ const base = {
   // wheels
   archGap: 0.04, archLip: 0.035, archSquare: 2.2, flareFront: 0.012, flareRear: 0.012, wheelInset: 0.02, crease: 32,
   // parts
-  bumper: 'blade', lamps: 'rect', lampWrap: 0, tails: 'wide', grille: 'bars', grilleBars: 5, rim: 'steel', trim: 'Chrome', pillarW: 0.05,
+  bumper: 'blade', lamps: 'rect', lampWrap: 0, tails: 'wide', grille: 'bars', mouth: 'slot', grilleBars: 5, rim: 'steel', trim: 'Chrome', pillarW: 0.05,
   mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
   hood: 'none', cowl: 'none', scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
   // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
@@ -117,8 +117,8 @@ export const CONTROLS = [
 const RIG = { lift: 1, oversize: 1, fin: 1, round: 1 }; // the seed leaves these alone
 export const OPTIONS = {
   livery: { auto: 'From the job', plain: 'None', company: 'Company name', stripes: 'Flank stripes', racing: 'Race number', number: 'Fleet number', checks: 'Checker band', blocks: 'High-visibility' },
-  lamps: { rect: 'Rectangular', round: 'Single round', pods: 'On pods', hooded: 'Hooded', twin: 'Twin round', popup: 'Pop-up', swept: 'Projector', slim: 'Slim LED' },
-  grille: { bars: 'Bars', mesh: 'Fine bars', big: 'Large', slots: 'Upright slots', split: 'Split in two', slats: 'Painted slats', none: 'None' },
+  lamps: { rect: 'Rectangular', round: 'Single round', pods: 'On pods', hooded: 'Hooded', twin: 'Twin round', popup: 'Pop-up', swept: 'Projector', slim: 'Slim LED', quads: 'Row of squares', claws: 'Claws' },
+  grille: { bars: 'Bars', mesh: 'Fine bars', big: 'Large', slots: 'Upright slots', split: 'Split in two', slats: 'Painted slats', none: 'None', band: 'Full-width band', horseshoe: 'Horseshoe', nostrils: 'Nostrils', temple: 'Temple', crate: 'Egg crate', gate: 'Three thick bars' }, mouth: { slot: 'Slot', corners: 'Corner intakes', none: 'None' },
   bumper: { bars: 'Twin bars', none: 'None', blade: 'Chrome blade', plastic: 'Plastic', body: 'Body colour', steel: 'Steel beam' },
   rim: { artillery: 'Wooden spokes', wire: 'Wire spokes', hubcap: 'Hubcap', steel: 'Steel', cover: 'Plastic cover', five: 'Five spoke', ten: 'Ten spoke', blade: 'Bladed', offroad: 'Off-road', painted: 'Body colour', ringed: 'Black, bright ring' },
   trim: { Chrome: 'Chrome', Trim: 'Black' },
@@ -178,7 +178,7 @@ export function design(recipe) {
   if (T.cladding && !/20s|30s|40|50|60|70/.test(era)) d.cladding = true;
   if ((kind === 'offroader' || kind === 'pickup') && !/modern|2000|90/.test(era)) d.bumper = kind === 'offroader' ? 'steel' : d.bumper;
   if (kind === 'offroader') { d.rim = 'offroad'; d.lamps = 'round'; d.lampWrap = 0; d.hood = 'pressed'; }
-  Object.assign(d, T.own); if (T.own && !/slim|swept/.test(d.lamps)) d.lampWrap = 0;
+  Object.assign(d, T.own); if (T.own && !/slim|swept|quads|claws/.test(d.lamps)) d.lampWrap = 0;
   if (purpose === 'expedition' || purpose === 'rally') { d.clearance += 0.05; d.archGap += 0.015; d.rim = purpose === 'rally' ? 'five' : 'offroad'; for (const k of ['height', 'noseY', 'cowlY', 'beltRearY', 'tailY', 'charY', 'lampTop', 'lampBottom', 'bumperTop', 'tailLampTop', 'tailLampBottom', 'rearBumperTop']) d[k] += 0.04; }
   if (purpose === 'police' || purpose === 'taxi') d.rim = /40|50|60|70|80/.test(era) ? 'steel' : d.rim;
   if (purpose === 'military') { d.matte = true; d.stripes = 'none'; if (d.trim === 'Chrome') d.trim = 'Trim'; if (d.handle === 'chrome') d.handle = 'black'; }
@@ -192,6 +192,7 @@ export function design(recipe) {
     }
   }
   Object.assign(d, set); if (kind === 'van' || (d.cab && d.screenBase < 0) || d.snub) { delete d.hood; delete d.cowl; } // too short a nose for any of it
+  if (d.load || !/body|plastic/.test(d.bumper)) delete d.mouth; // only a moulded bumper has holes in it
   if (d.facet) delete d.round; // flat plate doesn't bulge
   if (!T.own?.load) for (const k of ['load', ...Object.keys(truck)]) delete d[k]; else for (const k of ['lift', 'oversize', 'pipes']) delete d[k]; // a truck stands on its own frame
   if (!T.own?.load) { d.lift = Math.min(0.9, Math.max(0, d.lift)); d.oversize = Math.min(2, Math.max(1, d.oversize)); d.lift = Math.max(d.lift, (d.oversize - 1) * d.wheelRadius * 0.9); } // the axles have to stay under the floor
@@ -208,7 +209,7 @@ export function design(recipe) {
   c('frontOverhang', (d.bodyArch ? d.bodyArch + d.archLip : Ra) + d.noseBow + 0.14, d.length * 0.35);
   if (d.bodyArch) d.noseRound = Math.min(d.noseRound, Math.max(0.02, Math.min(d.noseCorner, d.frontOverhang - d.noseBow - d.bodyArch - d.archLip - 0.08) + d.noseBow - d.noseLean - 0.05)); // a short nose that goes further back than its own corners folds the hood over
   c('screenBase', d.fender ? 0.3 : d.cab || d.forward ? -Math.max(0.2, Math.min(d.frontOverhang - d.noseBow - d.noseCorner - 0.08 - Math.max(0, d.noseLean + d.noseRound - 0.12), d.frontOverhang - d.noseLean - d.noseRound - d.screenBow - 0.03)) : -0.2, d.fender ? 1.7 : 1); // only a cab-over sits ahead of its wheels, and its curved screen stays behind the nose
-  if (d.cab) c('cab', Ra + 0.67 - d.screenBase, 3); // doors fit between the wheel and the back wall
+  if (d.cab) c('cab', d.doors === 4 ? 2.05 : Ra + 0.67 - d.screenBase, 3); // doors fit between the wheel and the back wall
   if (T.cab) d.length = Math.max(d.length, d.frontOverhang + d.screenBase + d.cab + Ra * 2 + d.tailBow + 0.25); // and the back wheels behind the cab
   if (d.cab && d.screenBase < 0) d.rearRun = Math.min(d.rearRun, 0.15); // an upright back wall, room for heads
   const behind = d.screenBase + d.cab + (d.load === 'fifth' && d.sleeper > 0.3 ? d.sleeper : 0), gap = 2 * d.wheelRadius + 0.14, two = d.axles > 1; // a lorry's middle wheels stay behind the cab, and so does the nose of a trailer

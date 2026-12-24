@@ -116,6 +116,9 @@ Round and folded cars: two ways to bend the same skin (`core/body.js`), used by 
 `facet: true` swaps every curve for a straight twin: lines between knots, a diamond section, chamfered corners, bevelled crowns, eight-sided wheel openings. The crease is lifted over the wheels by itself (`over`). No front number plate on these: it hung off the pointed nose.
 Both carry the lean of nose and tail round the corner (`pull`, `rest`), and a last pass pulls crossed columns straight, keeping only what helps. On folded cars the corner takes the whole slope of the side and the undercut with it, or it stands out as a horn above and a fang below; near the top no car's corner may be wider than the side behind it. `test/folds` watches all of it. Leaning ordinary corners back the same way was tried: it gives them a hard edge by the wheel. `tails: 'button'` gives small round tail lamps, `snub: true` says there is no room for hood pressings.
 
+Faces (`core/faces.js`): `plaque()` takes an outline drawn from the front, `at(u, v)` -> [x, y], finds the skin behind it and lays a dark sheet with a frame and bars over the paint. Nothing is cut, so any shape goes on any nose; on a bulging one the sheet lifts itself clear. `band` is the exception: it sinks cells of the nose, lamps included. Tall grilles take the place of the bumper's slot (`tall` in car.js). `mouth` exists only with a moulded bumper. The shapes are borrowed from whole families of cars; no badges, and don't rebuild one real car from them.
+A `cab` with `doors: 4` gets a back row (`crew` in car.js): `kolos`. The other Americans are `prezes`, `ranczer` and `byk`.
+
 ## Open ideas, none approved
 
 Interiors coloured by era, a train builder, a shorter list of sliders up front. Known gaps are under "Not done" in the README.
