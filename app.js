@@ -200,7 +200,7 @@ const seed = el('input', { id: 'seed', type: 'number', min: 0, step: 1, onchange
 function sync(skip) {
   for (const [b, id] of cards) press(b, recipe.type === id);
   for (const [b, k, id] of chips) press(b, recipe[k] === id);
-  const d = car?.design ?? {}, rail = !!TYPES[recipe.type].build; toggles.bend.hidden = !car?.nodes.some((n) => n.bend); toggles.work.hidden = !car?.joints; toggles.work.textContent = d.work ?? (d.trolley ? 'Poles' : d.load === 'rockets' ? 'Aim' : 'Work'); for (const id of ['p-Era', 'p-Job']) $(id).hidden = rail; // a wagon has neither
+  const d = car?.design ?? {}, rail = !!TYPES[recipe.type].build; toggles.bend.hidden = !car?.nodes.some((n) => n.bend); toggles.work.hidden = !car?.joints; toggles.work.textContent = d.work ?? (d.trolley ? 'Poles' : d.load === 'rockets' ? 'Aim' : d.load === 'slide' ? 'Unload' : 'Work'); for (const id of ['p-Era', 'p-Job']) $(id).hidden = rail; // a wagon has neither
   for (const [k, row, range, num] of rows) { if (k in d && k !== skip) { const [lo, hi] = limits(recipe.type, k); range.min = num.min = lo; range.max = num.max = hi; } row.classList.toggle('on', k in recipe.set); const v = k === skip ? recipe.set[k] : d[k]; if (v === undefined) continue; if (k !== skip) range.value = v; num.value = +v.toFixed(3); range.style.setProperty('--at', `${(100 * (range.value - range.min)) / (range.max - range.min)}%`); }
   for (const [k, , s] of selects) if (k in d) s.value = d[k];
   for (const [id, p] of Object.entries(panels)) { const n = keysOf(id).filter((k) => k in recipe.set && k in d).length; p.count.textContent = n || ''; p.count.title = `${n} changed`; p.reset.hidden = !n; p.reset.textContent = `Reset ${n} ${n === 1 ? 'change' : 'changes'}`; }

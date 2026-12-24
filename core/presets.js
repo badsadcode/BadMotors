@@ -31,7 +31,7 @@ const base = {
   lift: 0, oversize: 1, tyres: 'road', shell: 'complete', armour: 'none', ram: 'none', spikes: 'none', blower: 'none', pipes: 'none', aerials: 'none',
 };
 /** Only trucks have these: `load` is the body on the chassis, the rest are bolt-ons. */
-const truck = { cargo: 'none', fuel: 'none', stack: 'none', gear: 'none', locker: 'none', loadH: 0.5, front: 'none', visor: 'none' };
+const truck = { aboard: 'none', cargo: 'none', fuel: 'none', stack: 'none', gear: 'none', locker: 'none', loadH: 0.5, front: 'none', visor: 'none' };
 
 export const TYPES = {
   sedan: { label: 'Sedan' },
@@ -129,7 +129,7 @@ export const OPTIONS = {
   front: { none: 'Plain', ribs: 'Pressed ribs', panel: 'Black panel', tall: 'Tall grille', guard: 'Bar guard' }, visor: { none: 'None', visor: 'Sun visor' },
   tyres: { road: 'Road', white: 'White walls', mud: 'Mud blocks', tractor: 'Tractor bars' }, shell: { complete: 'Complete', stripped: 'Stripped out' }, armour: { none: 'None', plates: 'Welded plates', cage: 'Outer cage', full: 'Plates and cage' }, ram: { none: 'None', plain: 'Plough', spiked: 'Spiked plough' },
   spikes: { none: 'None', spikes: 'Everywhere' }, blower: { none: 'None', blower: 'Through the hood' }, pipes: { none: 'Under the tail', side: 'Side pipes' }, aerials: { none: 'None', whips: 'Whips with rags' },
-  load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher', home: 'Motorhome', fifth: 'Truck tractor' }, trailer: { none: 'None', box: 'Box', curtain: 'Curtain sides', flat: 'Flatbed', tank: 'Tank', dump: 'Tipper', low: 'Low loader', cars: 'Car carrier' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
+  load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher', home: 'Motorhome', fifth: 'Truck tractor', slide: 'Sliding car bed' }, aboard: { none: 'Empty', hatchback: 'Hatchback', maluch: 'Maluch', bryza: 'Roadster', muscle: 'Muscle car' }, trailer: { none: 'None', box: 'Box', curtain: 'Curtain sides', flat: 'Flatbed', tank: 'Tank', dump: 'Tipper', low: 'Low loader', cars: 'Car carrier' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
   fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
   tow: { none: 'Nothing', ball: 'Tow ball only', trailer: 'Small trailer', caravan: 'Caravan', boat: 'Boat', hauler: 'Car trailer' }, push: { none: 'Nothing', barge: 'A barge' }, freight: { none: 'Empty', coal: 'Coal', sand: 'Sand', gravel: 'Gravel', covered: 'Under covers' },
   poptop: { none: 'Plain', pop: 'Pop-up roof', high: 'High roof' }, camper: { none: 'Nothing', canopy: 'Canopy', cabin: 'Camper' }, awning: { none: 'None', rolled: 'Rolled up', out: 'Out' },
@@ -222,6 +222,7 @@ export function design(recipe) {
   if (d.cab && d.screenBase < 0) d.rearRun = Math.min(d.rearRun, 0.15); // an upright back wall, room for heads
   const behind = d.screenBase + d.cab + (d.load === 'fifth' && d.sleeper > 0.3 ? d.sleeper : 0), gap = 2 * d.wheelRadius + 0.14, two = d.axles > 1; // a lorry's middle wheels stay behind the cab, and so does the nose of a trailer
   const room = !T.cab ? 0 : Math.max(two ? behind + gap + d.wheelRadius + 0.1 : 0, d.load === 'fifth' ? behind + 1.15 + (two ? 0.58 * gap : 0.28) + (d.stack !== 'none' || (d.gear && d.gear !== 'none') ? 0.34 : 0) : 0);
+  if (d.load === 'slide') d.length = Math.max(d.length, d.frontOverhang + behind + ((d.aboard ?? 'none') === 'none' ? 3.7 : MODELS.maluch.length + 1)); // a shorter deck wouldn't reach the road, or hold the smallest car
   if (room) d.length = Math.max(d.length, room + d.frontOverhang + Ra + d.tailBow + 0.14);
   c('wheelbase', T.cab ? Math.max(room, d.screenBase + d.cab + Ra + 0.1) : Ra * 2 + 1.0, d.length - d.frontOverhang - Ra - d.tailBow - 0.13);
   // never lower than a cabin over the wheel arches allows
@@ -233,6 +234,7 @@ export function design(recipe) {
   c('charY', d.wheelRadius * 2 + d.archGap + 0.03, Math.min(d.cowlY, d.beltRearY) - 0.08);
   const zR = d.length / 2 - d.frontOverhang - d.wheelbase; c('rearBase', 0.24 - Ra, d.length / 2 + zR - 0.06); // the pillar needs some width of its own
   d.paint = recipe.paint ?? (purpose === 'military' ? '#4b5036' : purpose === 'wasteland' && !T.aged ? DUSTY[(seed || Object.keys(TYPES).indexOf(type)) % DUSTY.length] : (T.paints ?? PAINTS[era])[seed ? Math.floor(rng(seed + 77)() * 6) : T.paints ? 0 : Object.keys(TYPES).indexOf(type) % 6]);
+  if (d.load !== 'slide') delete d.aboard;
   if (d.load === 'ladder' && d.topper !== 'beacons') d.topper = 'none'; // a ladder lies there
   if (d.load || d.fender || d.wings || d.cab) for (const k of ['fin', 'spear', 'skirts']) delete d[k]; else if (d.shortDeck) delete d.fin; else d.fin = Math.min(0.36, Math.max(0, d.fin)); // nowhere to put them
   if (d.load === 'fifth' || (d.load && T.length > 5.5)) delete d.tow; // lorries have their own trailers

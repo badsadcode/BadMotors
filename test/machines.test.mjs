@@ -44,7 +44,7 @@ test('no plate has a corner that points inwards: its triangles would fold over',
   Mesh.prototype.solid = function (faces, mat, ...rest) { for (const f of faces.slice(0, 2)) { const turns = f.map((p, i) => cross(minus(f[(i + 1) % f.length], p), minus(f[(i + 2) % f.length], f[(i + 1) % f.length]))), big = turns.reduce((m, v) => (dot(v, v) > dot(m, m) ? v : m)); assert.ok(turns.every((v) => dot(v, big) > -1e-6), `${id} ${mat} ${JSON.stringify(f.map((p) => p.map((x) => +x.toFixed(2))))}`); } return solid.call(this, faces, mat, ...rest); };
   try { const r = rng(9); for (const type of machines) for (let i = 0; i < 12; i++) { const set = {}; if (i) for (const [, k] of CONTROLS) if (k in TYPES[type]) { const [lo, hi] = limits(type, k); set[k] = i < 3 ? [lo, hi][i - 1] : lo + (hi - lo) * Math.round(r()); } id = JSON.stringify({ type, set }); make(type, { set }); } } finally { Mesh.prototype.solid = solid; }
 });
-const working = Object.keys(TYPES).filter((t) => ['press', 'ladder', 'rockets'].includes(TYPES[t].own?.load));
+const working = Object.keys(TYPES).filter((t) => ['press', 'ladder', 'rockets', 'slide'].includes(TYPES[t].own?.load));
 test('working trucks: rams reach on every size, nothing dives into the ground, and it all starts at rest', () => {
   const r = rng(11); for (const type of working) for (let i = 0; i < 24; i++) {
     const set = {}; if (i) for (const k of ['length', 'width', 'height', 'wheelbase', 'wheelRadius', 'clearance']) { const [lo, hi] = limits(type, k); set[k] = r() < 0.4 ? (r() < 0.5 ? lo : hi) : lo + (hi - lo) * r(); }

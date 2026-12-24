@@ -6,7 +6,7 @@ import { hood } from './hood.js'; import { add, sub, mul, dot, cross, norm, lerp
 import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
 import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import * as field from './field.js'; import * as prewar from './prewar.js'; import * as fifties from './fifties.js'; import * as faces from './faces.js'; import { lorryWheel } from './trailers.js'; import { hitch } from './towing.js';
-import { finish, fitSheet } from './pack.js'; import * as open from './open.js';
+import { finish, fitSheet } from './pack.js'; import * as open from './open.js'; import { aboardPaint } from './recovery.js';
 import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js'; import * as suv from './suv.js'; import * as campers from './campers.js'; import { buildMachine } from './machines.js';
 
 export const LODS = {
@@ -30,7 +30,7 @@ export function buildCar(recipe) {
   const isVan = !!d.panelVan, isPickup = !!d.cab, hatch = d.shortDeck, coupe = d.doors === 2, crew = isPickup && d.doors === 4;
   const frameAt = (q, up = [0, 1, 0]) => { const z = q.n, x = norm(cross(up, z)), y = cross(z, x); return { x, y, z }; };
   const col = (c) => c - X.A; // band column -> side-glass column
-  const k = { M, S, X, Z, d, lod, nodes, node, claim, pick, wheel }, loaded = !!d.load, rearEngine = d.engineAt === 'rear', hit = damage(d, recipe.seed);
+  const k = { M, S, X, Z, d, lod, nodes, node, claim, pick, wheel, build: buildCar }, loaded = !!d.load, rearEngine = d.engineAt === 'rear', hit = damage(d, recipe.seed);
   if (loaded) more.cabOnly(k);
 
   // ---- glass -------------------------------------------------------------------------------------------------
@@ -432,7 +432,7 @@ export function buildCar(recipe) {
 
   // ---- jobs ----------------------------------------------------------------------------------------------------------------
   const bright = parseInt(d.paint.slice(3, 5), 16) > 150;
-  const colors = { ...(/^(press|rockets)$/.test(d.load) && { Frame: d.paint }), ...(d.rim === 'wire' && { Frame: d.wheelPaint ?? '#d9d4c4' }), Paint: d.paint, Paint2: d.purpose === 'rally' && bright ? '#b3201c' : '#eceae2', LightBeacon: '#1c48d8' };
+  const colors = { ...(/^(press|rockets)$/.test(d.load) && { Frame: d.paint }), ...(d.load === 'slide' && { Frame: aboardPaint(d) }), ...(d.rim === 'wire' && { Frame: d.wheelPaint ?? '#d9d4c4' }), Paint: d.paint, Paint2: d.purpose === 'rally' && bright ? '#b3201c' : '#eceae2', LightBeacon: '#1c48d8' };
   if (HIDE[d.leather]) colors.Leather = HIDE[d.leather]; if (d.canvas) colors.Canvas = d.canvas; if (loaded && d.paint2) colors.Paint2 = d.paint2;
   if (d.top === 'canvas') for (const f of M.f) if (f.mat === 'Paint' && ['roof', 'side', 'rear'].includes(f.tag.patch)) f.mat = 'Canvas';
   if (d.stripes === 'twin') { colors.Paint2 = d.stripe ?? (bright ? '#17181a' : '#eceae2'); for (const f of M.f) if (f.mat === 'Paint' && ((['hood', 'roof', 'deck'].includes(f.tag.patch) && f.tag.i === 1) || (['screen', 'rear'].includes(f.tag.patch) && f.tag.i === 1) || (f.tag.patch === 'band' && f.tag.j === 5 && (f.tag.i === 1 || f.tag.i === last - 2)))) f.mat = 'Paint2'; }
