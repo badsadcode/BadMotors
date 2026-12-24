@@ -127,6 +127,7 @@ SUVs (group SUVs in models.js, `tajga` to `globtroter`): plain `suv` and `offroa
 Ids are shared by models.js and fleet.js, and fleet.js wins without a word: the American motorhome was `landyacht` for one commit and hid the 1970s coupe of that name. It is `palace` now, and a test compares the two lists.
 
 Army (`core/army.js`, with `loft`, `hatch` and `gun` from armour.js): `scout`, `mrap`, `apc`, `howitzer`, `halftrack`. `slope()` and `wall()` lay boxes on slanted armour, `door()` cuts nothing: it hangs a plate over a dark panel. Only two have an inside: `apc` is built from separate plates because its `Ramp` opens (the angle is worked out so that its edge meets the ground), and `halftrack` has no roof. The half-track's tracks are an ordinary `crawler()` moved back afterwards.
+Hovercraft (`core/hover.js`): `hovercraft` (group Boats) and `lander` (Military). They are `build: 'machine'`, not `water`: they stand on the ground at y = 0 on a full skirt, and `vehicle.on` is `cushion`. `ring()` gives an outline as a list of places, so loops of different size and shape still join up: that's how the round nose of the small one runs into its square cockpit. The skirt is two skins, a bag and the fingers under it; the fingers' top edge is hidden inside the bag, high enough that no light shows through at LOD2. `vehicle.hold` is the free lane on the landing craft's deck. The floating in the preview is done by `pose` in app.js, not by the model.
 
 ## Open ideas, none approved
 

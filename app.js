@@ -39,6 +39,7 @@ function frame() {
 }
 function pose() {
   if (!scene3) return; if (car.vehicle?.on === 'water') { const q = work * Math.min(1, 6 / long(car)); scene3.root.rotation.set(Math.sin(beat * 1.3) * 0.03 * q, 0, Math.sin(beat * 0.9 + 1) * 0.055 * q - (car.vehicle.heel ?? 0) * work * (0.8 + 0.2 * Math.sin(beat * 0.7))); scene3.root.position.y = Math.sin(beat * 1.1) * 0.05 * work; if (car.vehicle.dive) { const q = depth(beat); scene3.root.rotation.x += q.tip * 0.35 * work; scene3.root.rotation.z *= 1 - q.down; scene3.root.position.y -= q.down * car.vehicle.dive * work; } }
+  if (car.vehicle?.on === 'cushion') { const q = work * Math.min(1, 6 / long(car)); scene3.root.position.y = (0.03 + 0.02 * Math.sin(beat * 2.1)) * work; scene3.root.rotation.set(Math.sin(beat * 1.7) * 0.012 * q, 0, Math.sin(beat * 1.1) * 0.018 * q); } // a hovercraft lifts off a little and wobbles
   R.shadowMap.needsUpdate = true; const a = new THREE.Vector3(), arm = car.joints && poseArm(car, cycle(car, beat, work));
   for (const n of car.nodes) {
     const o = scene3.by[n.name], pp = car.nodes.find((q) => q.name === n.parent)?.pivot ?? [0, 0, 0];
