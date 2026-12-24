@@ -26,7 +26,7 @@ const base = {
   mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
   hood: 'none', cowl: 'none', scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
   // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
-  wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none', spear: 'none', skirts: 'none', tow: 'none',
+  wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none', spear: 'none', skirts: 'none', tow: 'none', rack: 'none', bull: 'none', steps: 'none',
   // wasteland.js
   lift: 0, oversize: 1, tyres: 'road', shell: 'complete', armour: 'none', ram: 'none', spikes: 'none', blower: 'none', pipes: 'none', aerials: 'none',
 };
@@ -124,7 +124,7 @@ export const OPTIONS = {
   trim: { Chrome: 'Chrome', Trim: 'Black' },
   mirror: { round: 'Round', box: 'Box', pod: 'Pod', none: 'None' },
   top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open' }, hood: { none: 'Smooth', spine: 'Centre spine', raised: 'Raised centre', ribs: 'Twin ribs', pressed: 'Pressed panels', dome: 'Power dome', creases: 'Sharp creases', vents: 'Heat vents', hinged: 'Centre-hinged', proud: 'Above the wings' }, cowl: { none: 'None', slots: 'Slots', black: 'Black strip' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
-  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail', fender: 'In the fenders' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides', wings: 'Fenders or sills', flash: 'Rear flash' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons', deflector: 'Wind deflector', harpoon: 'Harpoon gun', loot: 'Everything we own' },
+  wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail', fender: 'In the fenders' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides', cap: 'Back half of the roof', wings: 'Fenders or sills', flash: 'Rear flash' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons', deflector: 'Wind deflector', harpoon: 'Harpoon gun', loot: 'Everything we own' },
   spear: { none: 'None', spear: 'Chrome spear' }, skirts: { none: 'None', covers: 'Covered' },
   front: { none: 'Plain', ribs: 'Pressed ribs', panel: 'Black panel', tall: 'Tall grille', guard: 'Bar guard' }, visor: { none: 'None', visor: 'Sun visor' },
   tyres: { road: 'Road', white: 'White walls', mud: 'Mud blocks', tractor: 'Tractor bars' }, shell: { complete: 'Complete', stripped: 'Stripped out' }, armour: { none: 'None', plates: 'Welded plates', cage: 'Outer cage', full: 'Plates and cage' }, ram: { none: 'None', plain: 'Plough', spiked: 'Spiked plough' },
@@ -133,6 +133,7 @@ export const OPTIONS = {
   fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
   tow: { none: 'Nothing', ball: 'Tow ball only', trailer: 'Small trailer', caravan: 'Caravan', boat: 'Boat', hauler: 'Car trailer' }, push: { none: 'Nothing', barge: 'A barge' }, freight: { none: 'Empty', coal: 'Coal', sand: 'Sand', gravel: 'Gravel', covered: 'Under covers' },
   poptop: { none: 'Plain', pop: 'Pop-up roof', high: 'High roof' }, camper: { none: 'Nothing', canopy: 'Canopy', cabin: 'Camper' }, awning: { none: 'None', rolled: 'Rolled up', out: 'Out' },
+  rack: { none: 'None', rails: 'Rails', basket: 'Basket' }, bull: { none: 'None', bar: 'Bull bar' }, steps: { none: 'None', boards: 'Side steps' },
   current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },
 };
 
@@ -197,6 +198,9 @@ export function design(recipe) {
   if (!d.panelVan || d.wings) delete d.poptop; else if (purpose !== 'civilian') d.poptop = 'none'; // the other jobs have something on the roof
   if (!d.cab || !T.cab || T.own?.load || d.wings) delete d.camper; else if (purpose !== 'civilian') d.camper = 'none';
   if (!d.poptop && d.camper !== 'cabin' && d.load !== 'home') delete d.awning; if ((d.poptop ?? 'none') !== 'none' || d.camper === 'cabin' || d.load === 'home') d.topper = 'none';
+  // roof rack, bull bar, side steps (suv.js): not on trucks and old-timers, and not where the job has its own thing in the same place
+  if (d.load || d.wings || d.fender || d.cab || d.top !== 'hard' || d.poptop) delete d.rack; else if (!/civilian|military/.test(purpose) || d.topper !== 'none') d.rack = 'none';
+  if (d.load || d.wings || d.fender || !/suv|offroader|pickup|van/.test(kind)) { delete d.bull; delete d.steps; } else { if (/police|expedition|rally/.test(purpose) || d.ram !== 'none') d.bull = 'none'; if (purpose === 'wasteland' || d.sideDoor) d.steps = 'none'; }
   if (d.facet) delete d.round; // flat plate doesn't bulge
   if (!T.own?.load) for (const k of ['load', ...Object.keys(truck)]) delete d[k]; else for (const k of ['lift', 'oversize', 'pipes']) delete d[k]; // a truck stands on its own frame
   if (!T.own?.load) { d.lift = Math.min(0.9, Math.max(0, d.lift)); d.oversize = Math.min(2, Math.max(1, d.oversize)); d.lift = Math.max(d.lift, (d.oversize - 1) * d.wheelRadius * 0.9); } // the axles have to stay under the floor

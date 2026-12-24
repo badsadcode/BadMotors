@@ -7,7 +7,7 @@ import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
 import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import * as field from './field.js'; import * as prewar from './prewar.js'; import * as fifties from './fifties.js'; import * as faces from './faces.js'; import { lorryWheel } from './trailers.js'; import { hitch } from './towing.js';
 import { finish, fitSheet } from './pack.js';
-import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js'; import * as campers from './campers.js'; import { buildMachine } from './machines.js';
+import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js'; import * as suv from './suv.js'; import * as campers from './campers.js'; import { buildMachine } from './machines.js';
 
 export const LODS = {
   0: { arch: 10, corner: 2, wheel: 18, open: true, detail: 2 },
@@ -434,6 +434,7 @@ export function buildCar(recipe) {
   const DUO = { // which skin takes the second colour
     flash: (t) => fifties.flash(t, X), belt: (t) => ['roof', 'side', 'rear', 'screen'].includes(t.patch) || (t.patch === 'deck' && !!d.round && hatch) || (t.patch === 'band' && t.j === 5), cove: (t) => t.patch === 'band' && t.i >= X.A && t.i < X.tailEnd && t.j <= 4 && t.j > 0,
     doors: (t, f) => t.patch === 'roof' || t.patch === 'side' || (t.patch === 'band' && /^Door_F/.test(f.part ?? '')), wood: (t) => t.patch === 'band' && t.i >= X.archF && t.i < X.tailEnd && (t.j === 2 || t.j === 3),
+    cap: (t, f) => /^(roof|side|rear)$/.test(t.patch) && f.v.reduce((s, v) => s + M.p[v][2], 0) / f.v.length < S.topZ(X.B),
     wings: (t, f) => (d.wings === 'round' ? /^(Fender|Step|Headlight|Bumper)/.test(f.part ?? '') && t.patch !== 'band' : /^(Fender|Step)/.test(f.part ?? '') || (t.patch === 'band' && t.j === 0)) };
   if (DUO[d.duo] && !/police|taxi|rescue|rally/.test(d.purpose) && !(d.duo === 'wings' && d.purpose === 'military')) { const mat = d.duo === 'wood' ? 'Wood' : 'Paint2'; if (mat === 'Paint2') colors.Paint2 = d.paint2 ?? (d.duo === 'wings' ? '#08090a' : '#e9e3d2'); for (const f of M.f) if (f.mat === 'Paint' && DUO[d.duo](f.tag.tone ? { patch: f.tag.tone } : f.tag, f)) f.mat = mat; }
   const zr = lerp(Z.RF, Z.RR, 0.38), top = S.roofY(zr), rw = S.roofX(zr);
@@ -477,6 +478,7 @@ export function buildCar(recipe) {
 
   if (d.poptop && d.poptop !== 'none') campers.roof(k); if (d.poptop && d.awning !== 'none') { const z = Z.RF - 0.25; campers.awning(campers.kit(k), { x: -S.roofX(z) - 0.02, y: S.roofY(Z.RR) - 0.09, z0: z, z1: Math.max(Z.RR + 0.1, z - 2.9), ground: -(d.lift ?? 0) }); }
   if (d.camper && d.camper !== 'none') campers.onBed(k);
+  suv.offroad({ ...k, disc });
   if (d.topper === 'beacons' && FREE.test(d.purpose) && d.top === 'hard') more.beacons(k, top, zr, rw);
   if (d.topper === 'deflector' && FREE.test(d.purpose) && d.top === 'hard' && loaded && !/dump|crane/.test(d.load)) more.deflector(k); // a tipper's guard and a crane's boom are already up there
   if (d.front === 'guard' && lod.detail && !['police', 'expedition'].includes(d.purpose)) pushBar(0.62);
