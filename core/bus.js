@@ -8,7 +8,7 @@ import { plainDesign } from './presets.js';
 import { finish } from './pack.js';
 import { shell, row } from './shell.js';
 import { tube, slab } from './parts.js';
-import { lamp, spread } from './rail.js';
+import { lamp, spread } from './rail.js'; import { land } from './campers.js';
 
 const SIDES = [[1, 'L'], [-1, 'R']];
 const X = [1, 0, 0], Y = [0, 1, 0];
@@ -65,6 +65,7 @@ function figures(k, text, [x, y, z], h, s, part) {
 }
 
 const SHAPES = {
+  land: (k) => land(k, wheel),
   /** The square town bus of the seventies and eighties: two-leaf doors, high floor, engine under it. With `d.bendy` it goes on behind a joint, with `d.trolley` it runs on wires. */
   city(k) {
     const { d, fine, lod } = k, hw = d.width / 2, L = d.length, H = d.height, R = d.wheelRadius, y0 = d.clearance, ra = R + 0.085, aw = ra + 0.07, bendy = !!d.bendy, g = hw * 0.42, gate = 0.35; // g: half the gap at the joint, enough for the corners at full bend

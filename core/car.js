@@ -7,7 +7,7 @@ import { buildSkin } from './body.js';
 import { design, TYPES } from './presets.js';
 import * as more from './extras.js'; import * as waste from './wasteland.js'; import * as vintage from './vintage.js'; import * as field from './field.js'; import * as prewar from './prewar.js'; import * as fifties from './fifties.js'; import * as faces from './faces.js'; import { lorryWheel } from './trailers.js'; import { hitch } from './towing.js';
 import { finish, fitSheet } from './pack.js';
-import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js'; import { buildMachine } from './machines.js';
+import { damage, batter } from './wear.js'; import { buildRail } from './rail.js'; import { buildCart } from './carts.js'; import { buildBus } from './bus.js'; import * as campers from './campers.js'; import { buildMachine } from './machines.js';
 
 export const LODS = {
   0: { arch: 10, corner: 2, wheel: 18, open: true, detail: 2 },
@@ -30,7 +30,7 @@ export function buildCar(recipe) {
   const isVan = !!d.panelVan, isPickup = !!d.cab, hatch = d.shortDeck, coupe = d.doors === 2, crew = isPickup && d.doors === 4;
   const frameAt = (q, up = [0, 1, 0]) => { const z = q.n, x = norm(cross(up, z)), y = cross(z, x); return { x, y, z }; };
   const col = (c) => c - X.A; // band column -> side-glass column
-  const k = { M, S, X, Z, d, lod, node, claim, pick, wheel }, loaded = !!d.load, rearEngine = d.engineAt === 'rear', hit = damage(d, recipe.seed);
+  const k = { M, S, X, Z, d, lod, nodes, node, claim, pick, wheel }, loaded = !!d.load, rearEngine = d.engineAt === 'rear', hit = damage(d, recipe.seed);
   if (loaded) more.cabOnly(k);
 
   // ---- glass -------------------------------------------------------------------------------------------------
@@ -58,7 +58,7 @@ export function buildCar(recipe) {
   for (const f of pick((p, i, j) => p === 'screen' && j === 0)) f.mat = 'Trim';
   const gapTop = S.topZ(X.doorE) - S.topZ(X.C), quarter = S.topZ(X.A) - S.topZ(X.doorF) > 0.27;
   const front = d.forward ? X.A : X.doorF; // where you sit on the front axle, the door reaches forward over the wheel
-  const doorSpans = [['F', front, X.B]]; if (!coupe && !isVan) doorSpans.push(['R', X.B, X.doorE]);
+  const doorSpans = [['F', front, X.B]]; if (!coupe && !isVan) doorSpans.push(['R', X.B, X.doorE]); if (d.sideDoor) doorSpans.push(['R', X.B, X.doorE, -1]); // a van's slides, on the right only
   for (const [m, s] of SIDES) {
     const glassCells = (a, b) => pick((p, i, j, sd) => p === 'side' && sd === m && i >= col(a) && i < col(b) && (j === 1 || j === 2));
     window(glassCells(front, X.B), d.pillarW * 0.62, `Window_F${s}`);
@@ -221,12 +221,13 @@ export function buildCar(recipe) {
   if (d.intakes) more.intakes(k);
   const inner = []; // lids outside the cabin: they need a back of their own
   const LID = 0.03; // how deep their jambs go
-  const doorParts = {};
-  for (const [m, s] of SIDES) for (const [id, a, b] of doorSpans) {
+  const doorParts = {}, sideways = (m, L) => { const v = [m * 0.1, 0, -L * 0.96], l = len(v); return { axis: v.map((q) => q / l), max: l }; };
+  for (const [m, s] of SIDES) for (const [id, a, b, only] of doorSpans) {
+    if (only && only !== m) continue;
     const part = `Door_${id}${s}`;
     const region = S.skin.filter((f) => f.tag.side === m && ((f.tag.patch === 'band' && f.tag.i >= a && f.tag.i < b && f.tag.j >= 1) || (f.tag.patch === 'side' && f.tag.i >= col(a) && f.tag.i < col(b) && f.tag.j <= 2)));
     const hingeP = a === X.A ? S.house[0][0] : S.band[a][3]; // always at the door's foremost edge, or it would swing into the car
-    node(part, 'Body', [hingeP[0] * m - 0.03 * m, hingeP[1], hingeP[2] - 0.01], { hinge: { axis: [0, 1, 0], max: -m * 1.15 }, part: 'door' });
+    node(part, 'Body', [hingeP[0] * m - 0.03 * m, hingeP[1], hingeP[2] - 0.01], { ...(only ? { slide: sideways(m, S.band[a][3][2] - S.band[b][3][2]) } : { hinge: { axis: [0, 1, 0], max: -m * 1.15 } }), part: 'door' });
     region.forEach((f) => { if (!f.part) f.part = part; });
     if (lod.detail) cutPanel(region, part); node(`Window_${id}${s}`, part, [0, 0, 0]);
     doorParts[part] = [a, b, m];
@@ -322,7 +323,8 @@ export function buildCar(recipe) {
       claim(M.box(add([x, seatH + 0.04 + hTop / 2, z - 0.26], [0, 0, -tilt * hTop * 0.4]), [wd * 0.96, hTop, 0.13], 'Interior', {}, { chamfer: 0.06, frame: fr }), name);
     };
     seat(bx, zs, 0.5, 'Seat_FL', low); seat(-bx, zs, 0.5, 'Seat_FR', low);
-    if ((!isVan || d.glazed) && (!isPickup || crew) && d.seats > 2) seat(0, crew ? Math.max(zs - 0.9, Z.C + 0.42) : Math.max(zs - 0.82, Z.R + (hatch ? 0.32 : 0.42)), Math.min(w * 1.75, S.wellX * 2 - 0.07), 'Seat_Rear', 0.5);
+    if ((!isVan || d.glazed) && (!isPickup || crew) && d.seats > 2) for (let q = 0; q < (d.rows ?? 1); q++) seat(0, crew ? Math.max(zs - 0.9, Z.C + 0.42) : d.rows ? lerp(zs - 0.86, Math.min(zs - 1.0, Z.tail + 0.52), q / Math.max(1, d.rows - 1)) : Math.max(zs - 0.82, Z.R + (hatch ? 0.32 : 0.42)), Math.min(w * 1.75, S.wellX * 2 - 0.07), q ? `Seat_Row_${q + 2}` : 'Seat_Rear', 0.5);
+    if (d.galley) campers.vanLife(k, { fy, w, zs });
     const sw = [bx, d.cowlY - 0.03, dz - 0.27]; node('SteeringWheel', 'Body', sw, { part: 'steering' });
     if (lod.detail > 1) {
       const ax = norm([0, 0.42, -1]), u = [1, 0, 0], v = cross(ax, u), ring = (r, o, n = 12) => Array.from({ length: n }, (_, i) => { const a = (i / n) * Math.PI * 2; return M.loose(add(sw, add(mul(ax, o), add(mul(u, Math.cos(a) * r), mul(v, Math.sin(a) * r))))); });
@@ -473,6 +475,8 @@ export function buildCar(recipe) {
     if (rails) for (const t of [0.25, 0.62, 0.97]) claim(M.box([0, lerp(y0, y1, t), z + 0.01], [w * 2 * (t > 0.9 ? 0.8 : 1), 0.05, 0.05], 'Trim', {}, { chamfer: 0.012 }), k);
   }
 
+  if (d.poptop && d.poptop !== 'none') campers.roof(k); if (d.poptop && d.awning !== 'none') { const z = Z.RF - 0.25; campers.awning(campers.kit(k), { x: -S.roofX(z) - 0.02, y: S.roofY(Z.RR) - 0.09, z0: z, z1: Math.max(Z.RR + 0.1, z - 2.9), ground: -(d.lift ?? 0) }); }
+  if (d.camper && d.camper !== 'none') campers.onBed(k);
   if (d.topper === 'beacons' && FREE.test(d.purpose) && d.top === 'hard') more.beacons(k, top, zr, rw);
   if (d.topper === 'deflector' && FREE.test(d.purpose) && d.top === 'hard' && loaded && !/dump|crane/.test(d.load)) more.deflector(k); // a tipper's guard and a crane's boom are already up there
   if (d.front === 'guard' && lod.detail && !['police', 'expedition'].includes(d.purpose)) pushBar(0.62);
@@ -486,7 +490,7 @@ export function buildCar(recipe) {
   if (!lod.open) for (const f of M.f) if (f.mat === 'Glass') f.mat = 'GlassDark'; // nothing behind it on the far LODs
 
   // ---- hand over ----------------------------------------------------------------------------------------------------------------
-  return finish({ M, nodes, d, recipe, colors, odd: hit.odd, coupling, lift: d.lift, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last });
+  return finish({ M, nodes, d, recipe, colors, odd: hit.odd, coupling, lift: d.lift, hull: () => hull(d, S), openEdges: S.skinRim - 2 * last + (k.homeOpen ?? 0) });
 }
 
 /** A 12-corner convex shape for physics. */

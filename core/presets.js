@@ -22,7 +22,7 @@ const base = {
   // wheels
   archGap: 0.04, archLip: 0.035, archSquare: 2.2, flareFront: 0.012, flareRear: 0.012, wheelInset: 0.02, crease: 32,
   // parts
-  bumper: 'blade', lamps: 'rect', lampWrap: 0, tails: 'wide', grille: 'bars', mouth: 'slot', grilleBars: 5, rim: 'steel', trim: 'Chrome', pillarW: 0.05,
+  bumper: 'blade', lamps: 'rect', lampWrap: 0, tails: 'wide', grille: 'bars', mouth: 'slot', poptop: 'none', camper: 'none', awning: 'none', grilleBars: 5, rim: 'steel', trim: 'Chrome', pillarW: 0.05,
   mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
   hood: 'none', cowl: 'none', scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
   // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
@@ -129,9 +129,10 @@ export const OPTIONS = {
   front: { none: 'Plain', ribs: 'Pressed ribs', panel: 'Black panel', tall: 'Tall grille', guard: 'Bar guard' }, visor: { none: 'None', visor: 'Sun visor' },
   tyres: { road: 'Road', white: 'White walls', mud: 'Mud blocks', tractor: 'Tractor bars' }, shell: { complete: 'Complete', stripped: 'Stripped out' }, armour: { none: 'None', plates: 'Welded plates', cage: 'Outer cage', full: 'Plates and cage' }, ram: { none: 'None', plain: 'Plough', spiked: 'Spiked plough' },
   spikes: { none: 'None', spikes: 'Everywhere' }, blower: { none: 'None', blower: 'Through the hood' }, pipes: { none: 'Under the tail', side: 'Side pipes' }, aerials: { none: 'None', whips: 'Whips with rags' },
-  load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher', fifth: 'Truck tractor' }, trailer: { none: 'None', box: 'Box', curtain: 'Curtain sides', flat: 'Flatbed', tank: 'Tank', dump: 'Tipper', low: 'Low loader', cars: 'Car carrier' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
+  load: { planks: 'Drop sides', express: 'Steel box', canvas: 'Canvas', flat: 'Flat deck', box: 'Box', tank: 'Tank', dump: 'Tipper', mixer: 'Concrete mixer', crane: 'Crane', press: 'Refuse press', ladder: 'Fire ladder', rockets: 'Rocket launcher', home: 'Motorhome', fifth: 'Truck tractor' }, trailer: { none: 'None', box: 'Box', curtain: 'Curtain sides', flat: 'Flatbed', tank: 'Tank', dump: 'Tipper', low: 'Low loader', cars: 'Car carrier' }, cargo: { none: 'Empty', gravel: 'Gravel', sand: 'Sand', coal: 'Coal', logs: 'Logs', crates: 'Crates', barrels: 'Barrels', hay: 'Hay', container: 'Container' },
   fuel: { none: 'None', box: 'One, square', round: 'One, round', twin: 'Two, round' }, stack: { none: 'Under the tail', one: 'One stack', twin: 'Two stacks' }, gear: { none: 'Nothing', spare: 'Spare wheel', cans: 'Jerrycans', both: 'Wheel and can' }, locker: { none: 'None', one: 'One side', both: 'Both sides' },
   tow: { none: 'Nothing', ball: 'Tow ball only', trailer: 'Small trailer', caravan: 'Caravan', boat: 'Boat', hauler: 'Car trailer' }, push: { none: 'Nothing', barge: 'A barge' }, freight: { none: 'Empty', coal: 'Coal', sand: 'Sand', gravel: 'Gravel', covered: 'Under covers' },
+  poptop: { none: 'Plain', pop: 'Pop-up roof', high: 'High roof' }, camper: { none: 'Nothing', canopy: 'Canopy', cabin: 'Camper' }, awning: { none: 'None', rolled: 'Rolled up', out: 'Out' },
   current: { none: 'None', pantograph: 'Pantograph', pole: 'Trolley pole' }, under: { none: 'Plain', boxes: 'Equipment boxes', tanks: 'Tanks and boxes' },
 };
 
@@ -193,6 +194,9 @@ export function design(recipe) {
   }
   Object.assign(d, set); if (kind === 'van' || (d.cab && d.screenBase < 0) || d.snub) { delete d.hood; delete d.cowl; } // too short a nose for any of it
   if (d.load || !/body|plastic/.test(d.bumper)) delete d.mouth; // only a moulded bumper has holes in it
+  if (!d.panelVan || d.wings) delete d.poptop; else if (purpose !== 'civilian') d.poptop = 'none'; // the other jobs have something on the roof
+  if (!d.cab || !T.cab || T.own?.load || d.wings) delete d.camper; else if (purpose !== 'civilian') d.camper = 'none';
+  if (!d.poptop && d.camper !== 'cabin' && d.load !== 'home') delete d.awning; if ((d.poptop ?? 'none') !== 'none' || d.camper === 'cabin' || d.load === 'home') d.topper = 'none';
   if (d.facet) delete d.round; // flat plate doesn't bulge
   if (!T.own?.load) for (const k of ['load', ...Object.keys(truck)]) delete d[k]; else for (const k of ['lift', 'oversize', 'pipes']) delete d[k]; // a truck stands on its own frame
   if (!T.own?.load) { d.lift = Math.min(0.9, Math.max(0, d.lift)); d.oversize = Math.min(2, Math.max(1, d.oversize)); d.lift = Math.max(d.lift, (d.oversize - 1) * d.wheelRadius * 0.9); } // the axles have to stay under the floor

@@ -119,6 +119,10 @@ Both carry the lean of nose and tail round the corner (`pull`, `rest`), and a la
 Faces (`core/faces.js`): `plaque()` takes an outline drawn from the front, `at(u, v)` -> [x, y], finds the skin behind it and lays a dark sheet with a frame and bars over the paint. Nothing is cut, so any shape goes on any nose; on a bulging one the sheet lifts itself clear. `band` is the exception: it sinks cells of the nose, lamps included. Tall grilles take the place of the bumper's slot (`tall` in car.js). `mouth` exists only with a moulded bumper. The shapes are borrowed from whole families of cars; no badges, and don't rebuild one real car from them.
 A `cab` with `doors: 4` gets a back row (`crew` in car.js): `kolos`. The other Americans are `prezes`, `ranczer` and `byk`.
 
+Campers (`core/campers.js`): `poptop` on any van (`pop`, `high`), `camper` on any pickup without a truck body (`canopy`, `cabin`), truck body `load: 'home'`, `awning` wherever one of these is, and `landyacht` in fleet.js, built by bus.js. The living boxes are `shell()`s, so they have real windows, doors and an inside; `homeOpen` hands their open edges to the car's count.
+The pop-up roof opens like any door: `PopTop` and six `Canvas_n` wedges share one hinge, and each fold turns by its share, so closed they all lie inside the lid. `Slideout` on the American one is a `slide`, like a tram's door. `sideDoor` cuts a sliding door into the right flank of a van (`Door_RR`), `rows` sets rows of seats, `galley` puts a kitchen in. Only the civilian job gets roofs and campers: the others have something standing there.
+A motorhome's rear wheels sit in its flanks only with one rear axle and a `loadW`; on other trucks the box stands above the wheels.
+
 ## Open ideas, none approved
 
 Interiors coloured by era, a train builder, a shorter list of sliders up front. Known gaps are under "Not done" in the README.

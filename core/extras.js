@@ -4,7 +4,8 @@
  *   { M mesh, S skin, X column indices, Z key positions, d design, lod, node, claim, pick, wheel }
  * To add a feature: write a function here, give it an option in presets.js, call it from car.js.
  */
-import * as prewar from './prewar.js'; import { add, sub, mul, dot, cross, norm, lerp, mix, clamp } from './mesh.js';
+import * as prewar from './prewar.js'; import { home } from './campers.js';
+import { add, sub, mul, dot, cross, norm, lerp, mix, clamp } from './mesh.js';
 import { tube, cargo } from './parts.js';
 import { bedWidth, bedY, between, fenders } from './vintage.js';
 import { refuse, fireLadder, rockets } from './bodies.js'; import { fifthWheel, sleeperLength, dress } from './rigs.js'; import { dumpBody, mixerDrum, crane, behindCab, underBed } from './loads.js';
@@ -36,7 +37,7 @@ export function cargoBed(k) {
   for (const m of [1, -1]) box([m * 0.4, railY, (front + 0.5 + back) / 2], [0.09, 0.18, L + 0.5], 'Underbody');
   for (const z of d.axles > 1 ? [Z.R, middleAxle(d, Z)] : [Z.R]) { box([0, d.wheelRadius, z], [old ? w + 0.1 : w - 0.6, 0.12, 0.12], 'Underbody'); if (fine) box([0, d.wheelRadius, z], [0.32, 0.3, 0.34], 'Underbody', 'Body', { chamfer: 0.09 }); }
   const at = { w, y, h, L, mid, front, back, fine, railY }; k.middle = middleAxle(d, Z); if (lod.detail) { underBed(k, d.load === 'fifth' ? { ...at, front: cabBack } : at); behindCab(k, at); if (d.dress) dress(k, box); }
-  const own = { dump: dumpBody, mixer: mixerDrum, crane, press: refuse, ladder: fireLadder, rockets, fifth: fifthWheel }[d.load], sided = /planks|canvas|express/.test(d.load);
+  const own = { dump: dumpBody, mixer: mixerDrum, crane, press: refuse, ladder: fireLadder, rockets, home, fifth: fifthWheel }[d.load], sided = /planks|canvas|express/.test(d.load);
   const tail = (own && own(k, box, at)) || {}, lampY = tail.y ?? y - 0.16, lampZ = (tail.z ?? back) - back; // where the lamps go, if the body has its own idea
   const bed = own ? null : node('Bed', 'Body', [0, y, mid], { part: 'bed' }), gate = !sided ? null : node('Trunk', 'Body', [0, y, back + T / 2], { hinge: { axis: [1, 0, 0], max: -2.6 }, part: 'trunk' });
   if (bed) { box([0, y - 0.03, mid], [w, 0.09, L], 'Wood', bed); for (const m of [1, -1]) box([m * (w / 2 - 0.02), y - 0.05, mid], [0.06, 0.13, L + 0.01], 'Trim', bed); }
