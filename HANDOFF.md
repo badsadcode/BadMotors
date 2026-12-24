@@ -126,6 +126,8 @@ A motorhome's rear wheels sit in its flanks only with one rear axle and a `loadW
 SUVs (group SUVs in models.js, `tajga` to `globtroter`): plain `suv` and `offroader` bodies with straight numbers. `core/suv.js` bolts on `rack` (any closed car), `bull` and `steps` (SUVs, off-roaders, pickups, vans); `design()` drops them where the job or the wasteland has something in the same place. `duo: 'cap'` paints the roof behind the front doors. `rows` works on cars too. Mud tyres cost about 800 triangles, the bull bar 280, a spare 450: a car can't afford all three.
 Ids are shared by models.js and fleet.js, and fleet.js wins without a word: the American motorhome was `landyacht` for one commit and hid the 1970s coupe of that name. It is `palace` now, and a test compares the two lists.
 
+Army (`core/army.js`, with `loft`, `hatch` and `gun` from armour.js): `scout`, `mrap`, `apc`, `howitzer`, `halftrack`. `slope()` and `wall()` lay boxes on slanted armour, `door()` cuts nothing: it hangs a plate over a dark panel. Only two have an inside: `apc` is built from separate plates because its `Ramp` opens (the angle is worked out so that its edge meets the ground), and `halftrack` has no roof. The half-track's tracks are an ordinary `crawler()` moved back afterwards.
+
 ## Open ideas, none approved
 
 Interiors coloured by era, a train builder, a shorter list of sliders up front. Known gaps are under "Not done" in the README.

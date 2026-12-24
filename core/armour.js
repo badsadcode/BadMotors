@@ -6,14 +6,14 @@ import { onto } from './bus.js';
 
 const Z = [0, 0, 1];
 /** Slanted armour: one outline below, the same one smaller above. `B` has to be `A` shrunk with its edges parallel, or the walls would twist. */
-const loft = ({ M, claim }, A, ya, B, yb, mat, part) => { const a = A.map(([x, z]) => [x, ya, z]), b = B.map(([x, z]) => [x, yb, z]); return claim(M.solid([a, b, ...a.map((_, i) => { const j = (i + 1) % a.length; return [a[i], a[j], b[j], b[i]]; })], mat, {}), part); };
-const shrink = (A, s, [cx, cz]) => A.map(([x, z]) => [cx + (x - cx) * s, cz + (z - cz) * s]);
+export const loft = ({ M, claim }, A, ya, B, yb, mat, part) => { const a = A.map(([x, z]) => [x, ya, z]), b = B.map(([x, z]) => [x, yb, z]); return claim(M.solid([a, b, ...a.map((_, i) => { const j = (i + 1) % a.length; return [a[i], a[j], b[j], b[i]]; })], mat, {}), part); };
+export const shrink = (A, s, [cx, cz]) => A.map(([x, z]) => [cx + (x - cx) * s, cz + (z - cz) * s]);
 /** A lid on a dark hole, hinged at its back edge. */
-function hatch(k, name, parent, [x, y, z], r) {
+export function hatch(k, name, parent, [x, y, z], r) {
   k.tube([[x, y - 0.02, z], [x, y + 0.03, z]], r * 1.12, 'Paint', parent, 12); k.tube([[x, y + 0.02, z], [x, y + 0.034, z]], r * 0.96, 'Underbody', parent, 12); const n = k.node(name, parent, [x, y + 0.04, z - r], { part: 'hatch', hinge: { axis: X, max: -1.75 } }); k.tube([[x, y + 0.036, z], [x, y + 0.075, z]], [r * 1.02, r * 0.94], 'Paint', n, 12); if (k.fine) k.box([x, y + 0.09, z + r * 0.4], [0.12, 0.02, 0.025], 'Trim', n);
 }
 /** Gun on a cradle that tips; the barrel in it slides back when it fires. `out` is where the muzzle is. */
-function gun(k, parent, p, out, r, lim, cycle, shot, wide) {
+export function gun(k, parent, p, out, r, lim, cycle, shot, wide) {
   const { lod, fine } = k, G = k.node('Gun', parent, [0, p[1], p[0]], { part: 'gun', joint: { axis: X, min: lim[0], max: lim[1] }, cycle }), S = k.node('Barrel', G, [0, p[1], p[0] + 0.2], { part: 'barrel', joint: { axis: Z, slide: true, min: -r * 5, max: 0 }, cycle: shot.map((v) => (v ? -r * 5 : 0)) }), L = out - p[0], at = (t) => [0, p[1], p[0] + L * t];
   k.box([0, p[1], p[0] + 0.12], [wide, r * 6.2, 0.42], 'Paint', G, { chamfer: r * 1.4 }); k.tube([[0, p[1], p[0] + 0.3], [0, p[1], p[0] + 0.62]], [r * 2.1, r * 1.5], 'Paint', G, 12);
   k.tube([at(0.1), at(0.5), at(0.501), at(0.52), at(0.64), at(0.66), at(0.661), at(1)], [1.25, 1.2, 1.2, 1.75, 1.75, 1.1, 1.1, 1].map((q) => q * r), 'Paint', S, 12); k.tube([[0, p[1], out - 0.01], [0, p[1], out + 0.004]], r * 0.72, 'Underbody', S, 10); if (fine) k.tube([[0, p[1], out - 0.09], [0, p[1], out - 0.02]], r * 1.18, 'Mechanical', S, 12); return G;

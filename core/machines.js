@@ -10,7 +10,7 @@ import { tube, slab, strut, cargo } from './parts.js';
 import { lamp, spread } from './rail.js';
 import { onto } from './bus.js';
 import { turn } from './joints.js';
-import { tractor, backhoe } from './farm.js'; import { tank, carrier } from './armour.js'; import { motorbike } from './bikes.js'; import { plane, helicopter } from './air.js'; import { fighter, airliner, bizjet } from './jets.js'; import { warbird, cropduster, waterbomber } from './props.js'; import { gunship } from './gunship.js'; import { airlifter, heavylift } from './haul.js';
+import { tractor, backhoe } from './farm.js'; import { tank, carrier } from './armour.js'; import { scout, mrap, apc, howitzer, halftrack } from './army.js'; import { motorbike } from './bikes.js'; import { plane, helicopter } from './air.js'; import { fighter, airliner, bizjet } from './jets.js'; import { warbird, cropduster, waterbomber } from './props.js'; import { gunship } from './gunship.js'; import { airlifter, heavylift } from './haul.js';
 import { SIDES, X, Y, beam, plate, pin, ram, fit, crawler, cab, scoop, hoop, spoked, helm, tyre } from './rig.js';
 
 import { semitrailer } from './trailers.js'; import { motorboat, cutter, tug } from './boats.js'; import { pirate } from './galleon.js'; import { ferry } from './ferry.js'; import { submarine } from './submarine.js'; import { containership } from './container.js'; import { longship, cog } from './medieval.js'; import { yacht } from './yacht.js'; import { trawler } from './trawler.js'; import { pusher, barge } from './river.js'; import { utility, caravan, boat, hauler } from './hitched.js';
@@ -27,6 +27,7 @@ export function buildMachine(recipe, lod) {
 
 const SHAPES = {
   motorboat, cutter, tug, pirate, ferry, submarine, containership, longship, cog, yacht, trawler, pusher, barge, semitrailer, utility, caravan, boat, hauler,
+  scout, mrap, apc, howitzer, halftrack,
   tractor, backhoe, tank, carrier, motorbike, plane, helicopter, fighter, airliner, bizjet, warbird, cropduster, waterbomber, gunship, airlifter, heavylift,
   /** Tracked excavator with a backhoe. Built with the bucket resting on the ground; the length slider stretches the boom. */
   excavator(k) {
