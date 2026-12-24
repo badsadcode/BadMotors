@@ -11,9 +11,10 @@ test('no daylight in the cabin, whichever seat you look from', () => {
   for (const type of share(types)) for (const era of eras) { const p = worst({ type, era, set: whole(type) }); assert.ok(p < (TYPES[type].own?.top === 'open' ? 0.1 : 0.02), `${type} ${era}: ${p.toFixed(3)}% of the view leaks`); }
 });
 test('nor with the sliders anywhere', () => {
-  const r = rng(11);
+  const r = rng(11), q = rng(12);
   for (let k = 0; k < 80; k++) {
-    const set = {}; for (const [, key, , lo, hi] of CONTROLS) if (key !== 'draught' && r() < 0.35) set[key] = lo + (hi - lo) * r();
+    const set = {}; for (const [, key, , lo, hi] of CONTROLS) if (key !== 'draught' && key !== 'round' && r() < 0.35) set[key] = lo + (hi - lo) * r();
+    if (q() < 0.35) set.round = 1.2 * q(); // drawn apart: a new slider must not change what the others were tested with
     delete set.condition; Object.assign(set, whole(types[k % types.length])); if (!share(Array(80).keys().toArray()).includes(k)) continue; // a wreck may have lost a window: that's not a leak
     const recipe = { type: types[k % types.length], era: eras[(k * 7) % eras.length], set }, p = worst(recipe); assert.ok(p < (TYPES[recipe.type].own?.top === 'open' ? 0.2 : 0.1), `${p.toFixed(3)}% leaks: ${JSON.stringify(recipe)}`);
   }

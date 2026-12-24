@@ -88,7 +88,7 @@ export function bumper(k, part, dir) {
 }
 /** Upright slits down both sides of the hood. */
 export function louvres(k) {
-  const { M, S, X, d, lod, claim } = k, a = S.z.nose - 0.24, b = S.z.A + 0.16, n = Math.min(d.spare === 'fender' ? 6 : 12, Math.floor((a - b) / 0.055)); if (lod.detail < 2 || n < 2) return;
+  const { M, S, X, d, lod, claim } = k, a = S.z.nose - 0.24, b = S.z.A + 0.16, n = Math.min(d.spare === 'fender' ? 6 : 12, Math.floor((a - b) / 0.055)); if (lod.detail < 2 || n < 2 || d.engineAt === 'rear') return;
   for (const m of [1, -1]) for (let i = 0; i < n; i++) {
     const z = lerp(a, b, (i + 0.5) / n), P = [3.1, 3.9].map((r) => S.bandAt(columnAt(S, X.noseEnd, X.doorF, r, z), r, m)), up = sub(P[1].p, P[0].p), y = norm(up), x = norm(cross(P[0].n, y)), zz = cross(x, y);
     const ends = P.map((q) => [[-0.018, -0.002], [0.016, -0.002], [0.012, 0.02]].map(([u, v]) => add(q.p, add(mul(x, u), mul(zz, v))))); claim(M.solid([ends[0], ends[1], ...[0, 1, 2].map((j) => [ends[0][j], ends[0][(j + 1) % 3], ends[1][(j + 1) % 3], ends[1][j]])], 'Paint', {}), 'Body');

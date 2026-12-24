@@ -18,7 +18,7 @@ const base = {
   // lines
   charY: 0.76, charRise: 0.02, charSharp: true, sill: 0.09, lampBottom: 0.56, lampTop: 0.69, bumperTop: 0.5,
   tailLampBottom: 0.62, tailLampTop: 0.79, rearBumperTop: 0.54, lampInner: 0.6, tailLampInner: 0.5, endLift: 0.03,
-  noseLean: 0.04, noseRound: 0.02, tailLean: 0.05, tailRound: 0.02, noseDip: 0, tailDip: 0, fin: 0,
+  noseLean: 0.04, noseRound: 0.02, tailLean: 0.05, tailRound: 0.02, noseDip: 0, tailDip: 0, fin: 0, round: 0,
   // wheels
   archGap: 0.04, archLip: 0.035, archSquare: 2.2, flareFront: 0.012, flareRear: 0.012, wheelInset: 0.02, crease: 32,
   // parts
@@ -112,8 +112,9 @@ export const CONTROLS = [
   ['Air', 'chord', 'Wing chord', 0.8, 3, 0.01], ['Air', 'body', 'Cabin width', 0.8, 2, 0.01], ['Air', 'rotor', 'Rotor diameter', 6, 20, 0.05],
   ['Tail', 'fin', 'Tail fins', 0, 0.36, 0.005],
   ['Size', 'draught', 'Depth below the water', 0.3, 4, 0.01],
+  ['Flanks', 'round', 'Roundness', 0, 1.2, 0.02],
 ];
-const RIG = { lift: 1, oversize: 1, fin: 1 }; // the seed leaves these alone
+const RIG = { lift: 1, oversize: 1, fin: 1, round: 1 }; // the seed leaves these alone
 export const OPTIONS = {
   livery: { auto: 'From the job', plain: 'None', company: 'Company name', stripes: 'Flank stripes', racing: 'Race number', number: 'Fleet number', checks: 'Checker band', blocks: 'High-visibility' },
   lamps: { rect: 'Rectangular', round: 'Single round', pods: 'On pods', hooded: 'Hooded', twin: 'Twin round', popup: 'Pop-up', swept: 'Projector', slim: 'Slim LED' },
@@ -190,7 +191,8 @@ export function design(recipe) {
       d[k] = Math.min(Math.max(hi, d[k]), Math.max(Math.min(lo, d[k]), d[k] + (r() + r() - 1) * (hi - lo) * amount));
     }
   }
-  Object.assign(d, set); if (kind === 'van' || (d.cab && d.screenBase < 0)) { delete d.hood; delete d.cowl; } // too short a nose for any of it
+  Object.assign(d, set); if (kind === 'van' || (d.cab && d.screenBase < 0) || d.snub) { delete d.hood; delete d.cowl; } // too short a nose for any of it
+  if (d.facet) delete d.round; // flat plate doesn't bulge
   if (!T.own?.load) for (const k of ['load', ...Object.keys(truck)]) delete d[k]; else for (const k of ['lift', 'oversize', 'pipes']) delete d[k]; // a truck stands on its own frame
   if (!T.own?.load) { d.lift = Math.min(0.9, Math.max(0, d.lift)); d.oversize = Math.min(2, Math.max(1, d.oversize)); d.lift = Math.max(d.lift, (d.oversize - 1) * d.wheelRadius * 0.9); } // the axles have to stay under the floor
   // keep it physically possible, whatever the sliders say

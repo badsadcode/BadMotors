@@ -111,9 +111,14 @@ The Gazik (`gazik`) was sharpened later: her numbers give flat sides, tight corn
 Painted pictures (`core/art.js`, `art` in the recipe): `RECT` repeats the numbers of `layout()` in pack.js, so change both; `test/art.test.mjs` notices if you don't. A template is a real view from each side, not a drawing of the UVs. Its two colours, `LINE` and `FILL`, are how `fromPicture()` recognises it, so keep them odd. Pictures hang in `gallery`: the page fills it, Node finds them through home.mjs, the worker gets each one once. In the app `easel` in main.mjs watches the file's folder; every save replaces the stored picture of the last one, unless the garage, an export or a copied recipe needs it (`kept`). A flying mirror and the door behind it share their texels, as everywhere on the sheet.
 Known and left alone: a garbage truck with five front sliders near their ends (high cowl, much lean and corner) shows a sliver of its lining's back, 0.16% of the view, to a driver who leans forward. The inner wall's place (`zFront` in `lining`) is a compromise between all cars. The leak test doesn't draw it.
 
+Round and folded cars: two ways to bend the same skin (`core/body.js`), used by `biedronka`, `babelek`, `kropla`, `bulka`, `jajko` (round) and `cien`, `klin`, `odlamek`, `origami`, `kowadlo` (group Future).
+`round` (0 to 1.2, a slider for every car, left alone by the seed) moves the finished points by their position only (`warp`), so patches keep sharing edges and everything cut out later follows. Its reach is measured from the edge of the wheel opening, which it takes to be a circle: keep `archSquare: 2` on round cars. For a rounded tail use `shortDeck: false` with a tall `deckCrown`, not a long hatch.
+`facet: true` swaps every curve for a straight twin: lines between knots, a diamond section, chamfered corners, bevelled crowns, eight-sided wheel openings. The crease is lifted over the wheels by itself (`over`). No front number plate on these: it hung off the pointed nose.
+Both carry the lean of nose and tail round the corner (`pull`, `rest`), and a last pass pulls crossed columns straight, keeping only what helps. On folded cars the corner takes the whole slope of the side and the undercut with it, or it stands out as a horn above and a fang below; near the top no car's corner may be wider than the side behind it. `test/folds` watches all of it. Leaning ordinary corners back the same way was tried: it gives them a hard edge by the wheel. `tails: 'button'` gives small round tail lamps, `snub: true` says there is no room for hood pressings.
+
 ## Open ideas, none approved
 
-Interiors coloured by era, a train builder, a shorter list of sliders up front, properly round cars. Known gaps are under "Not done" in the README.
+Interiors coloured by era, a train builder, a shorter list of sliders up front. Known gaps are under "Not done" in the README.
 
 ## Elsewhere
 

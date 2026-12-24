@@ -56,7 +56,7 @@ export function spear(k, doorParts) {
 export function skirts(k) {
   const { M, S, X, Z, d, lod, node, claim } = k, R = d.wheelRadius, cut = Math.max(d.clearance + 0.07, R * 0.72), cols = S.band.slice(X.archR, X.tailEnd).filter((c) => c[0][1] > cut + 0.01);
   for (const [m, s] of SIDES) {
-    const rings = cols.map((c) => { const [x, y, z] = c[0], o = Math.min(x + 0.012, c[1][0]), i = o - 0.02; return [flip([o, y + 0.012, z], m), flip([o - 0.004, cut, z], m), flip([i, cut, z], m), flip([i, y + 0.012, z], m)]; });
+    const rings = cols.map((c) => { const [x, y, z] = c[0], o = d.round ? c[1][0] + 0.002 : Math.min(x + 0.012, c[1][0]), i = o - 0.02; return [flip([o, y + 0.012, z], m), flip([o - (d.round ? -0.03 : 0.004), cut, z], m), flip([i, cut, z], m), flip([i, y + 0.012, z], m)]; });
     if (rings.length > 2) claim(loft(M, rings, () => 'Paint', 40), node(`Skirt_${s}`, 'Body', [0, 0, 0], { part: 'skirt' }));
   }
 }
