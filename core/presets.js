@@ -24,7 +24,7 @@ const base = {
   // parts
   bumper: 'blade', lamps: 'rect', lampWrap: 0, tails: 'wide', grille: 'bars', mouth: 'slot', poptop: 'none', camper: 'none', awning: 'none', grilleBars: 5, rim: 'steel', trim: 'Chrome', pillarW: 0.05,
   mirror: 'box', handle: 'chrome', rubStrip: false, cladding: false, exhaust: 1,
-  hood: 'none', cowl: 'none', scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', spare: 'none',
+  hood: 'none', cowl: 'none', scoop: 'none', stripes: 'none', wing: 'none', top: 'hard', cover: 'none', leather: 'none', spare: 'none',
   // for characters (models.js): how far the nose may drop below the wheel tops, where the engine sits, seats
   wedge: 0, engineAt: 'front', seats: 4, duo: 'none', topper: 'none', spear: 'none', skirts: 'none', tow: 'none', rack: 'none', bull: 'none', steps: 'none',
   // wasteland.js
@@ -123,7 +123,7 @@ export const OPTIONS = {
   rim: { artillery: 'Wooden spokes', wire: 'Wire spokes', hubcap: 'Hubcap', steel: 'Steel', cover: 'Plastic cover', five: 'Five spoke', ten: 'Ten spoke', blade: 'Bladed', offroad: 'Off-road', painted: 'Body colour', ringed: 'Black, bright ring' },
   trim: { Chrome: 'Chrome', Trim: 'Black' },
   mirror: { round: 'Round', box: 'Box', pod: 'Pod', none: 'None' },
-  top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open' }, hood: { none: 'Smooth', spine: 'Centre spine', raised: 'Raised centre', ribs: 'Twin ribs', pressed: 'Pressed panels', dome: 'Power dome', creases: 'Sharp creases', vents: 'Heat vents', hinged: 'Centre-hinged', proud: 'Above the wings' }, cowl: { none: 'None', slots: 'Slots', black: 'Black strip' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
+  top: { hard: 'Hard', canvas: 'Canvas or vinyl', open: 'Open', targa: 'Targa' }, cover: { none: 'Nothing', lid: 'Painted lid', cloth: 'Folded roof', humps: 'Two humps' }, leather: { none: 'Dark cloth', tan: 'Tan leather', red: 'Red leather', cream: 'Cream leather', blue: 'Blue leather' }, hood: { none: 'Smooth', spine: 'Centre spine', raised: 'Raised centre', ribs: 'Twin ribs', pressed: 'Pressed panels', dome: 'Power dome', creases: 'Sharp creases', vents: 'Heat vents', hinged: 'Centre-hinged', proud: 'Above the wings' }, cowl: { none: 'None', slots: 'Slots', black: 'Black strip' }, scoop: { none: 'None', small: 'Small', big: 'Big' }, stripes: { none: 'None', twin: 'Twin' },
   wing: { none: 'None', lip: 'Lip', wing: 'Wing' }, spare: { none: 'None', tail: 'On the tail', fender: 'In the fenders' }, duo: { none: 'None', belt: 'Upper half', cove: 'Flanks', doors: 'Doors and roof', wood: 'Wood sides', cap: 'Back half of the roof', wings: 'Fenders or sills', flash: 'Rear flash' }, topper: { none: 'None', speaker: 'Loudspeaker', beacons: 'Amber beacons', deflector: 'Wind deflector', harpoon: 'Harpoon gun', loot: 'Everything we own' },
   spear: { none: 'None', spear: 'Chrome spear' }, skirts: { none: 'None', covers: 'Covered' },
   front: { none: 'Plain', ribs: 'Pressed ribs', panel: 'Black panel', tall: 'Tall grille', guard: 'Bar guard' }, visor: { none: 'None', visor: 'Sun visor' },
@@ -236,8 +236,9 @@ export function design(recipe) {
   if (d.load === 'ladder' && d.topper !== 'beacons') d.topper = 'none'; // a ladder lies there
   if (d.load || d.fender || d.wings || d.cab) for (const k of ['fin', 'spear', 'skirts']) delete d[k]; else if (d.shortDeck) delete d.fin; else d.fin = Math.min(0.36, Math.max(0, d.fin)); // nowhere to put them
   if (d.load === 'fifth' || (d.load && T.length > 5.5)) delete d.tow; // lorries have their own trailers
-  if (d.load || d.panelVan) d.top = d.top === 'open' ? 'hard' : d.top; // nothing to take off
+  if (d.load || d.panelVan) d.top = d.top === 'open' || d.top === 'targa' ? 'hard' : d.top; // nothing to take off
   if (d.top === 'open' && /taxi|police|rescue|expedition|rally/.test(purpose)) d.top = 'canvas'; // the kit needs a roof to stand on
+  if (d.top === 'targa' && /taxi|police|rescue|expedition|rally/.test(purpose)) d.top = 'hard'; if (d.top !== 'open' || d.fender || d.cab) delete d.cover;
   d.purpose = purpose; d.type = type; d.era = era;
   return surface(d, recipe);
 }

@@ -145,26 +145,26 @@ export function wings(k) {
   }
 }
 
-/** Open cars: the house goes except the windscreen, raw edges get a rail, and a hoop stands behind the seats. */
+/** Open cars: the house goes except the windscreen (a targa keeps everything behind its doors), raw edges get a rail, and a hoop stands behind the seats. */
 export function openTop(k, lining) {
-  const { M, S } = k, house = new Set(['roof', 'side', 'rear']), gone = (f) => house.has(f.tag.patch);
+  const { M, S, X, d } = k, house = new Set(['roof', 'side', 'rear']), upTo = d.top === 'targa' ? X.B - X.A : Infinity, gone = (f) => { const p = f.tag.patch ?? f.tag.tone; return house.has(p) && (upTo === Infinity || (p === 'roof' ? f.tag.j < upTo : p === 'side' && f.tag.i < upTo)); };
   const inner = new Set(lining.faces.filter(([, from]) => from && gone(from)).map(([f]) => f));
   M.f = M.f.filter((f) => !gone(f) && !inner.has(f)); S.skin = S.skin.filter((f) => !gone(f)); lining.faces = lining.faces.filter(([f]) => !inner.has(f));
 }
 export function openRails(k, doors, tailPart) {
-  const { S, X, d, lod, claim, node } = k, r = 0.02, seg = lod.detail > 1 ? 6 : 4;
+  const { S, X, d, lod, claim, node } = k, targa = d.top === 'targa', r = 0.02, seg = lod.detail > 1 ? (targa ? 5 : 6) : lod.detail ? 4 : 3;
   const inn = (p) => [Math.max(0, p[0] - 0.011), p[1], p[2]], belt = (a, b, m) => { const q = []; for (let c = a; c <= b; c++) q.push(flip(inn(S.band[c][6]), m)); return q; };
   for (const [m, s] of [[1, 'L'], [-1, 'R']]) {
     const spans = [[X.A, X.doorF, 'Body']]; let end = X.doorF;
-    for (const [id, a, b] of doors) { spans.push([a, b, `Door_${id}${s}`]); end = b; }
-    spans.push([end, X.C, 'Body']);
+    for (const [id, a, b] of doors) if (!targa || b <= X.B) { spans.push([a, b, `Door_${id}${s}`]); end = b; }
+    if (!targa) spans.push([end, X.C, 'Body']);
     if (lod.detail) for (const [a, b, part] of spans) if (b > a) claim(tube(k, belt(a, b, m), r, 'Trim', seg), part);
   }
   const foot = S.deck.map((q) => q[0]), across = (P, lift = 0) => [...P].reverse().concat(P.slice(1).map((p) => flip(p, -1))).map((p) => add(p, [0, lift, 0]));
-  claim(tube(k, across(foot), r, 'Trim', seg), tailPart);
-  const frame = S.house[0]; for (const m of [1, -1]) claim(tube(k, frame.map((p) => flip(p, m)), 0.024, 'Paint', seg), 'Body');
-  claim(tube(k, across(S.roof.map((q) => q[0])), 0.024, 'Paint', seg), 'Body');
-  if (!d.rollbar || !lod.detail) return;
+  if (!targa) claim(tube(k, across(foot), r, 'Trim', seg), tailPart);
+  const thin = (P) => (lod.detail > 1 ? P : P.filter((_, i) => i % 2 === 0 || i === P.length - 1)), frame = thin(S.house[0]); for (const m of [1, -1]) claim(tube(k, frame.map((p) => flip(p, m)), 0.024, 'Paint', seg), 'Body');
+  claim(tube(k, thin(across(S.roof.map((q) => q[0]))), 0.024, 'Paint', seg), 'Body');
+  if (targa || !d.rollbar || !lod.detail) return;
   const seat = Math.min(S.topZ(X.B) - 0.05, S.topZ(X.doorF) - 1.25), w = Math.min(S.wellX, d.width / 2 - 0.16), y0 = S.floorY, y1 = d.height - 0.06, cage = node('Rollbar', 'Body', [0, y0, seat], { part: 'cage' });
   const hoop = (z) => [[w, y0, z], [w, y1 - 0.16, z], [w - 0.05, y1 - 0.04, z], [w - 0.17, y1, z], [-w + 0.17, y1, z], [-w + 0.05, y1 - 0.04, z], [-w, y1 - 0.16, z], [-w, y0, z]];
   claim(tube(k, hoop(seat), 0.026, 'Trim', seg), cage);

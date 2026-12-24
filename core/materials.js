@@ -6,7 +6,7 @@ export const MATS = {
   GlassDark: { color: '#0c1113', metalness: 0, roughness: 0.05 },
   Chrome: { color: '#d3d6d8', metalness: 1, roughness: 0.16 }, Trim: { color: '#17181a', metalness: 0, roughness: 0.55 },
   Plastic: { color: '#2a2c2e', metalness: 0, roughness: 0.75 }, Rubber: { color: '#141414', metalness: 0, roughness: 0.9 },
-  Rim: { color: '#b4b8bb', metalness: 0.85, roughness: 0.32 }, Interior: { color: '#2b2725', metalness: 0, roughness: 0.9 },
+  Rim: { color: '#b4b8bb', metalness: 0.85, roughness: 0.32 }, Interior: { color: '#2b2725', metalness: 0, roughness: 0.9 }, Leather: { color: '#8a4f2c', metalness: 0, roughness: 0.55 },
   Underbody: { color: '#0d0e0f', metalness: 0, roughness: 0.95 }, Mechanical: { color: '#5a5d60', metalness: 0.6, roughness: 0.55 },
   LightHead: { color: '#e9f0f2', metalness: 0.1, roughness: 0.08, emissive: '#ffffff', emissiveIntensity: 0.12 },
   LightTail: { color: '#a01212', metalness: 0, roughness: 0.15, emissive: '#ff1a10', emissiveIntensity: 0.12 },

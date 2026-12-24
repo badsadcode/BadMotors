@@ -93,12 +93,12 @@ export function kit(k, nodes) {
   if (d.armour === 'plates' || d.armour === 'full') {
     flank();
     const bars = (line, n, part, r) => { for (let i = 0; i < n; i++) claim(tube(k, line((i + 0.5) / n), r, 'Mechanical', fine ? 4 : 3), part); };
-    if (d.top !== 'open') for (const [m, s] of SIDES) { const cs = []; for (let c = X.doorF; c <= X.B; c++) cs.push(S.house[c - X.A]); bars((v) => cs.map((h, i) => { const q = mix(h[1], h[3], v), e = i === 0 ? 0.03 : i === cs.length - 1 ? -0.03 : 0; return [m * (q[0] + 0.028), q[1], q[2] - e]; }), fine ? 5 : 3, door(s), 0.011); }
+    if (!/open|targa/.test(d.top)) for (const [m, s] of SIDES) { const cs = []; for (let c = X.doorF; c <= X.B; c++) cs.push(S.house[c - X.A]); bars((v) => cs.map((h, i) => { const q = mix(h[1], h[3], v), e = i === 0 ? 0.03 : i === cs.length - 1 ? -0.03 : 0; return [m * (q[0] + 0.028), q[1], q[2] - e]; }), fine ? 5 : 3, door(s), 0.011); }
     const foot = S.hood.map((c) => c.at(-1)), edge = S.roof.map((c) => c[0]), whole = (v, o) => { const L = foot.map((p, i) => { const q = mix(p, edge[i], v); return [q[0] * 0.96, q[1], q[2] + o + d.screenCurve * 4 * v * (1 - v)]; }); return [...L.slice(1).reverse().map((p) => flip(p, -1)), ...L]; };
     const cage = kitNode('ScreenGuard'); bars((v) => whole(lerp(0.12, 0.92, v), 0.05), 3, cage, 0.013); for (const x of fine ? [-0.8, -0.4, 0, 0.4, 0.8] : [0]) { const at = (v) => { const L = whole(v, 0.055), t = ((x + 1) / 2) * (L.length - 1), i = Math.min(L.length - 2, Math.floor(t)); return mix(L[i], L[i + 1], t - i); }; claim(tube(k, [at(0.03), at(0.5), at(0.97)], 0.011, 'Mechanical', fine ? 4 : 3), cage); }
   }
   // ---- cage: tubes on the outside, nose to tail ---------------------------------------------------------------------------
-  if ((d.armour === 'cage' || d.armour === 'full') && d.top !== 'open') {
+  if ((d.armour === 'cage' || d.armour === 'full') && !/open|targa/.test(d.top)) {
     const part = kitNode('Cage'), r = 0.027, side = (m) => { const F = S.house[0], hood = S.band[Math.round(lerp(S.nF, X.A, 0.25))][6], last = S.house.at(-1), o = 0.05; return [[hood[0] + 0.01, hood[1] + 0.02, hood[2]], [F[0][0] + 0.015, F[0][1] + 0.09, F[0][2] + 0.03], [F[4][0] + o, F[4][1] + o, F[4][2] + 0.02], [last[4][0] + o, last[4][1] + o, last[4][2]], [last[0][0] + 0.015, last[0][1] + 0.03, last[0][2] - 0.04]].map((p) => flip(p, m)); };
     const L = side(1), R = side(-1); for (const line of [L, R]) claim(tube(k, line, r, 'Scrap', seg), part);
     const over = (a, b, lift = 0) => claim(tube(k, [a, [0, Math.max(a[1], S.roofY(a[2]) + 0.045) + lift, a[2]], b], r * 0.9, 'Scrap', seg), part); over(L[2], R[2]); over(L[3], R[3]); const M1 = mix(L[2], L[3], 0.5), M2 = mix(R[2], R[3], 0.5); M1[1] = M2[1] = Math.max(M1[1], S.roofY(M1[2]) + 0.01); over(M1, M2);
@@ -107,7 +107,7 @@ export function kit(k, nodes) {
 
   // ---- spikes ------------------------------------------------------------------------------------------------------------
   if (d.spikes !== 'none') {
-    const part = kitNode('Spikes'); if (d.top !== 'open') { const edge = S.roof.map((c) => c[0]), n = fine ? 7 : 3; for (let i = 0; i < n; i++) { const x = lerp(-0.86, 0.86, i / (n - 1)) * edge.at(-1)[0]; let j = 0; while (j < edge.length - 2 && edge[j + 1][0] < Math.abs(x)) j++; const p = mix(edge[j], edge[j + 1], clamp((Math.abs(x) - edge[j][0]) / (edge[j + 1][0] - edge[j][0]), 0, 1)); spike([x, p[1] - 0.012, p[2] - 0.05], [x * 0.35, 0.75, 0.55], 0.17, part, 0.022); } }
+    const part = kitNode('Spikes'); if (!/open|targa/.test(d.top)) { const edge = S.roof.map((c) => c[0]), n = fine ? 7 : 3; for (let i = 0; i < n; i++) { const x = lerp(-0.86, 0.86, i / (n - 1)) * edge.at(-1)[0]; let j = 0; while (j < edge.length - 2 && edge[j + 1][0] < Math.abs(x)) j++; const p = mix(edge[j], edge[j + 1], clamp((Math.abs(x) - edge[j][0]) / (edge[j + 1][0] - edge[j][0]), 0, 1)); spike([x, p[1] - 0.012, p[2] - 0.05], [x * 0.35, 0.75, 0.55], 0.17, part, 0.022); } }
     for (const m of [1, -1]) for (const t of fine ? [0.1, 0.32, 0.54, 0.76] : [0.3]) { const c = lerp(X.B + 0.2, X.C, t), p = S.band[Math.round(c)][6]; if (!loaded && !isPickup && !d.panelVan) spike([m * (p[0] - 0.02), p[1] - 0.03, colZ(Math.round(c))], [m, 0.55, 0], 0.15, part, 0.02); }
   }
 
